@@ -7,6 +7,7 @@ from .models import Quote, SalesOrder, Tax
 from .serializers import (QuoteSerializer, RejectSerializer, ApprovalSerializer, SalesOrderSerializer,
                           TaxSerializer)
 from . import services
+from apps.crm.access import own_quotes, sees_whole_branch
 from .serializers import ConvertQuoteSerializer
 from apps.projects.serializers import ProjectSerializer
 
@@ -22,17 +23,22 @@ class QuotePermission(BasePermission):
 
 class QuoteViewSet(BranchScopedMixin, viewsets.ModelViewSet):
 
-    queryset = Quote.objects.select_related("client", "lead", "branch", "created_by", "opportunity",
+    queryset = Quote.objects.select_related("client", "lead", "branch", "created_by", "salesperson", "opportunity",
                                             "sales_order").prefetch_related("items").order_by("-created_at")
     serializer_class = QuoteSerializer
     permission_classes = [QuotePermission]
     http_method_names = ["get", "post", "put", "head", "options"]
     search_fields = ["quote_number", "client__name", "lead__name"]
-    filterset_fields = ["status", "branch", "client", "created_by", "currency", "opportunity"]
+    filterset_fields = ["status", "branch", "client", "created_by", "salesperson", "currency", "opportunity"]
 
     def initial(self, request, *args, **kwargs):
         super().initial(request, *args, **kwargs)
         services.mark_expired()
+
+    def get_queryset(self):
+        qs = super().get_queryset()                       # branch isolation first
+        u = self.request.user
+        return qs if sees_whole_branch(u) else qs.filter(own_quotes(u))
 
     def create(self, request, *args, **kwargs):
         s = self.get_serializer(data=request.data)
@@ -128,4 +134,9 @@ class SalesOrderViewSet(BranchScopedMixin, viewsets.ReadOnlyModelViewSet):
     serializer_class = SalesOrderSerializer
     permission_classes = [SalesOrderPermission]
     search_fields = ["order_number", "client__name", "quote__quote_number"]
-    filterset_fields = ["status", "branch", "client"]
+    filterset_fields = ["status", "branch", "client", "quote__salesperson"]
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        u = self.request.user
+        return qs if sees_whole_branch(u) else qs.filter(own_quotes(u, "quote__"))

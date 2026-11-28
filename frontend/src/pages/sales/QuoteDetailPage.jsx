@@ -36,7 +36,7 @@ export default function QuoteDetailPage() {
   if (quote.error) return <ErrorBanner message={parseApiError(quote.error).message} onRetry={quote.refetch} />;
   const q = quote.data;
   const canWrite = hasRole("sales");
-  const mine = q.created_by === user.id;
+  const mine = (q.salesperson ?? q.created_by) === user.id;
   const lastRejection = [...(approvals.data ?? [])].reverse().find((a) => a.decision === "rejected");
   const actionError = submitQ.error || approveQ.error || reviseQ.error;
   const actionMessage = actionError && (Object.values(actionError.fields ?? {})[0] || actionError.message);
@@ -54,7 +54,7 @@ export default function QuoteDetailPage() {
                 <button className="btn btn-primary" disabled={submitQ.busy} onClick={() => submitQ.run()}>Submit for approval</button>
               </>
             )}
-            {canWrite && q.status === "pending_approval" && !mine && (
+            {hasRole("sales_manager") && q.status === "pending_approval" && !mine && (
               <>
                 <button className="btn btn-primary" disabled={approveQ.busy} onClick={() => approveQ.run()}>Approve and confirm</button>
                 <button className="btn btn-danger" onClick={() => setDialog("reject")}>Reject</button>
@@ -82,7 +82,7 @@ export default function QuoteDetailPage() {
           <h3>Details</h3>
           <InfoGrid items={[["Customer", q.customer_name || q.client_name || q.lead_name], ["Email", q.customer_email || null],
             ["Opportunity", q.opportunity_name || null], ["Expiration date", formatDate(q.valid_until)],
-            ["Currency", q.currency], ["Payment terms", q.payment_terms || null], ["Created by", q.created_by_name],
+            ["Currency", q.currency], ["Payment terms", q.payment_terms || null], ["Salesperson", q.salesperson_name ?? q.created_by_name],
             ["Notes", q.notes || null]]} />
         </section>
         <section className="card">

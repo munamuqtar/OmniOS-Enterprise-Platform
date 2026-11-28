@@ -108,6 +108,7 @@ class QuoteSerializer(BranchValidationMixin, serializers.ModelSerializer):
     lead_name = serializers.CharField(source="lead.name", read_only=True)
     opportunity_name = serializers.CharField(source="opportunity.name", read_only=True, default=None)
     created_by_name = serializers.CharField(source="created_by.username", read_only=True)
+    salesperson_name = serializers.SerializerMethodField()
     status_label = serializers.CharField(source="get_status_display", read_only=True)
     sales_order = serializers.SerializerMethodField()
 
@@ -117,10 +118,14 @@ class QuoteSerializer(BranchValidationMixin, serializers.ModelSerializer):
                   "opportunity_name", "new_customer", "customer_name", "customer_email", "branch", "currency", "items",
                   "subtotal", "discount", "tax_rate", "tax", "total", "status", "status_label", "valid_until",
                   "payment_terms", "notes", "revision", "confirmed_at", "converted_project", "sales_order",
-                  "created_by", "created_by_name", "created_at", "updated_at"]
+                  "created_by", "created_by_name", "salesperson", "salesperson_name", "created_at", "updated_at"]
         read_only_fields = ["id", "quote_number", "subtotal", "tax", "total", "status", "revision",
-                            "confirmed_at", "converted_project", "created_by", "created_at", "updated_at"]
+                            "confirmed_at", "converted_project", "created_by", "salesperson", "created_at", "updated_at"]
         extra_kwargs = {"valid_until": {"error_messages": {"required": "Enter the expiration date."}}}
+
+    def get_salesperson_name(self, obj):
+        u = obj.salesperson
+        return (f"{u.first_name} {u.last_name}".strip() or u.username) if u else None
 
     def get_sales_order(self, obj):
         order = getattr(obj, "sales_order", None)
@@ -163,6 +168,9 @@ class QuoteSerializer(BranchValidationMixin, serializers.ModelSerializer):
             if dup:
                 raise serializers.ValidationError(dup)
             client = True                                    # created by the service, inside the transaction
+        user = self.context["request"].user
+        if opp is not None and not (user.is_super_admin or "sales_manager" in user.role_codes) and opp.owner_id != user.id:
+            raise serializers.ValidationError({"opportunity": ["You can only quote your own opportunities."]})
         if opp is not None:
             if opp.branch_id != branch.id:
                 raise serializers.ValidationError({"opportunity": ["The opportunity belongs to another branch."]})

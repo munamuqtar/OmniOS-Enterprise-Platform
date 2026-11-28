@@ -69,7 +69,9 @@ class QuoteTests(TestCase):
         other = api_client(make_user("other", "sales", [self.a]))
         qid = self._create().data["data"]["id"]
         self.s.post(f"/api/v1/quotes/{qid}/submit/")
-        self.assertEqual(other.post(f"/api/v1/quotes/{qid}/approve/").status_code, 403)
+        self.assertEqual(other.post(f"/api/v1/quotes/{qid}/approve/").status_code, 404)    # another salesperson's quote is invisible
+        boss_b = api_client(make_user("boss_b", "sales_manager", [self.b]))
+        self.assertEqual(boss_b.post(f"/api/v1/quotes/{qid}/approve/").status_code, 404)  # another branch's manager
 
     def test_manager_approves_and_history_recorded(self):
         qid = self._create().data["data"]["id"]

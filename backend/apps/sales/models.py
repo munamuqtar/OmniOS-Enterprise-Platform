@@ -59,6 +59,8 @@ class Quote(TimeStampedModel):
     revision = models.PositiveIntegerField(default=1)
     confirmed_at = models.DateTimeField(null=True, blank=True)
     created_by = models.ForeignKey("accounts.User", null=True, on_delete=models.SET_NULL, related_name="quotes_created")
+    salesperson = models.ForeignKey("accounts.User", null=True, blank=True, on_delete=models.SET_NULL,
+                                    related_name="quotes_sold")        # who made it; set by the server
     converted_project = models.ForeignKey("projects.Project", null=True, blank=True,
                                           on_delete=models.SET_NULL, related_name="source_quotes")
 

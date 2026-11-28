@@ -11,10 +11,11 @@ class RatingTests(TestCase):
         org = Organization.objects.create(name="Acme", company_code="ACME")
         self.a = Branch.objects.create(organization=org, name="A", branch_code="A")
         self.b = Branch.objects.create(organization=org, name="B", branch_code="B")
-        self.s = api_client(make_user("seller", "sales", [self.a]))
+        self.seller = make_user("seller", "sales", [self.a])
+        self.s = api_client(self.seller)
         mk = lambda name, stars, rev: Opportunity.objects.create(
             name=name, contact_name="C", contact_email=f"{name}@x.com", contact_phone="+252 61", expected_revenue=rev,
-            branch=self.a, priority=stars)
+            branch=self.a, priority=stars, owner=self.seller)
         self.low, self.top, self.mid = mk("low", 1, 900), mk("top", 5, 100), mk("mid", 3, 500)
 
     def rate(self, value, client=None, opp=None):

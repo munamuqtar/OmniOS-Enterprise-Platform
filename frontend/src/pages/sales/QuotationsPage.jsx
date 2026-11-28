@@ -29,12 +29,19 @@ function ApprovalPanel() {
         {rows.map((x) => (
           <li key={x.id}>
             <Link to={`/sales/quotations/${x.id}`}><strong>{x.quote_number}</strong></Link> · {x.client_name || x.lead_name} · {formatMoney(x.total, x.currency)}
-            <small className="muted">Submitted by {x.created_by_name}</small>
+            <small className="muted">Salesperson {x.salesperson_name ?? x.created_by_name}</small>
           </li>
         ))}
       </ul>
     </section>
   );
+}
+
+/** The Sales Manager filters the team's quotations by salesperson (people of his branches who work in Sales). */
+function SalespersonFilter({ value, onChange }) {
+  const q = useQuery({ queryKey: ["/lookups/users/", "sales"], queryFn: async () => unwrap(await api.get("/lookups/users/", { params: { role: "sales" } })) });
+  return <FilterSelect label="Salesperson" allLabel="All salespeople" value={value} onChange={onChange}
+                       options={(q.data ?? []).map((u) => ({ value: u.id, label: u.name }))} />;
 }
 
 export default function QuotationsPage() {
@@ -51,16 +58,17 @@ export default function QuotationsPage() {
     { key: "valid_until", header: "Expires", render: (r) => formatDate(r.valid_until) },
     { key: "status", header: "Status", render: (r) => <StatusBadge status={r.status} label={QUOTE_STATUS_LABEL[r.status]} /> },
     { key: "revision", header: "Rev." },
-    { key: "created_by_name", header: "Created by" },
+    { key: "salesperson_name", header: "Salesperson", render: (r) => r.salesperson_name ?? r.created_by_name },
   ];
 
   return (
     <>
       <PageHeader title="Quotations" subtitle="Prepare quotes and get them approved"
                   actions={canWrite && <Link className="btn btn-primary" to="/sales/quotations/new">New quotation</Link>} />
-      {canWrite && <ApprovalPanel />}
+      {hasRole("sales_manager") && <ApprovalPanel />}
       <div className="filters">
         <SearchBox value={list.searchInput} onChange={list.setSearchInput} placeholder="Search quote number or customer…" />
+        {hasRole("sales_manager") && <SalespersonFilter value={list.filters.salesperson ?? ""} onChange={(v) => list.setFilter("salesperson", v)} />}
         <FilterSelect label="Status" allLabel="All statuses" value={list.filters.status ?? ""}
                       onChange={(v) => list.setFilter("status", v)} options={STATUSES} />
         {branches.length > 1 && (

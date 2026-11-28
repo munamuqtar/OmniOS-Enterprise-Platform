@@ -72,7 +72,7 @@ def create_quote(user, items, new_customer=None, **fields):
         fields["client"] = Client.objects.create(
             name=new_customer["name"], contact_person=new_customer["name"], email=new_customer["email"],
             phone=new_customer["phone"], branch=fields["branch"], created_by=user)
-    quote = Quote(created_by=user, quote_number=next_quote_number(), **fields)
+    quote = Quote(created_by=user, salesperson=user, quote_number=next_quote_number(), **fields)
     _fill_customer(quote)
     quote.save()
     _add_items(quote, items)
@@ -121,7 +121,7 @@ def submit(quote, user):
 def _check_approver(quote, user):
     """A Sales Manager of the branch confirms the quotations of the sales employees. Nobody confirms their
     own; a Sales Manager's own quotations are confirmed by a Super Admin."""
-    author = quote.created_by
+    author = quote.salesperson or quote.created_by
     if author is not None and author.pk == user.pk:
         raise PermissionDenied("You cannot approve or reject your own quotation.")
     if user.is_super_admin:

@@ -11,7 +11,8 @@ from apps.notifications import events
 from .serializers import (ClientSerializer, LeadSerializer, QualifySerializer, UnqualifySerializer,
                           StatusSerializer, ConvertSerializer, ActivitySerializer, HistorySerializer)
 from . import services
-from django.db.models import Count, F, Prefetch, Sum
+from django.db.models import Count, F, Prefetch, Q, Sum
+from . import access
 from .models import Activity, Opportunity
 from .serializers import ActivitySerializer, OpportunitySerializer, OppStageSerializer, OppHistorySerializer
 
@@ -133,6 +134,11 @@ class OpportunityViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     search_fields = ["name", "contact_name", "contact_email", "client__name", "lead__name"]
     filterset_fields = ["stage", "branch", "owner", "client", "priority"]
 
+    def get_queryset(self):
+        qs = super().get_queryset()                       # branch isolation first
+        u = self.request.user
+        return qs if access.sees_whole_branch(u) else qs.filter(access.own_opportunities(u))
+
     def perform_create(self, serializer):
         u = self.request.user
         serializer.save(created_by=u, owner=serializer.validated_data.get("owner") or u)
@@ -206,10 +212,18 @@ class ActivityViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     filterset_class = ActivityFilter
     search_fields = ["summary", "opportunity__name"]
 
+    def get_queryset(self):
+        qs = super().get_queryset()
+        u = self.request.user
+        return qs if access.sees_whole_branch(u) else qs.filter(Q(opportunity__owner=u) | Q(assigned_to=u))
+
     def create(self, request, *args, **kwargs):
         s = self.get_serializer(data=request.data)
         s.is_valid(raise_exception=True)
         d = s.validated_data
+        u = request.user
+        if not access.sees_whole_branch(u) and d["opportunity"].owner_id != u.id:
+            raise ValidationError({"opportunity": ["You can only plan activities on your own opportunities."]})
         act = services.schedule_activity(d["opportunity"], request.user, d.get("type", "todo"), d["summary"],
                                          d.get("due_date"), d.get("assigned_to"))
         return ok(self.get_serializer(act).data, "Activity scheduled", status=201)
