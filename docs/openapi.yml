@@ -3,6 +3,179 @@ info:
   title: OmniOS API
   version: 1.0.0
 paths:
+  /api/v1/activities/:
+    get:
+      operationId: activities_list
+      description: 'Opportunity activities. Same access as the opportunity itself:
+        Sales of the branch and Super Admin.'
+      parameters:
+      - in: query
+        name: assigned_to
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: mine
+        schema:
+          type: boolean
+      - in: query
+        name: opportunity
+        schema:
+          type: string
+          format: uuid
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - done
+          - planned
+        description: |-
+          * `planned` - Planned
+          * `done` - Done
+      - in: query
+        name: type
+        schema:
+          type: string
+          enum:
+          - call
+          - email
+          - meeting
+          - todo
+        description: |-
+          * `call` - Call
+          * `email` - Email
+          * `meeting` - Meeting
+          * `todo` - To-do
+      tags:
+      - activities
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedActivityList'
+          description: ''
+    post:
+      operationId: activities_create
+      description: 'Opportunity activities. Same access as the opportunity itself:
+        Sales of the branch and Super Admin.'
+      tags:
+      - activities
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Activity'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Activity'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Activity'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Activity'
+          description: ''
+  /api/v1/activities/{id}/:
+    get:
+      operationId: activities_retrieve
+      description: 'Opportunity activities. Same access as the opportunity itself:
+        Sales of the branch and Super Admin.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this activity.
+        required: true
+      tags:
+      - activities
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Activity'
+          description: ''
+    delete:
+      operationId: activities_destroy
+      description: 'Opportunity activities. Same access as the opportunity itself:
+        Sales of the branch and Super Admin.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this activity.
+        required: true
+      tags:
+      - activities
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/activities/{id}/done/:
+    post:
+      operationId: activities_done_create
+      description: 'Opportunity activities. Same access as the opportunity itself:
+        Sales of the branch and Super Admin.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this activity.
+        required: true
+      tags:
+      - activities
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Activity'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Activity'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Activity'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Activity'
+          description: ''
   /api/v1/attendance/:
     get:
       operationId: attendance_list
@@ -2460,6 +2633,10 @@ paths:
         description: A page number within the paginated result set.
         schema:
           type: integer
+      - in: query
+        name: priority
+        schema:
+          type: integer
       - name: search
         required: false
         in: query
@@ -2570,6 +2747,40 @@ paths:
             schema:
               $ref: '#/components/schemas/Opportunity'
         required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Opportunity'
+          description: ''
+    patch:
+      operationId: opportunities_partial_update
+      description: Filters every queryset by the user's assigned branches. Super Admin
+        sees all.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this opportunity.
+        required: true
+      tags:
+      - opportunities
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedOpportunity'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedOpportunity'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedOpportunity'
       security:
       - jwtAuth: []
       responses:
@@ -5747,6 +5958,96 @@ paths:
           description: ''
 components:
   schemas:
+    Activity:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        opportunity:
+          type: string
+          format: uuid
+        type:
+          $ref: '#/components/schemas/ActivityTypeEnum'
+        type_label:
+          type: string
+          readOnly: true
+        summary:
+          type: string
+          maxLength: 255
+        due_date:
+          type: string
+          format: date
+          nullable: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/ActivityStatusEnum'
+          readOnly: true
+        assigned_to:
+          type: string
+          format: uuid
+          nullable: true
+        assigned_to_name:
+          type: string
+          readOnly: true
+        created_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        created_by_name:
+          type: string
+          readOnly: true
+        done_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        overdue:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - assigned_to_name
+      - created_at
+      - created_by
+      - created_by_name
+      - done_at
+      - id
+      - opportunity
+      - overdue
+      - status
+      - summary
+      - type_label
+      - updated_at
+    ActivityStatusEnum:
+      enum:
+      - planned
+      - done
+      type: string
+      description: |-
+        * `planned` - Planned
+        * `done` - Done
+    ActivityTypeEnum:
+      enum:
+      - call
+      - email
+      - meeting
+      - todo
+      type: string
+      description: |-
+        * `call` - Call
+        * `email` - Email
+        * `meeting` - Meeting
+        * `todo` - To-do
     Application:
       type: object
       properties:
@@ -6947,6 +7248,24 @@ components:
         * `mobile_money` - Mobile Money
         * `card` - Card
         * `cheque` - Cheque
+    NewCustomer:
+      type: object
+      description: A customer typed into the quotation form; created with the quotation,
+        in the same transaction.
+      properties:
+        name:
+          type: string
+          maxLength: 200
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+          maxLength: 30
+      required:
+      - email
+      - name
+      - phone
     Notification:
       type: object
       properties:
@@ -7023,6 +7342,10 @@ components:
         branch:
           type: string
           format: uuid
+        priority:
+          type: integer
+          maximum: 5
+          minimum: 0
         client_name:
           type: string
           readOnly: true
@@ -7036,6 +7359,9 @@ components:
           type: string
           readOnly: true
         quote_count:
+          type: string
+          readOnly: true
+        next_activity:
           type: string
           readOnly: true
         created_at:
@@ -7101,6 +7427,7 @@ components:
       - lead_name
       - lost_reason
       - name
+      - next_activity
       - owner_name
       - probability
       - quote_count
@@ -7203,6 +7530,29 @@ components:
       - id
       - name
       - updated_at
+    PaginatedActivityList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Activity'
     PaginatedApplicationList:
       type: object
       required:
@@ -7847,6 +8197,100 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Vacancy'
+    PatchedOpportunity:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        contact_name:
+          type: string
+          maxLength: 200
+        contact_email:
+          type: string
+          format: email
+        contact_phone:
+          type: string
+          maxLength: 30
+        expected_revenue:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        branch:
+          type: string
+          format: uuid
+        priority:
+          type: integer
+          maximum: 5
+          minimum: 0
+        client_name:
+          type: string
+          readOnly: true
+        lead_name:
+          type: string
+          readOnly: true
+        owner_name:
+          type: string
+          readOnly: true
+        branch_name:
+          type: string
+          readOnly: true
+        quote_count:
+          type: string
+          readOnly: true
+        next_activity:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        name:
+          type: string
+          maxLength: 200
+        probability:
+          type: integer
+          readOnly: true
+        expected_close_date:
+          type: string
+          format: date
+          nullable: true
+        stage:
+          allOf:
+          - $ref: '#/components/schemas/OpportunityStageEnum'
+          readOnly: true
+        lost_reason:
+          type: string
+          readOnly: true
+        approved_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        notes:
+          type: string
+        lead:
+          type: string
+          format: uuid
+          nullable: true
+        client:
+          type: string
+          format: uuid
+          nullable: true
+        owner:
+          type: string
+          format: uuid
+          nullable: true
+        created_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
     Payment:
       type: object
       properties:
@@ -8230,6 +8674,10 @@ components:
         opportunity_name:
           type: string
           readOnly: true
+        new_customer:
+          allOf:
+          - $ref: '#/components/schemas/NewCustomer'
+          writeOnly: true
         customer_name:
           type: string
           maxLength: 200
@@ -8734,7 +9182,7 @@ components:
           type: string
           readOnly: true
         type:
-          $ref: '#/components/schemas/TypeEnum'
+          $ref: '#/components/schemas/TimeOffTypeEnum'
         type_label:
           type: string
           readOnly: true
@@ -8803,6 +9251,18 @@ components:
         * `approved` - Approved
         * `rejected` - Rejected
         * `cancelled` - Cancelled
+    TimeOffTypeEnum:
+      enum:
+      - annual
+      - sick
+      - unpaid
+      - other
+      type: string
+      description: |-
+        * `annual` - Annual
+        * `sick` - Sick
+        * `unpaid` - Unpaid
+        * `other` - Other
     Timesheet:
       type: object
       properties:
@@ -8933,18 +9393,6 @@ components:
       required:
       - access
       - refresh
-    TypeEnum:
-      enum:
-      - annual
-      - sick
-      - unpaid
-      - other
-      type: string
-      description: |-
-        * `annual` - Annual
-        * `sick` - Sick
-        * `unpaid` - Unpaid
-        * `other` - Other
     UnitEnum:
       enum:
       - hours

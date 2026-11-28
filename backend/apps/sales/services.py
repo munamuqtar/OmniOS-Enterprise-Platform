@@ -61,7 +61,17 @@ def _fill_customer(quote):
 
 
 @transaction.atomic
-def create_quote(user, items, **fields):
+def create_quote(user, items, new_customer=None, **fields):
+    """A typed-in customer is created here, so a quotation that fails also leaves no customer behind."""
+    if new_customer is not None:
+        from apps.crm.models import Client
+        from .serializers import duplicate_customer_error
+        dup = duplicate_customer_error(fields["branch"], new_customer["name"], new_customer["email"])
+        if dup:                                              # checked again inside the transaction
+            raise ValidationError(dup)
+        fields["client"] = Client.objects.create(
+            name=new_customer["name"], contact_person=new_customer["name"], email=new_customer["email"],
+            phone=new_customer["phone"], branch=fields["branch"], created_by=user)
     quote = Quote(created_by=user, quote_number=next_quote_number(), **fields)
     _fill_customer(quote)
     quote.save()

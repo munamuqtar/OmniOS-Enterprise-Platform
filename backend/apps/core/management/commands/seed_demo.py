@@ -257,6 +257,11 @@ class Command(BaseCommand):
         self.seed_hr(ctx)
         self.seed_activities(ctx)
         self.seed_ratings()
+        # a quotation whose customer was typed into the form (created with the quotation)
+        sales.create_quote(ctx["seller"], [{"description": "Courier tracking app", "quantity": D("1"), "unit": "pieces",
+                                            "unit_price": D("2400"), "tax": ctx["vat_mog"]}],
+                           new_customer={"name": "Kaah Express", "email": "ops@kaah.test", "phone": "+252 61 555 0311"},
+                           branch=ctx["mog"], valid_until=d(21), currency="USD", payment_terms="30 days")
 
     def seed_ratings(self):
         """Stars on the kanban cards (saved one by one so the audit log shows them)."""

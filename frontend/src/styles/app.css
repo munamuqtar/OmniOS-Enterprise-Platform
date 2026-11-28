@@ -265,3 +265,10 @@ a.btn { text-decoration: none; display: inline-block; }
 .star:hover, .star:focus-visible { color: #f5a524; }
 .star:focus-visible { outline: 2px solid var(--primary); }
 .stars.disabled .star { cursor: default; }
+
+/* ---------- customer combobox ---------- */
+.combobox { position: relative; }
+.combobox-list { position: absolute; z-index: 20; left: 0; right: 0; top: 100%; margin: .2rem 0 0; padding: .3rem; list-style: none; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow-lg); max-height: 260px; overflow-y: auto; }
+.combobox-list li { padding: .45rem .6rem; border-radius: 8px; }
+.combobox-option { cursor: pointer; } .combobox-option.active { background: #e8f0ff; }
+.combobox-option.create { color: var(--primary); font-weight: 600; border-top: 1px solid var(--border); }

@@ -15,7 +15,7 @@ PostgreSQL schema of the OmniOS Enterprise Platform. This file is **generated fr
 - **Integrity in the database, not only in code.** Unique numbers (invoice, payment, quotation, project, employee), composite unique keys (candidate and vacancy, user and role, user and branch, project and employee), a partial unique constraint that stops one payment reference being recorded twice on the same invoice, and indexes on branch and status columns.
 - **Concurrency.** Approvals, conversions and payments run inside transactions with row locks (`SELECT ... FOR UPDATE`), so two people cannot approve or convert the same record twice.
 
-_Generated on 2026-11-28. 42 tables._
+_Generated on 2026-11-28. 43 tables._
 
 ## Tables by module
 
@@ -25,7 +25,7 @@ _Generated on 2026-11-28. 42 tables._
 | Users and access | `accounts_user`, `accounts_userbranch`, `accounts_userrole` |
 | Audit log | `audit_auditlog` |
 | Branches | `branches_branch` |
-| CRM (leads, clients, opportunities) | `crm_client`, `crm_lead`, `crm_leadactivity`, `crm_leadstatushistory`, `crm_opportunity`, `crm_opportunitystagehistory` |
+| CRM (leads, clients, opportunities) | `crm_activity`, `crm_client`, `crm_lead`, `crm_leadactivity`, `crm_leadstatushistory`, `crm_opportunity`, `crm_opportunitystagehistory` |
 | Finance (finance orders, invoices and payments) | `finance_financeorder`, `finance_invoice`, `finance_invoiceitem`, `finance_invoicestatushistory`, `finance_payment` |
 | HR (employees, attendance, time off, expenses, payroll) | `hr_attendance`, `hr_department`, `hr_employee`, `hr_expense`, `hr_payslip`, `hr_timeoffrequest` |
 | Notifications | `notifications_notification` |
@@ -114,6 +114,9 @@ erDiagram
 
 ```mermaid
 erDiagram
+    ACTIVITY {
+        uuid id PK
+    }
     BRANCH {
         uuid id PK
     }
@@ -138,6 +141,9 @@ erDiagram
     USER {
         uuid id PK
     }
+    OPPORTUNITY ||--o{ ACTIVITY : "opportunity"
+    USER |o--o{ ACTIVITY : "created_by"
+    USER |o--o{ ACTIVITY : "assigned_to"
     BRANCH ||--o{ CLIENT : "branch"
     USER |o--o{ CLIENT : "created_by"
     BRANCH ||--o{ LEAD : "branch"
@@ -571,6 +577,25 @@ erDiagram
 
 ### CRM (leads, clients, opportunities)
 
+#### `crm_activity` (Activity)
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `id` | uuid | no | PK; default: generated |
+| `created_at` | timestamptz | no |  |
+| `updated_at` | timestamptz | no |  |
+| `opportunity_id` | uuid | no | FK to `crm_opportunity` (CASCADE) |
+| `type` | varchar(10) | no | default: Activity.Type.TODO; values: call, email, meeting, todo |
+| `summary` | varchar(255) | no |  |
+| `due_date` | date | yes |  |
+| `status` | varchar(10) | no | default: Activity.Status.PLANNED; values: planned, done |
+| `created_by_id` | uuid | yes | FK to `accounts_user` (SET_NULL) |
+| `assigned_to_id` | uuid | yes | FK to `accounts_user` (SET_NULL) |
+| `done_at` | timestamptz | yes |  |
+
+- index: opportunity, status
+- index: assigned_to, status, due_date
+
 #### `crm_client` (Client)
 
 | Column | Type | Null | Notes |
@@ -662,6 +687,7 @@ erDiagram
 | `owner_id` | uuid | yes | FK to `accounts_user` (SET_NULL) |
 | `expected_revenue` | decimal(14,2) | no |  |
 | `probability` | smallint (>= 0) | no | default: 10 |
+| `priority` | smallint (>= 0) | no | default: 0 |
 | `expected_close_date` | date | yes |  |
 | `stage` | varchar(14) | no | default: Opportunity.Stage.NEW; values: new, qualified, proposition, approved, lost |
 | `lost_reason` | text | no |  |
