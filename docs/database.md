@@ -15,7 +15,7 @@ PostgreSQL schema of the OmniOS Enterprise Platform. This file is **generated fr
 - **Integrity in the database, not only in code.** Unique numbers (invoice, payment, quotation, project, employee), composite unique keys (candidate and vacancy, user and role, user and branch, project and employee), a partial unique constraint that stops one payment reference being recorded twice on the same invoice, and indexes on branch and status columns.
 - **Concurrency.** Approvals, conversions and payments run inside transactions with row locks (`SELECT ... FOR UPDATE`), so two people cannot approve or convert the same record twice.
 
-_Generated on 2026-11-28. 38 tables._
+_Generated on 2026-11-28. 42 tables._
 
 ## Tables by module
 
@@ -27,7 +27,7 @@ _Generated on 2026-11-28. 38 tables._
 | Branches | `branches_branch` |
 | CRM (leads, clients, opportunities) | `crm_client`, `crm_lead`, `crm_leadactivity`, `crm_leadstatushistory`, `crm_opportunity`, `crm_opportunitystagehistory` |
 | Finance (finance orders, invoices and payments) | `finance_financeorder`, `finance_invoice`, `finance_invoiceitem`, `finance_invoicestatushistory`, `finance_payment` |
-| HR (employees and departments) | `hr_department`, `hr_employee` |
+| HR (employees, attendance, time off, expenses, payroll) | `hr_attendance`, `hr_department`, `hr_employee`, `hr_expense`, `hr_payslip`, `hr_timeoffrequest` |
 | Notifications | `notifications_notification` |
 | Organization | `organizations_organization` |
 | Projects and tasks | `projects_project`, `projects_projectmember`, `projects_task` |
@@ -210,10 +210,13 @@ erDiagram
     USER |o--o{ PAYMENT : "reconciled_by"
 ```
 
-### HR (employees and departments)
+### HR (employees, attendance, time off, expenses, payroll)
 
 ```mermaid
 erDiagram
+    ATTENDANCE {
+        uuid id PK
+    }
     BRANCH {
         uuid id PK
     }
@@ -223,16 +226,39 @@ erDiagram
     EMPLOYEE {
         uuid id PK
     }
+    EXPENSE {
+        uuid id PK
+    }
     ORGANIZATION {
+        uuid id PK
+    }
+    PAYSLIP {
+        uuid id PK
+    }
+    PROJECT {
+        uuid id PK
+    }
+    TIMEOFFREQUEST {
         uuid id PK
     }
     USER {
         uuid id PK
     }
+    EMPLOYEE ||--o{ ATTENDANCE : "employee"
     ORGANIZATION ||--o{ DEPARTMENT : "organization"
     USER |o--o| EMPLOYEE : "user"
     DEPARTMENT |o--o{ EMPLOYEE : "department"
     BRANCH ||--o{ EMPLOYEE : "branch"
+    EMPLOYEE ||--o{ EXPENSE : "employee"
+    PROJECT |o--o{ EXPENSE : "project"
+    USER |o--o{ EXPENSE : "decided_by"
+    USER |o--o{ EXPENSE : "reimbursed_by"
+    EMPLOYEE ||--o{ PAYSLIP : "employee"
+    USER |o--o{ PAYSLIP : "created_by"
+    USER |o--o{ PAYSLIP : "confirmed_by"
+    USER |o--o{ PAYSLIP : "paid_by"
+    EMPLOYEE ||--o{ TIMEOFFREQUEST : "employee"
+    USER |o--o{ TIMEOFFREQUEST : "decided_by"
 ```
 
 ### Notifications
@@ -767,7 +793,26 @@ erDiagram
 - constraint `uniq_active_payment_reference`: unique on invoice, reference (partial, ignores rejected rows)
 - index: invoice, status
 
-### HR (employees and departments)
+### HR (employees, attendance, time off, expenses, payroll)
+
+#### `hr_attendance` (Attendance)
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `id` | uuid | no | PK; default: generated |
+| `created_at` | timestamptz | no |  |
+| `updated_at` | timestamptz | no |  |
+| `employee_id` | uuid | no | FK to `hr_employee` (PROTECT) |
+| `date` | date | no |  |
+| `check_in` | timestamptz | no |  |
+| `check_out` | timestamptz | yes |  |
+| `worked_hours` | decimal(5,2) | no | default: 0 |
+| `is_late` | boolean | no | default: False |
+| `left_early` | boolean | no | default: False |
+| `on_leave` | boolean | no | default: False |
+
+- constraint `one_open_attendance_per_employee`: unique on employee (partial, ignores rejected rows)
+- index: employee, date
 
 #### `hr_department` (Department)
 
@@ -802,8 +847,91 @@ erDiagram
 | `position` | varchar(150) | no |  |
 | `hire_date` | date | no |  |
 | `status` | varchar(12) | no | default: Employee.Status.ACTIVE; values: active, on_leave, suspended, terminated |
+| `salary` | decimal(12,2) | no | default: 0 |
+| `salary_currency` | varchar(3) | no | default: 'USD' |
+| `work_start` | timefield | no | default: datetime.time(8, 0) |
+| `work_end` | timefield | no | default: datetime.time(16, 0) |
+| `hours_per_day` | decimal(4,2) | no | default: 8 |
+| `working_days` | jsonb | no | default: generated |
 
 - index: branch, status
+
+#### `hr_expense` (Expense)
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `id` | uuid | no | PK; default: generated |
+| `created_at` | timestamptz | no |  |
+| `updated_at` | timestamptz | no |  |
+| `employee_id` | uuid | no | FK to `hr_employee` (PROTECT) |
+| `date` | date | no |  |
+| `category` | varchar(14) | no | values: travel, transport, meals, accommodation, supplies, other |
+| `amount` | decimal(12,2) | no |  |
+| `currency` | varchar(3) | no | default: 'USD' |
+| `description` | varchar(255) | no |  |
+| `receipt` | varchar (file path) | yes |  |
+| `project_id` | uuid | yes | FK to `projects_project` (PROTECT) |
+| `status` | varchar(10) | no | default: Expense.Status.DRAFT; values: draft, submitted, approved, rejected, reimbursed |
+| `submitted_at` | timestamptz | yes |  |
+| `decided_by_id` | uuid | yes | FK to `accounts_user` (SET_NULL) |
+| `decided_at` | timestamptz | yes |  |
+| `reject_reason` | text | no |  |
+| `reimbursed_by_id` | uuid | yes | FK to `accounts_user` (SET_NULL) |
+| `reimbursed_at` | timestamptz | yes |  |
+| `reimbursement_reference` | varchar(60) | no |  |
+
+- index: employee, status
+- index: project, status
+
+#### `hr_payslip` (Payslip)
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `id` | uuid | no | PK; default: generated |
+| `created_at` | timestamptz | no |  |
+| `updated_at` | timestamptz | no |  |
+| `employee_id` | uuid | no | FK to `hr_employee` (PROTECT) |
+| `period` | date | no |  |
+| `currency` | varchar(3) | no | default: 'USD' |
+| `base_salary` | decimal(12,2) | no |  |
+| `allowances` | decimal(12,2) | no | default: 0 |
+| `deductions` | decimal(12,2) | no | default: 0 |
+| `working_days` | smallint (>= 0) | no | default: 0 |
+| `unpaid_leave_days` | decimal(5,1) | no | default: 0 |
+| `unpaid_leave_deduction` | decimal(12,2) | no | default: 0 |
+| `net_pay` | decimal(12,2) | no | default: 0 |
+| `status` | varchar(10) | no | default: Payslip.Status.DRAFT; values: draft, confirmed, paid |
+| `notes` | text | no |  |
+| `created_by_id` | uuid | yes | FK to `accounts_user` (SET_NULL) |
+| `confirmed_by_id` | uuid | yes | FK to `accounts_user` (SET_NULL) |
+| `confirmed_at` | timestamptz | yes |  |
+| `paid_by_id` | uuid | yes | FK to `accounts_user` (SET_NULL) |
+| `paid_at` | timestamptz | yes |  |
+| `payment_reference` | varchar(60) | no |  |
+
+- constraint `one_payslip_per_employee_per_month`: unique on employee, period
+- index: period, status
+
+#### `hr_timeoffrequest` (TimeOffRequest)
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `id` | uuid | no | PK; default: generated |
+| `created_at` | timestamptz | no |  |
+| `updated_at` | timestamptz | no |  |
+| `employee_id` | uuid | no | FK to `hr_employee` (PROTECT) |
+| `type` | varchar(10) | no | values: annual, sick, unpaid, other |
+| `start_date` | date | no |  |
+| `end_date` | date | no |  |
+| `days` | decimal(5,1) | no | default: 0 |
+| `reason` | text | no |  |
+| `status` | varchar(10) | no | default: TimeOffRequest.Status.PENDING; values: pending, approved, rejected, cancelled |
+| `decided_by_id` | uuid | yes | FK to `accounts_user` (SET_NULL) |
+| `decided_at` | timestamptz | yes |  |
+| `decision_reason` | text | no |  |
+
+- index: employee, status
+- index: start_date, end_date
 
 ### Notifications
 
@@ -815,7 +943,7 @@ erDiagram
 | `created_at` | timestamptz | no |  |
 | `updated_at` | timestamptz | no |  |
 | `recipient_id` | uuid | no | FK to `accounts_user` (CASCADE) |
-| `kind` | varchar(24) | no | values: lead_assigned, quote_submitted, quote_approved, quote_rejected, project_assigned, task_assigned, timesheet_submitted, timesheet_approved, timesheet_rejected, invoice_issued, payment_recorded, project_handover, order_to_invoice |
+| `kind` | varchar(24) | no | values: lead_assigned, quote_submitted, quote_approved, quote_rejected, project_assigned, task_assigned, timesheet_submitted, timesheet_approved, timesheet_rejected, invoice_issued, payment_recorded, project_handover, order_to_invoice, time_off_requested, time_off_decided, expense_submitted, expense_decided, expense_reimbursed, payslip_confirmed, payslip_paid |
 | `title` | varchar(200) | no |  |
 | `message` | text | no |  |
 | `branch_id` | uuid | yes | FK to `branches_branch` (SET_NULL) |
