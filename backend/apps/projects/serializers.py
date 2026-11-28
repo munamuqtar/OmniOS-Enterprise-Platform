@@ -94,10 +94,6 @@ class TaskSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "status", "created_at", "updated_at"]
         extra_kwargs = {"due_date": {"error_messages": {"required": "Enter the due date."}}}
 
-    def validate_estimated_hours(self, v):
-        if v is not None and v <= 0:
-            raise serializers.ValidationError("Estimated hours must be greater than 0.")
-        return v
 
     def get_assignee_name(self, obj):
         e = obj.assigned_employee
@@ -117,15 +113,19 @@ class TaskSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({"project": ["You do not have access to this project's branch."]})
         if project.status in services.CLOSED:
             raise serializers.ValidationError({"project": [f"Project is {project.status}."]})
+        errors = {}                                          # dates and hours are reported together
         if self.instance is None:
-            missing = {f: [msg] for f, msg in (("start_date", "Enter the start date."),
-                                               ("estimated_hours", "Enter the estimated hours."))
-                       if attrs.get(f) in (None, "")}
-            if missing:
-                raise serializers.ValidationError(missing)
+            for f, msg in (("start_date", "Enter the start date."), ("estimated_hours", "Enter the estimated hours.")):
+                if attrs.get(f) in (None, ""):
+                    errors[f] = [msg]
+        hours = attrs.get("estimated_hours")
+        if hours is not None and hours <= 0:
+            errors["estimated_hours"] = ["Estimated hours must be greater than 0."]
         start, due = get("start_date"), get("due_date")
-        if start and due < start:
-            raise serializers.ValidationError({"due_date": ["Due date cannot be before the start date."]})
+        if start and due and due < start:
+            errors["due_date"] = ["Due date cannot be before the start date."]
+        if errors:
+            raise serializers.ValidationError(errors)
         emp = get("assigned_employee")
         if emp and "assigned_employee" in attrs:
             services.check_project_employee(emp, project)

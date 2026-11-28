@@ -45,6 +45,8 @@ class TaskAssignmentTests(TestCase):
             with self.subTest(hours=bad):
                 self.assertIn("estimated_hours", self.task(estimated_hours=bad).data["errors"])
         self.assertIn("due_date", self.task(due_date=None).data["errors"])
+        both = self.task(due_date=iso(-1), estimated_hours="0").data["errors"]
+        self.assertEqual(set(both), {"due_date", "estimated_hours"})                      # reported together
 
     def test_only_project_department_employees_of_the_branch(self):
         res = self.pm.post(f"/api/v1/projects/{self.project.id}/members/", {"employee": str(self.seller_u.employee_profile.id)},
