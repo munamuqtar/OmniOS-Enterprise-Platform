@@ -38,6 +38,27 @@ class User(AbstractBaseUser, PermissionsMixin, TimeStampedModel):
         return set(self.roles.values_list("code", flat=True))
 
     @property
+    def work_department(self):
+        """The department of the user's employee profile (sales, finance, project, hr, other), or None."""
+        emp = getattr(self, "employee_profile", None)
+        return emp.work_department if emp is not None else None
+
+    @property
+    def access(self):
+        """Role codes plus the work areas they open. Every permission check uses this set:
+        "sales" = Sales Manager or an Employee of the Sales department; "project_team" and "finance_team"
+        = Employees of the Project or Finance department."""
+        codes = set(self.role_codes)
+        dept = self.work_department if "employee" in codes else None
+        if "sales_manager" in codes or dept == "sales":
+            codes.add("sales")
+        if dept == "project":
+            codes.add("project_team")
+        if dept == "finance":
+            codes.add("finance_team")
+        return codes
+
+    @property
     def is_super_admin(self):
         return "super_admin" in self.role_codes
 

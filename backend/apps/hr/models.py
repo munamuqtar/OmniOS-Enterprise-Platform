@@ -22,6 +22,14 @@ def default_working_days():
 
 
 class Employee(TimeStampedModel):
+    class WorkDepartment(models.TextChoices):
+        """Where the person works. It decides what an Employee login may do (Sales, Finance or Project work)."""
+        SALES = "sales", "Sales"
+        FINANCE = "finance", "Finance"
+        PROJECT = "project", "Project"
+        HR = "hr", "HR"
+        OTHER = "other", "Other"
+
     class Status(models.TextChoices):
         ACTIVE = "active", "Active"
         ON_LEAVE = "on_leave", "On Leave"
@@ -40,6 +48,7 @@ class Employee(TimeStampedModel):
                                    on_delete=models.PROTECT, related_name="employees")
     branch = models.ForeignKey(Branch, on_delete=models.PROTECT, related_name="employees")
     position = models.CharField(max_length=150, blank=True)
+    work_department = models.CharField(max_length=10, choices=WorkDepartment.choices, default=WorkDepartment.OTHER)
     hire_date = models.DateField()
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.ACTIVE)
 
@@ -53,7 +62,7 @@ class Employee(TimeStampedModel):
     working_days = models.JSONField(default=default_working_days)
 
     class Meta:
-        indexes = [models.Index(fields=["branch", "status"])]
+        indexes = [models.Index(fields=["branch", "status"]), models.Index(fields=["branch", "work_department"])]
 
     def __str__(self):
         return f"{self.employee_number} - {self.first_name} {self.last_name}"

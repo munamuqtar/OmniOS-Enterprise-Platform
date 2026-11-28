@@ -51,12 +51,11 @@ class UserLookupTests(TestCase):
         self.assertIn(APIClient().get("/api/v1/lookups/users/", {"role": "sales"}).status_code, (401, 403))
 
     def test_hr_can_find_users_without_an_employee_profile(self):
-        colleague = User.objects.get(username="colleague")
-        Employee.objects.create(employee_number="E1", first_name="Co", last_name="Worker", email="co@x.com",
-                                branch=self.a, hire_date=datetime.date.today(), user=colleague)
         hr = api_client(make_user("hr1", "hr", [self.a]))
-        # linked (colleague), inactive (gone) and other-branch (faraway) users are excluded
-        self.assertEqual(self.names(hr, unlinked="1"), {"seller", "pm", "hr1"})
+        make_user("boss", "sales_manager", [self.a])
+        make_user("boss_b", "sales_manager", [self.b])
+        # salespeople are Employees and already have their record; other-branch users are excluded
+        self.assertEqual(self.names(hr, unlinked="1"), {"pm", "hr1", "boss"})
 
     def test_unlinked_lookup_is_for_hr_and_admin_only(self):
         self.assertEqual(self.c.get("/api/v1/lookups/users/", {"unlinked": "1"}).status_code, 403)

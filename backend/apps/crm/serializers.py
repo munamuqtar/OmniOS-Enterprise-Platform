@@ -164,7 +164,7 @@ class OpportunitySerializer(BranchValidationMixin, serializers.ModelSerializer):
                 raise serializers.ValidationError({field: ["Must belong to the same branch as the opportunity."]})
         owner = attrs.get("owner")
         if owner is not None:
-            if "sales" not in owner.role_codes:
+            if "sales" not in owner.access:
                 raise serializers.ValidationError({"owner": ["The owner must be a Sales user."]})
             if branch.id not in owner.branch_ids():
                 raise serializers.ValidationError({"owner": ["The owner has no access to this branch."]})

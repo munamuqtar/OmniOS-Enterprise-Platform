@@ -152,7 +152,7 @@ class TimesheetTests(TestCase):
         self.assertEqual(len(self.p.get("/api/v1/timesheets/").data["results"]), 0)     # draft hidden from PM
         self.submit(tid)
         self.assertEqual(len(self.p.get("/api/v1/timesheets/").data["results"]), 1)
-        sales = api_client(make_user("sales1", "sales", [self.a]))
+        sales = api_client(make_user("sales1", "sales_manager", [self.a]))
         self.assertEqual(sales.get("/api/v1/timesheets/").status_code, 403)
 
     def test_finance_sees_only_approved_and_hr_is_read_only(self):

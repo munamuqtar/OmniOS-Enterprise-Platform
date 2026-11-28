@@ -12,4 +12,4 @@ class HasRole(BasePermission):
         user = request.user
         if not user.is_authenticated:
             return False
-        return user.is_super_admin or bool(user.role_codes & self.allowed_roles)
+        return user.is_super_admin or bool(user.access & self.allowed_roles)    # roles and work areas

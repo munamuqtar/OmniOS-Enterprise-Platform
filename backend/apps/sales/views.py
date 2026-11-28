@@ -16,7 +16,7 @@ class QuotePermission(BasePermission):
         u = request.user
         if not u.is_authenticated:
             return False
-        if u.is_super_admin or "sales" in u.role_codes:
+        if u.is_super_admin or "sales" in u.access:
             return True
         return request.method in SAFE_METHODS and "finance" in u.role_codes
 
@@ -99,7 +99,7 @@ class TaxPermission(BasePermission):
             return False
         if u.is_super_admin:
             return True
-        return request.method in SAFE_METHODS and "sales" in u.role_codes
+        return request.method in SAFE_METHODS and "sales" in u.access
 
 
 class TaxViewSet(BranchScopedMixin, viewsets.ModelViewSet):
@@ -119,7 +119,7 @@ class SalesOrderPermission(BasePermission):
     """Read only for everyone who may see it: orders are created by confirming a quotation."""
     def has_permission(self, request, view):
         u = request.user
-        return u.is_authenticated and (u.is_super_admin or bool(u.role_codes & {"sales", "finance", "project_manager"}))
+        return u.is_authenticated and (u.is_super_admin or bool(u.access & {"sales", "finance", "project_manager"}))
 
 
 class SalesOrderViewSet(BranchScopedMixin, viewsets.ReadOnlyModelViewSet):

@@ -87,7 +87,7 @@ class ClientPermission(BasePermission):
         u = request.user
         if not u.is_authenticated:
             return False
-        if u.is_super_admin or "sales" in u.role_codes:
+        if u.is_super_admin or "sales" in u.access:
             return True
         return request.method in SAFE_METHODS and bool(u.role_codes & {"finance", "project_manager"})
 

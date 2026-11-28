@@ -17,7 +17,7 @@ from .serializers import (AccountStatusSerializer, AttendanceSerializer, Decisio
                           PayPayslipSerializer, PayslipSerializer, ReimburseSerializer, TimeOffSerializer)
 from . import services
 
-DIRECTORY_ROLES = {"super_admin", "hr", "sales", "finance", "project_manager"}
+DIRECTORY_ROLES = {"super_admin", "hr", "sales_manager", "finance", "project_manager"}
 
 
 def is_hr(u):

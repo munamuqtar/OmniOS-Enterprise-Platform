@@ -55,7 +55,7 @@ class AuditTests(TestCase):
         make_user("root", "super_admin", [])
         secret = "Str0ngPass!word1"
         res = login("root").post("/api/v1/users/", {"username": "newbie", "email": "n@x.com", "password": secret,
-                                 "role_codes": ["sales"], "branch_ids": [str(self.a.id)]}, format="json")
+                                 "role_codes": ["sales_manager"], "branch_ids": [str(self.a.id)]}, format="json")
         self.assertEqual(res.status_code, 201, res.data)
         log = AuditLog.objects.get(record_type="user", action="create", record_repr="newbie")
         self.assertNotIn("password", log.new_values)

@@ -1,5 +1,5 @@
 from rest_framework.views import APIView
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import BasePermission, IsAuthenticated
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.exceptions import TokenError
@@ -45,10 +45,19 @@ class MeView(APIView):
     def get(self, request):
         return ok(MeSerializer(request.user).data)
 
+class UserPermission(BasePermission):
+    """Super Admin manages every user. HR may only create Employee logins (the serializer checks the role)."""
+    def has_permission(self, request, view):
+        u = request.user
+        if not u.is_authenticated:
+            return False
+        return u.is_super_admin or (view.action == "create" and "hr" in u.role_codes)
+
+
 class UserViewSet(viewsets.ModelViewSet):
-    queryset = User.objects.prefetch_related("roles", "branches").order_by("-created_at")
+    queryset = User.objects.prefetch_related("roles", "branches").select_related("employee_profile").order_by("-created_at")
     serializer_class = UserSerializer
-    permission_classes = [IsAuthenticated, HasRole.of("super_admin")]
+    permission_classes = [UserPermission]
     http_method_names = ["get", "post", "put", "head", "options"]
     search_fields = ["username", "email", "first_name", "last_name"]
     filterset_fields = ["is_active", "roles__code", "branches"]

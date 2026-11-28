@@ -12,7 +12,7 @@ from .serializers import (ProjectSerializer, MemberSerializer, AddMemberSerializ
                           StatusSerializer, TaskSerializer)
 from . import services
 
-BROAD_READ = {"project_manager", "sales", "finance"}
+BROAD_READ = {"project_manager", "sales_manager", "finance"}
 
 def is_manager(u):
     return u.is_super_admin or "project_manager" in u.role_codes
@@ -25,7 +25,7 @@ class ProjectPermission(BasePermission):
             return False
         if is_manager(u):
             return True
-        return request.method in SAFE_METHODS and bool(u.role_codes & {"sales", "finance", "employee"})
+        return request.method in SAFE_METHODS and bool(u.role_codes & {"sales_manager", "finance", "employee"})
 
 class ProjectViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     queryset = Project.objects.select_related("client", "branch", "manager", "sales_order__quote",
@@ -125,7 +125,7 @@ class TaskPermission(BasePermission):
         if is_manager(u):
             return True
         if request.method in SAFE_METHODS:
-            return bool(u.role_codes & {"sales", "employee"})
+            return bool(u.role_codes & {"sales_manager", "employee"})
         return view.action == "set_status" and "employee" in u.role_codes
 
 class TaskViewSet(BranchScopedMixin, viewsets.ModelViewSet):
@@ -140,7 +140,7 @@ class TaskViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     def get_queryset(self):
         qs = super().get_queryset()
         u = self.request.user
-        if is_manager(u) or "sales" in u.role_codes:
+        if is_manager(u) or "sales_manager" in u.role_codes:
             return qs
         return qs.filter(assigned_employee__user=u)     # Employee: own tasks only
 

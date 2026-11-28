@@ -40,7 +40,7 @@ class HRBase(TestCase):
         self.fin = api_client(self.fin_user)
         self.pm_user = make_user("pm_a", "project_manager", [self.a])
         self.pm = api_client(self.pm_user)
-        self.sales = api_client(make_user("sales_a", "sales", [self.a]))
+        self.sales = api_client(make_user("sales_a", "sales_manager", [self.a]))
         self.admin = api_client(make_user("root", "super_admin", []))
 
     def new_employee(self, username="ali", email="ali@acme.test", salary="2200", **over):
@@ -239,7 +239,7 @@ class TimeOffTests(HRBase):
         self.assertEqual(len(profile["approved_time_off"]), 1)
 
     def test_branch_manager_can_decide(self):
-        manager = make_user("boss", "sales", [self.a])
+        manager = make_user("boss", "sales_manager", [self.a])
         self.a.manager = manager
         self.a.save()
         emp, me = self.employee()

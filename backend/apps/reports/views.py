@@ -219,7 +219,7 @@ class ProjectsDashboard(DashboardView):
         }
 
 class FinanceDashboard(DashboardView):
-    permission_classes = [IsAuthenticated, HasRole.of("finance")]
+    permission_classes = [IsAuthenticated, HasRole.of("finance", "finance_team")]
 
     def build(self, request, ids):
         finance_services.mark_overdue()

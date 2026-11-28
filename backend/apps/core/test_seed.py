@@ -37,5 +37,14 @@ class SeedDemoTests(TestCase):
         self.assertTrue(Activity.objects.filter(status="planned", due_date__lt=datetime.date.today()).exists())
         self.assertEqual(set(Opportunity.objects.values_list("priority", flat=True)), {0, 1, 2, 3, 4, 5})
         self.assertTrue(Quote.objects.filter(client__email="ops@kaah.test").exists())
+        from apps.accounts.models import User
+        for branch in Branch.objects.all():
+            staff = User.objects.filter(branches=branch)
+            for role in ("sales_manager", "project_manager", "finance", "hr"):
+                self.assertTrue(staff.filter(roles__code=role).exists(), (branch.name, role))
+            for dept in ("sales", "finance", "project"):
+                self.assertTrue(staff.filter(roles__code="employee", employee_profile__work_department=dept).exists(), (branch.name, dept))
+        self.assertGreater(User.objects.filter(branches__name="Mogadishu").count(), User.objects.filter(branches__name="Nairobi").count())
+        self.assertFalse(User.objects.filter(roles__code="sales").exists())
         call_command("seed_demo", stdout=StringIO())                       # a second run is a no-op
         self.assertEqual(Branch.objects.count(), 3)

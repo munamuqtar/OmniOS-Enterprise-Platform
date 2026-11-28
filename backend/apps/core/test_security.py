@@ -8,7 +8,7 @@ from apps.branches.models import Branch
 from apps.core.testing import make_user, api_client
 from apps.organizations.models import Organization
 
-ROLES = ["super_admin", "hr", "sales", "finance", "project_manager", "employee"]
+ROLES = ["super_admin", "hr", "sales_manager", "sales", "finance", "project_manager", "employee"]
 ALL = set(ROLES)
 ADMIN = {"super_admin"}
 V = "/api/v1/"
@@ -30,27 +30,27 @@ READ = {
     V + "vacancies/": {"super_admin", "hr"},
     V + "candidates/": {"super_admin", "hr"},
     V + "recruitment-applications/": {"super_admin", "hr"},
-    V + "leads/": {"super_admin", "sales"},
-    V + "opportunities/": {"super_admin", "sales"},
-    V + "clients/": {"super_admin", "sales", "finance", "project_manager"},
-    V + "quotes/": {"super_admin", "sales", "finance"},
-    V + "taxes/": {"super_admin", "sales"},
-    V + "sales-orders/": {"super_admin", "sales", "finance", "project_manager"},
+    V + "leads/": {"super_admin", "sales", "sales_manager"},
+    V + "opportunities/": {"super_admin", "sales", "sales_manager"},
+    V + "clients/": {"super_admin", "sales", "sales_manager", "finance", "project_manager"},
+    V + "quotes/": {"super_admin", "sales", "sales_manager", "finance"},
+    V + "taxes/": {"super_admin", "sales", "sales_manager"},
+    V + "sales-orders/": {"super_admin", "sales", "sales_manager", "finance", "project_manager"},
     V + "finance-orders/": {"super_admin", "finance"},
     V + "projects/handovers/": {"super_admin", "project_manager"},
-    V + "opportunities/board/": {"super_admin", "sales"},
-    V + "activities/": {"super_admin", "sales"},
-    V + "projects/": {"super_admin", "project_manager", "sales", "finance", "employee"},
-    V + "tasks/": {"super_admin", "project_manager", "sales", "employee"},
-    V + "timesheets/": {"super_admin", "hr", "finance", "project_manager", "employee"},
-    V + "invoices/": {"super_admin", "finance", "sales", "project_manager"},
+    V + "opportunities/board/": {"super_admin", "sales", "sales_manager"},
+    V + "activities/": {"super_admin", "sales", "sales_manager"},
+    V + "projects/": {"super_admin", "project_manager", "sales", "sales_manager", "finance", "employee"},
+    V + "tasks/": {"super_admin", "project_manager", "sales", "sales_manager", "employee"},
+    V + "timesheets/": {"super_admin", "hr", "finance", "project_manager", "employee", "sales"},
+    V + "invoices/": {"super_admin", "finance", "sales_manager", "project_manager"},
     V + "payments/": {"super_admin", "finance"},
     V + "audit-logs/": {"super_admin", "hr", "finance", "project_manager"},
     V + "notifications/": ALL,
     V + "auth/me/": ALL,
     V + "dashboard/executive/": ADMIN,
     V + "dashboard/hr/": {"super_admin", "hr"},
-    V + "dashboard/sales/": {"super_admin", "sales"},
+    V + "dashboard/sales/": {"super_admin", "sales", "sales_manager"},
     V + "dashboard/projects/": {"super_admin", "project_manager"},
     V + "dashboard/finance/": {"super_admin", "finance"},
 }
@@ -59,7 +59,7 @@ READ = {
 WRITE = {
     V + "organizations/": ADMIN,
     V + "branches/": ADMIN,
-    V + "users/": ADMIN,
+    V + "users/": {"super_admin", "hr"},       # HR: Employee logins only (other roles: 403 with a field error)
     V + "roles/": ADMIN,
     V + "employees/": {"super_admin", "hr"},
     V + "departments/": {"super_admin", "hr"},
@@ -70,15 +70,15 @@ WRITE = {
     V + "vacancies/": {"super_admin", "hr"},
     V + "candidates/": {"super_admin", "hr"},
     V + "recruitment-applications/": {"super_admin", "hr"},
-    V + "leads/": {"super_admin", "sales"},
-    V + "clients/": {"super_admin", "sales"},
-    V + "opportunities/": {"super_admin", "sales"},
-    V + "quotes/": {"super_admin", "sales"},
+    V + "leads/": {"super_admin", "sales", "sales_manager"},
+    V + "clients/": {"super_admin", "sales", "sales_manager"},
+    V + "opportunities/": {"super_admin", "sales", "sales_manager"},
+    V + "quotes/": {"super_admin", "sales", "sales_manager"},
     V + "taxes/": ADMIN,
-    V + "activities/": {"super_admin", "sales"},
+    V + "activities/": {"super_admin", "sales", "sales_manager"},
     V + "projects/": {"super_admin", "project_manager"},
     V + "tasks/": {"super_admin", "project_manager"},
-    V + "timesheets/": {"super_admin", "employee", "project_manager"},
+    V + "timesheets/": {"super_admin", "employee", "project_manager", "sales"},
     V + "invoices/": {"super_admin", "finance"},
     V + "payments/": {"super_admin", "finance"},
 }

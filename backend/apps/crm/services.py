@@ -148,7 +148,7 @@ def change_opp_stage(opp, new_stage, user, reason=""):
 # ---------------------------------------------------------------- opportunity activities
 
 def _check_assignee(user, branch_id):
-    if "sales" not in user.role_codes or not user.is_active:
+    if "sales" not in user.access or not user.is_active:
         raise ValidationError({"assigned_to": ["Assign the activity to an active Sales user."]})
     if branch_id not in user.branch_ids():
         raise ValidationError({"assigned_to": ["This Sales user has no access to the opportunity's branch."]})
@@ -164,7 +164,7 @@ def schedule_activity(opp, user, type, summary, due_date=None, assigned_to=None)
     if due_date is not None and due_date < timezone.localdate():
         raise ValidationError({"due_date": ["The due date cannot be in the past."]})
     if assigned_to is None:
-        assigned_to = user if "sales" in user.role_codes else None
+        assigned_to = user if "sales" in user.access else None
     if assigned_to is not None:
         _check_assignee(assigned_to, opp.branch_id)
     return Activity.objects.create(opportunity=opp, type=type, summary=summary.strip(), due_date=due_date,

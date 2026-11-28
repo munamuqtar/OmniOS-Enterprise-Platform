@@ -31,7 +31,7 @@ class WorkflowTests(TestCase):
         self.a = Branch.objects.create(organization=org, name="A", branch_code="A")
         self.b = Branch.objects.create(organization=org, name="B", branch_code="B")
         self.seller = make_user("seller", "sales", [self.a])
-        self.manager = make_user("mgr", "sales", [self.a])
+        self.manager = make_user("mgr", "sales_manager", [self.a])
         self.a.manager = self.manager
         self.a.save()
         self.pm = make_user("pm", "project_manager", [self.a])

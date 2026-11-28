@@ -22,7 +22,7 @@ class SalesNotificationTests(TestCase):
         org = Organization.objects.create(name="Acme", company_code="ACME")
         self.a = Branch.objects.create(organization=org, name="A", branch_code="A")
         self.seller = make_user("seller", "sales", [self.a])
-        self.manager = make_user("mgr", "sales", [self.a])
+        self.manager = make_user("mgr", "sales_manager", [self.a])
         self.a.manager = self.manager
         self.a.save()
         self.s, self.m = api_client(self.seller), api_client(self.manager)

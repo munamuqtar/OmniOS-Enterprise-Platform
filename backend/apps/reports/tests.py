@@ -28,7 +28,7 @@ class DashboardTests(TestCase):
         self.admin = api_client(make_user("root", "super_admin", []))
         self.hr_a = api_client(make_user("hr_a", "hr", [self.a]))
         self.hr_b = api_client(make_user("hr_b", "hr", [self.b]))
-        self.sales = api_client(make_user("sales1", "sales", [self.a]))
+        self.sales = api_client(make_user("sales1", "sales_manager", [self.a]))
         self.pm_user = make_user("pm", "project_manager", [self.a])
         self.pm = api_client(self.pm_user)
         pm2_user = make_user("pm2", "project_manager", [self.a])

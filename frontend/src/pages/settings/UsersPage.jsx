@@ -15,11 +15,13 @@ import ConfirmDialog from "../../components/modals/ConfirmDialog";
 import FormDialog from "../../components/modals/FormDialog";
 import DataTable from "../../components/tables/DataTable";
 import SearchBox, { FilterSelect } from "../../components/forms/SearchBox";
-import { CheckboxGroup, TextField } from "../../components/forms/fields";
+import { CheckboxGroup, SelectField, TextField } from "../../components/forms/fields";
+import { DEPARTMENTS, ROLE_ORDER, departmentLabel } from "../../utils/roles";
 
 function useRoleOptions() {
   const q = useQuery({ queryKey: ["/roles/", "options"], queryFn: async () => unwrap(await api.get("/roles/")).results });
-  return (q.data ?? []).map((r) => ({ value: r.code, label: r.name }));
+  return ROLE_ORDER.map((code) => (q.data ?? []).find((r) => r.code === code)).filter(Boolean)
+    .map((r) => ({ value: r.code, label: r.name }));
 }
 
 function UserForm({ account, onClose }) {
@@ -29,29 +31,44 @@ function UserForm({ account, onClose }) {
   const form = useFormState({
     username: account?.username ?? "", email: account?.email ?? "", first_name: account?.first_name ?? "",
     last_name: account?.last_name ?? "", password: "", is_active: account?.is_active ?? true,
-    role_codes: account?.roles ?? [], branch_ids: account?.branches?.map((b) => b.id) ?? [],
+    role: account?.roles?.[0] ?? "", work_department: account?.department ?? "",
+    branch_ids: account?.branches?.map((b) => b.id) ?? [],
   });
+  const isEmployee = form.values.role === "employee";
   const save = useApiAction(
     async (body) => unwrap(account ? await api.put(`/users/${account.id}/`, body) : await api.post("/users/", body)),
     { onSuccess: () => qc.invalidateQueries({ queryKey: ["/users/"] }) }
   );
   async function submit(e) {
     e.preventDefault();
-    const { password, ...rest } = form.values;
-    const r = await save.run(password ? { ...rest, password } : rest);
-    if (r.ok) onClose(); else form.setErrors(r.error.fields);
+    const { password, role, work_department, ...rest } = form.values;
+    const errors = {};
+    if (!role) errors.role = "Pick a role.";
+    if (role === "employee" && !work_department) errors.work_department = "Pick the employee's department.";
+    if (role === "employee" && rest.branch_ids.length !== 1) errors.branch_ids = "An employee belongs to exactly one branch.";
+    if (Object.keys(errors).length) { form.setErrors(errors); return; }
+    const body = { ...rest, role_codes: [role], ...(role === "employee" ? { work_department } : {}), ...(password ? { password } : {}) };
+    const r = await save.run(body);
+    if (r.ok) { onClose(); return; }
+    const { role_codes: roleError, ...fields } = r.error.fields;
+    form.setErrors({ ...fields, ...(roleError ? { role: roleError } : {}) });
   }
   return (
     <FormDialog title={account ? `Edit ${account.username}` : "New user"} formId="user-form" busy={save.busy}
                 error={save.error && firstError(save.error)} onClose={onClose} submitLabel="Save user">
-      <form id="user-form" onSubmit={submit}>
+      <form id="user-form" onSubmit={submit} noValidate>
         <TextField form={form} name="username" label="Username" required autoComplete="off" />
         <TextField form={form} name="email" label="Email" type="email" required />
         <TextField form={form} name="first_name" label="First name" />
         <TextField form={form} name="last_name" label="Last name" />
         <TextField form={form} name="password" label="Password" type="password" autoComplete="new-password"
                    required={!account} hint={account ? "Leave empty to keep the current password." : "At least 10 characters, not a common password."} />
-        <CheckboxGroup form={form} name="role_codes" label="Roles" options={roleOptions} hint="Roles decide what the person can see and do." />
+        <SelectField form={form} name="role" label="Role" required options={roleOptions}
+                     hint="Super Admin, HR, Sales Manager, Finance and Project Manager are created here only. Employees can also be created by HR." />
+        {isEmployee && (
+          <SelectField form={form} name="work_department" label="Department" required options={DEPARTMENTS}
+                       hint="Sales employees work in CRM and Sales, Project employees on tasks, Finance employees read the finance screens." />
+        )}
         <CheckboxGroup form={form} name="branch_ids" label="Branch access" options={branches.map((b) => ({ value: b.id, label: b.name }))}
                        hint="The person can only see records of these branches." />
         {account && (
@@ -82,6 +99,7 @@ export default function UsersPage() {
     { key: "name", header: "Name", render: (r) => `${r.first_name} ${r.last_name}`.trim() || "—" },
     { key: "email", header: "Email" },
     { key: "roles", header: "Roles", render: (r) => r.roles.map(titleCase).join(", ") || "—" },
+    { key: "department", header: "Department", render: (r) => (r.department ? departmentLabel(r.department) : "—") },
     { key: "branches", header: "Branches", render: (r) => r.branches.map((b) => b.name).join(", ") || "—" },
     { key: "is_active", header: "Status", render: (r) => <StatusBadge status={r.is_active ? "active" : "inactive"} /> },
     { key: "actions", header: "", render: (r) => (
