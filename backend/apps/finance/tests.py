@@ -28,7 +28,7 @@ class FinanceTests(TestCase):
         self.client_rec = Client.objects.create(name="Cli", email="c@x.com", branch=self.a)
         self.project = self._project("P1", self.pm)
         self.project2 = self._project("P2", self.pm2)
-        self.emp = Employee.objects.create(employee_number="E1", first_name="Eva", last_name="One",
+        self.emp = Employee.objects.create(work_department="project", employee_number="E1", first_name="Eva", last_name="One",
                                            email="e1@x.com", branch=self.a, hire_date=TODAY)
         self.task1 = Task.objects.create(project=self.project, title="Design", due_date=TODAY)
         self.task2 = Task.objects.create(project=self.project, title="Build", due_date=TODAY)

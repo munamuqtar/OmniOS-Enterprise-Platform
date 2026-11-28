@@ -84,7 +84,7 @@ class EmployeeLoginTests(HRBase):
         self.assertEqual(User.objects.filter(username__in=["new1", "new2"]).count(), 0)
 
     def test_no_login_is_left_behind_when_the_employee_cannot_be_saved(self):
-        Employee.objects.create(employee_number="E9", first_name="Old", last_name="One", email="dup@acme.test",
+        Employee.objects.create(work_department="project", employee_number="E9", first_name="Old", last_name="One", email="dup@acme.test",
                                 branch=self.a, hire_date=MONDAY)
         res = self.new_employee(username="ghost", email="dup@acme.test")
         self.assertEqual(res.status_code, 400)
@@ -112,7 +112,7 @@ class EmployeeLoginTests(HRBase):
                                          format="json").status_code, 403)
 
     def test_hr_cannot_take_over_a_login_with_more_than_the_employee_role(self):
-        emp = Employee.objects.create(employee_number="E7", first_name="Fa", last_name="Rah", email="f@acme.test",
+        emp = Employee.objects.create(work_department="project", employee_number="E7", first_name="Fa", last_name="Rah", email="f@acme.test",
                                       branch=self.a, hire_date=MONDAY, user=self.fin_user)
         res = self.hr.post(f"/api/v1/employees/{emp.id}/reset-password/", {"password": "N3w!Passw0rd"}, format="json")
         self.assertEqual(res.status_code, 403)

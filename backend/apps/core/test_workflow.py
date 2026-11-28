@@ -38,7 +38,7 @@ class WorkflowTests(TestCase):
         self.emp_user = make_user("emp", "employee", [self.a])
         self.fin = make_user("fin", "finance", [self.a])
         self.admin = make_user("root", "super_admin", [])
-        self.emp = Employee.objects.create(employee_number="E1", first_name="Eva", last_name="One",
+        self.emp = Employee.objects.create(work_department="project", employee_number="E1", first_name="Eva", last_name="One",
                                            email="eva@x.com", branch=self.a, hire_date=TODAY, user=self.emp_user)
         self.s, self.m, self.p = api_client(self.seller), api_client(self.manager), api_client(self.pm)
         self.e, self.f, self.root = api_client(self.emp_user), api_client(self.fin), api_client(self.admin)
@@ -83,7 +83,7 @@ class WorkflowTests(TestCase):
         wrapped(p.post(f"/api/v1/projects/{pid}/members/", {"employee": str(self.emp.id), "role": "Dev"},
                        format="json"), 201)
         wrapped(p.post(f"/api/v1/projects/{pid}/status/", {"status": "active"}, format="json"))
-        task = plain(p.post("/api/v1/tasks/", {"project": pid, "title": "Build", "due_date": FUTURE,
+        task = plain(p.post("/api/v1/tasks/", {"project": pid, "title": "Build", "start_date": TODAY_ISO, "due_date": FUTURE, "estimated_hours": "16",
                      "assigned_employee": str(self.emp.id)}, format="json"), 201)
         tid = task["id"]
         for status in ("in_progress", "review"):

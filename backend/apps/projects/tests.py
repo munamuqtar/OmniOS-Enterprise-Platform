@@ -10,6 +10,7 @@ TODAY = datetime.date.today()
 START = TODAY.isoformat()
 END = (TODAY + datetime.timedelta(days=60)).isoformat()
 DUE = (TODAY + datetime.timedelta(days=14)).isoformat()
+START = datetime.date.today().isoformat()
 
 class ProjectBase(TestCase):
     def setUp(self):
@@ -21,11 +22,11 @@ class ProjectBase(TestCase):
         self.client_a = Client.objects.create(name="Cli", email="c@x.com", branch=self.a)
         self.client_b = Client.objects.create(name="CliB", email="cb@x.com", branch=self.b)
         self.emp_user = make_user("emp1", "employee", [self.a])
-        self.emp1 = Employee.objects.create(employee_number="E1", first_name="Eva", last_name="One",
+        self.emp1 = Employee.objects.create(work_department="project", employee_number="E1", first_name="Eva", last_name="One",
                                             email="e1@x.com", branch=self.a, hire_date=TODAY, user=self.emp_user)
-        self.emp2 = Employee.objects.create(employee_number="E2", first_name="Eli", last_name="Two",
+        self.emp2 = Employee.objects.create(work_department="project", employee_number="E2", first_name="Eli", last_name="Two",
                                             email="e2@x.com", branch=self.a, hire_date=TODAY)
-        self.emp_b = Employee.objects.create(employee_number="E3", first_name="Bo", last_name="Three",
+        self.emp_b = Employee.objects.create(work_department="project", employee_number="E3", first_name="Bo", last_name="Three",
                                              email="e3@x.com", branch=self.b, hire_date=TODAY)
         self.empc = api_client(self.emp_user)
 
@@ -50,7 +51,7 @@ class ProjectBase(TestCase):
             self.assertEqual(res.status_code, 200, res.data)
 
     def make_task(self, pid, emp=None, title="Task"):
-        body = {"project": pid, "title": title, "due_date": DUE}
+        body = {"project": pid, "title": title, "start_date": START, "due_date": DUE, "estimated_hours": "8"}
         if emp:
             body["assigned_employee"] = str(emp.id)
         res = self.pmc.post("/api/v1/tasks/", body, format="json")
@@ -135,7 +136,8 @@ class ProjectTests(ProjectBase):
 class TaskTests(ProjectBase):
     def test_task_requires_project_member(self):
         pid = self.make_project()
-        body = {"project": pid, "title": "T", "due_date": DUE, "assigned_employee": str(self.emp1.id)}
+        body = {"project": pid, "title": "T", "start_date": START, "due_date": DUE, "estimated_hours": "4",
+                "assigned_employee": str(self.emp1.id)}
         self.assertEqual(self.pmc.post("/api/v1/tasks/", body, format="json").status_code, 400)
         self.add_member(pid, self.emp1)
         self.assertEqual(self.pmc.post("/api/v1/tasks/", body, format="json").status_code, 201)

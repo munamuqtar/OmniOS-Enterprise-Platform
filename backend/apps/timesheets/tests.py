@@ -22,10 +22,10 @@ class TimesheetTests(TestCase):
         self.a = Branch.objects.create(organization=org, name="A", branch_code="A")
         self.pm = make_user("pm", "project_manager", [self.a])
         self.emp_user = make_user("emp1", "employee", [self.a])
-        self.emp1 = Employee.objects.create(employee_number="E1", first_name="Eva", last_name="One",
+        self.emp1 = Employee.objects.create(work_department="project", employee_number="E1", first_name="Eva", last_name="One",
                                             email="e1@x.com", branch=self.a, hire_date=TODAY, user=self.emp_user)
         self.emp2_user = make_user("emp2", "employee", [self.a])
-        self.emp2 = Employee.objects.create(employee_number="E2", first_name="Eli", last_name="Two",
+        self.emp2 = Employee.objects.create(work_department="project", employee_number="E2", first_name="Eli", last_name="Two",
                                             email="e2@x.com", branch=self.a, hire_date=TODAY, user=self.emp2_user)
         self.client_rec = Client.objects.create(name="Cli", email="c@x.com", branch=self.a)
         self.project = self._project("P1", "active", self.pm)
@@ -134,7 +134,7 @@ class TimesheetTests(TestCase):
 
     def test_cannot_review_own_timesheet(self):
         boss = make_user("pm3", "project_manager", [self.a])
-        emp3 = Employee.objects.create(employee_number="E9", first_name="Pm", last_name="Self",
+        emp3 = Employee.objects.create(work_department="project", employee_number="E9", first_name="Pm", last_name="Self",
                                        email="pm3@x.com", branch=self.a, hire_date=TODAY, user=boss)
         proj = self._project("P9", "active", boss)
         ProjectMember.objects.create(project=proj, employee=emp3)

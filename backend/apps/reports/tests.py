@@ -36,9 +36,9 @@ class DashboardTests(TestCase):
         self.fin = api_client(make_user("fin", "finance", [self.a]))
         self.emp_user = api_client(make_user("emp9", "employee", [self.a]))
 
-        e1 = Employee.objects.create(employee_number="E1", first_name="A", last_name="One", email="1@x.com", branch=self.a, hire_date=TODAY)
-        Employee.objects.create(employee_number="E2", first_name="B", last_name="Two", email="2@x.com", branch=self.a, hire_date=TODAY, status="terminated")
-        Employee.objects.create(employee_number="E3", first_name="C", last_name="Three", email="3@x.com", branch=self.b, hire_date=TODAY)
+        e1 = Employee.objects.create(work_department="project", employee_number="E1", first_name="A", last_name="One", email="1@x.com", branch=self.a, hire_date=TODAY)
+        Employee.objects.create(work_department="project", employee_number="E2", first_name="B", last_name="Two", email="2@x.com", branch=self.a, hire_date=TODAY, status="terminated")
+        Employee.objects.create(work_department="project", employee_number="E3", first_name="C", last_name="Three", email="3@x.com", branch=self.b, hire_date=TODAY)
         client_a = Client.objects.create(name="CliA", email="a@x.com", branch=self.a)
         Client.objects.create(name="CliB", email="b@x.com", branch=self.b)
         Lead.objects.create(name="L1", email="l1@x.com", branch=self.a)

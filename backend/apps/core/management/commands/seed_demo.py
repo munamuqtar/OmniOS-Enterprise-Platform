@@ -235,15 +235,26 @@ class Command(BaseCommand):
                                manager=pm, start_date=d(10), end_date=d(120), status="draft", created_by=pm)
         mine = emps["employee"]
         tasks = [Task.objects.create(project=project, title=t, assigned_employee=a, start_date=d(-25), due_date=due,
-                                     priority=pri, created_by=pm)
-                 for t, a, due, pri in (("Requirements workshop", mine, d(-5), "high"), ("Data migration", mine, d(20), "medium"),
-                                        ("Configuration", dev2, d(10), "medium"), ("User training", dev2, d(40), "low"))]
+                                     priority=pri, created_by=pm, estimated_hours=D(hours))
+                 for t, a, due, pri, hours in (("Requirements workshop", mine, d(-5), "high", "16"),
+                                               ("Data migration", mine, d(20), "medium", "40"),
+                                               ("Configuration", dev2, d(10), "medium", "24"),
+                                               ("User training", dev2, d(40), "low", "12"))]
         proj.change_task_status(tasks[1], "in_progress", employee)
         for status in ("in_progress", "review", "completed"):
             proj.change_task_status(tasks[2], status, pm)
         for status in ("in_progress", "review"):
             proj.change_task_status(tasks[3], status, pm)
         self.project, self.tasks = project, tasks
+        # Hargeisa: its PM takes over the confirmed quotation and assigns work to the branch's project employee
+        hq.refresh_from_db()
+        pm_h, dev_h = self.users["pm_hargeisa"], self.emps["dev_hargeisa"]
+        hp = proj.take_over(hq.converted_project, pm_h)
+        proj.add_member(hp, dev_h, "Developer")
+        hp = proj.change_project_status(hp, "active", pm_h)
+        for title, start, due, hours in (("Billing data mapping", -10, -1, "20"), ("Integration tests", 0, 12, "30")):
+            Task.objects.create(project=hp, title=title, assigned_employee=dev_h, start_date=d(start), due_date=d(due),
+                                estimated_hours=D(hours), priority="high", created_by=pm_h)
 
         sheets = [Timesheet.objects.create(employee=mine, project=project, task=tasks[2 if i < 4 else 1],
                                            work_date=d(-i), hours=D("8"), description=f"Work day {i}")
