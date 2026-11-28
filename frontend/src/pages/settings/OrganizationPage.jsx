@@ -4,7 +4,9 @@ import { api, unwrap } from "../../services/api/client";
 import { useApiAction } from "../../hooks/useApiAction";
 import { useFormState } from "../../hooks/useFormState";
 import { MULTIPART, toFormData } from "../../utils/forms";
-import { parseApiError } from "../../utils/errors";
+import { firstError, parseApiError } from "../../utils/errors";
+import { BRANDING_KEY } from "../../app/providers/branding-context";
+import Logo from "../../components/common/Logo";
 import PageHeader from "../../components/common/PageHeader";
 import ErrorBanner from "../../components/common/ErrorBanner";
 import { Spinner } from "../../components/common/Spinner";
@@ -19,7 +21,10 @@ function OrganizationForm({ org }) {
   });
   const save = useApiAction(
     async (fd) => unwrap(org ? await api.put(`/organizations/${org.id}/`, fd, MULTIPART) : await api.post("/organizations/", fd, MULTIPART)),
-    { onSuccess: () => qc.invalidateQueries({ queryKey: ["/organizations/"] }) }
+    { onSuccess: () => {
+        qc.invalidateQueries({ queryKey: ["/organizations/"] });
+        qc.invalidateQueries({ queryKey: BRANDING_KEY });          // sidebar, login page and tab title update now
+      } }
   );
   async function submit(e) {
     e.preventDefault();
@@ -29,16 +34,17 @@ function OrganizationForm({ org }) {
   }
   return (
     <form onSubmit={submit} className="card narrow">
-      <ErrorBanner message={save.error?.message} />
+      <ErrorBanner message={save.error && firstError(save.error)} />
       {saved && <div className="banner success">Saved.</div>}
-      {org?.logo && <img className="logo-preview" src={org.logo} alt="Company logo" />}
+      {org?.logo && <Logo className="logo-preview" height={72} />}
       <TextField form={form} name="name" label="Company name" required />
       <TextField form={form} name="company_code" label="Company code" required hint="Short and unique, for example HZN." />
       <TextField form={form} name="email" label="Email" type="email" />
       <TextField form={form} name="phone" label="Phone" />
       <TextAreaField form={form} name="address" label="Address" />
       <SelectField form={form} name="status" label="Status" options={[{ value: "active", label: "Active" }, { value: "inactive", label: "Inactive" }]} required />
-      <FileField form={form} name="logo" label="Logo" accept="image/png,image/jpeg" maxMb={2} hint="PNG or JPEG, up to 2 MB." />
+      <FileField form={form} name="logo" label="Logo" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" maxMb={2}
+                 hint="PNG, JPG or WebP, up to 2 MB. Shown on the login page, in the sidebar and in the browser tab." />
       <button className="btn btn-primary" disabled={save.busy}>{save.busy ? "Saving…" : org ? "Save changes" : "Create company"}</button>
     </form>
   );

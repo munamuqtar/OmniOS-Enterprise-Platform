@@ -454,6 +454,21 @@ paths:
               schema:
                 $ref: '#/components/schemas/Branch'
           description: ''
+  /api/v1/branding/:
+    get:
+      operationId: branding_retrieve
+      description: 'Public: the company name and logo for the login page, sidebar
+        and browser tab. Nothing else.'
+      summary: Company name and logo (public)
+      tags:
+      - branding
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Branding'
+          description: ''
   /api/v1/candidates/:
     get:
       operationId: candidates_list
@@ -5986,6 +6001,18 @@ components:
       - manager_name
       - name
       - updated_at
+    Branding:
+      type: object
+      properties:
+        name:
+          type: string
+          nullable: true
+        logo_url:
+          type: string
+          nullable: true
+      required:
+      - logo_url
+      - name
     Candidate:
       type: object
       properties:

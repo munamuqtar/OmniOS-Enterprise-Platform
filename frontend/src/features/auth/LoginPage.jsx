@@ -6,8 +6,10 @@ import { parseApiError } from "../../utils/errors";
 import { currentYear } from "../../utils/format";
 import ErrorBanner from "../../components/common/ErrorBanner";
 import Logo from "../../components/common/Logo";
+import { useBranding } from "../../app/providers/branding-context";
 
 export default function LoginPage() {
+  const brand = useBranding();
   const { user, login } = useAuth();
   const [form, setForm] = useState({ username: "", password: "" });
   const [show, setShow] = useState(false);
@@ -34,6 +36,7 @@ export default function LoginPage() {
     <div className="auth-page">
       <main className="auth-stack">
         <Logo className="auth-logo" height={56} />
+        {brand.name && <p className="auth-brand-name">{brand.name}</p>}
         <form className="auth-form" onSubmit={submit}>
           <h1>Welcome Back</h1>
           <p className="muted">Please login to your account</p>

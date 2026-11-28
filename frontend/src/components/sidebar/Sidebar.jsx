@@ -5,6 +5,7 @@ import { SCREENS, inNav, screenFor } from "../../app/screens";
 import { useAuth } from "../../app/providers/auth-context";
 import { displayName, initials, titleCase } from "../../utils/format";
 import Logo from "../common/Logo";
+import { useBranding } from "../../app/providers/branding-context";
 
 const GROUP_ICONS = {
   HR: Users, CRM: Target, Sales: TrendingUp, Projects: FolderKanban,
@@ -13,6 +14,7 @@ const GROUP_ICONS = {
 
 export default function Sidebar({ open, onNavigate }) {
   const { user, hasRole } = useAuth();
+  const brand = useBranding();
   const { pathname } = useLocation();
   const [toggled, setToggled] = useState({});            // groups the user opened or closed by hand
   const activeGroup = screenFor(pathname)?.group;
@@ -31,7 +33,10 @@ export default function Sidebar({ open, onNavigate }) {
 
   return (
     <aside className={`sidebar ${open ? "open" : ""}`} aria-label="Main navigation">
-      <div className="sidebar-brand"><Logo className="sidebar-logo" height={40} /></div>
+      <div className="sidebar-brand">
+        <Logo className="sidebar-logo" height={40} />
+        {brand.name && <span className="brand-name">{brand.name}</span>}
+      </div>
       <nav>
         {topLevel.map((s) => {
           const Icon = s.icon ?? LayoutDashboard;
