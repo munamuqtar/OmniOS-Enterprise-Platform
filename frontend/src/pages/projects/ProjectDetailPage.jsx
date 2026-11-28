@@ -21,6 +21,7 @@ import ConfirmDialog from "../../components/modals/ConfirmDialog";
 import DataTable from "../../components/tables/DataTable";
 import { LookupField, TextField } from "../../components/forms/fields";
 import ProjectFormModal from "./ProjectFormModal";
+import ExpensesPage from "../hr/ExpensesPage";
 import TaskFormModal from "./TaskFormModal";
 import TaskStatusButtons from "./TaskStatusButtons";
 
@@ -149,6 +150,12 @@ export default function ProjectDetailPage() {
                      message={`Change the status of ${p.name} to ${confirmStatus ? titleCase(confirmStatus) : ""}?`}
                      onCancel={() => setConfirmStatus(null)}
                      onConfirm={async () => { await move.run(confirmStatus); setConfirmStatus(null); }} />
+      {hasRole("project_manager", "finance") && (
+        <section className="card panel-gap">
+          <h3>Project expenses</h3>
+          <ExpensesPage projectId={id} />
+        </section>
+      )}
     </>
   );
 }
