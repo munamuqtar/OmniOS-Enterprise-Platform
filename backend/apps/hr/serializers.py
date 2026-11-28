@@ -26,6 +26,9 @@ class EmployeeSerializer(BranchValidationMixin, serializers.ModelSerializer):
     user_name = serializers.SerializerMethodField()
     account_active = serializers.SerializerMethodField()
     full_name = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    work_department = serializers.ChoiceField(choices=Employee.WorkDepartment.choices, required=False,
+                                              error_messages={"invalid_choice": "Pick Sales, Finance, Project, HR or Other."})
+    work_department_label = serializers.CharField(source="get_work_department_display", read_only=True)
     # The login created with the employee. The password is never returned.
     username = serializers.CharField(write_only=True, required=False, max_length=150)
     password = serializers.CharField(write_only=True, required=False, style={"input_type": "password"})
@@ -91,8 +94,11 @@ class EmployeeSerializer(BranchValidationMixin, serializers.ModelSerializer):
                     - datetime.datetime.combine(datetime.date.today(), start)).total_seconds() / 3600
             if hours and float(hours) > span:
                 raise serializers.ValidationError({"hours_per_day": [f"More hours than the working day allows ({span:g}h)."]})
-        if self.instance is None and not attrs.get("user"):
-            missing = {f: ["Required to create the employee's login."] for f in ("username", "password") if not attrs.get(f)}
+        if self.instance is None:
+            missing = {} if attrs.get("user") else {
+                f: ["Required to create the employee's login."] for f in ("username", "password") if not attrs.get(f)}
+            if not attrs.get("work_department"):
+                missing["work_department"] = ["Pick the employee's department."]
             if missing:
                 raise serializers.ValidationError(missing)
         if self.instance is not None and ("username" in attrs or "password" in attrs):

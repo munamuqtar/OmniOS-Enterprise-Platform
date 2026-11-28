@@ -47,7 +47,7 @@ class HRBase(TestCase):
         body = {"full_name": "Ali Hassan", "email": email, "phone": "+252 61 1", "branch": str(self.a.id),
                 "hire_date": "2025-01-01", "position": "Developer", "salary": salary, "work_start": "08:00",
                 "work_end": "16:00", "hours_per_day": "8", "working_days": [0, 1, 2, 3, 4],
-                "username": username, "password": PW, **over}
+                "work_department": "project", "username": username, "password": PW, **over}
         return self.hr.post("/api/v1/employees/", body, format="json")
 
     def employee(self, username="ali", email="ali@acme.test", **over):
@@ -80,7 +80,7 @@ class EmployeeLoginTests(HRBase):
         self.assertIn("password", res.data["errors"])
         res = self.hr.post("/api/v1/employees/", {"full_name": "No Login", "email": "x@acme.test",
                            "branch": str(self.a.id), "hire_date": "2025-01-01"}, format="json")
-        self.assertEqual(set(res.data["errors"]), {"username", "password"})
+        self.assertEqual(set(res.data["errors"]), {"username", "password", "work_department"})
         self.assertEqual(User.objects.filter(username__in=["new1", "new2"]).count(), 0)
 
     def test_no_login_is_left_behind_when_the_employee_cannot_be_saved(self):

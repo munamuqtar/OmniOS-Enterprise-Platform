@@ -121,6 +121,8 @@ class HRDashboard(DashboardView):
             },
             "interview_pipeline": fill(counts_by(apps_qs, "stage"), RecruitmentApplication.Stage.choices),
             "employees_by_branch": [{"branch": r["branch__name"], "count": r["n"]} for r in by_branch],
+            "headcount_by_department": fill(counts_by(employees.filter(status__in=("active", "on_leave")), "work_department"),
+                                            Employee.WorkDepartment.choices),
             "time_off_by_status": fill(counts_by(time_off, "status"), TimeOffRequest.Status.choices),
         }
 

@@ -56,7 +56,7 @@ class EmployeeViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     permission_classes = [EmployeePermission]
     http_method_names = ["get", "post", "put", "head", "options"]
     search_fields = ["employee_number", "first_name", "last_name", "email", "position"]
-    filterset_fields = ["status", "department", "branch", "position"]
+    filterset_fields = ["status", "department", "work_department", "branch", "position"]
 
     def get_queryset(self):
         qs = super().get_queryset()          # branch isolation first

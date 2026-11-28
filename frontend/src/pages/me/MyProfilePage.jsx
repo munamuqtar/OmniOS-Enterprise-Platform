@@ -36,7 +36,7 @@ export default function MyProfilePage() {
         <section className="card">
           <h3>Details</h3>
           <InfoGrid items={[["Employee number", e.employee_number], ["Email", e.email], ["Phone", e.phone || null],
-            ["Department", e.department_name], ["Hire date", formatDate(e.hire_date)], ["Status", <StatusBadge key="s" status={e.status} />],
+            ["Department", e.work_department_label], ["Org. unit", e.department_name], ["Hire date", formatDate(e.hire_date)], ["Status", <StatusBadge key="s" status={e.status} />],
             ["Login", e.user_name]]} />
         </section>
         <section className="card">
