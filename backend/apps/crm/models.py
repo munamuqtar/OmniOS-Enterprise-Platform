@@ -83,23 +83,26 @@ class LeadActivity(TimeStampedModel):
 
 class Opportunity(TimeStampedModel):
     class Stage(models.TextChoices):
-        PROSPECTING = "prospecting", "Prospecting"
-        QUALIFICATION = "qualification", "Qualification"
-        PROPOSAL = "proposal", "Proposal"
-        NEGOTIATION = "negotiation", "Negotiation"
-        WON = "won", "Won"
+        NEW = "new", "New"
+        QUALIFIED = "qualified", "Qualified"
+        PROPOSITION = "proposition", "Proposition"
+        APPROVED = "approved", "Approved"
         LOST = "lost", "Lost"
 
     name = models.CharField(max_length=200)
+    contact_name = models.CharField(max_length=200, blank=True)
+    contact_email = models.EmailField(blank=True)
+    contact_phone = models.CharField(max_length=30, blank=True)
     lead = models.ForeignKey(Lead, null=True, blank=True, on_delete=models.PROTECT, related_name="opportunities")
     client = models.ForeignKey(Client, null=True, blank=True, on_delete=models.PROTECT, related_name="opportunities")
     branch = models.ForeignKey(Branch, on_delete=models.PROTECT, related_name="opportunities")
     owner = models.ForeignKey("accounts.User", null=True, on_delete=models.SET_NULL, related_name="opportunities")
-    value = models.DecimalField(max_digits=14, decimal_places=2)
-    probability = models.PositiveSmallIntegerField(default=10)   # 0-100
-    expected_close_date = models.DateField()
-    stage = models.CharField(max_length=14, choices=Stage.choices, default=Stage.PROSPECTING)
+    expected_revenue = models.DecimalField(max_digits=14, decimal_places=2)
+    probability = models.PositiveSmallIntegerField(default=10)   # 0-100, set from the stage
+    expected_close_date = models.DateField(null=True, blank=True)
+    stage = models.CharField(max_length=14, choices=Stage.choices, default=Stage.NEW)
     lost_reason = models.TextField(blank=True)
+    approved_at = models.DateTimeField(null=True, blank=True)
     notes = models.TextField(blank=True)
     created_by = models.ForeignKey("accounts.User", null=True, on_delete=models.SET_NULL, related_name="+")
 

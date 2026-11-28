@@ -95,35 +95,111 @@ class LeadWorkflowTests(TestCase):
 
 
 
+OPP = {"name": "Website deal", "contact_name": "Hodan Ali", "contact_email": "hodan@sahan.test",
+       "contact_phone": "+252 61 555 0101", "expected_revenue": "5000"}
+
+
 class OpportunityTests(TestCase):
     def setUp(self):
         org = Organization.objects.create(name="Acme", company_code="ACME")
         self.a = Branch.objects.create(organization=org, name="A", branch_code="A")
-        self.cl = Client.objects.create(name="Cli", email="c@x.com", branch=self.a)
-        self.c = api_client(make_user("sales_a", "sales", [self.a]))
-        res = self.c.post("/api/v1/opportunities/", {
-            "name": "Deal", "client": str(self.cl.id), "branch": str(self.a.id),
-            "value": "5000", "probability": 10, "expected_close_date": "2027-01-31"}, format="json")
+        self.b = Branch.objects.create(organization=org, name="B", branch_code="B")
+        self.seller = make_user("sales_a", "sales", [self.a])
+        self.c = api_client(self.seller)
+        res = self.c.post("/api/v1/opportunities/", OPP, format="json")
+        self.assertEqual(res.status_code, 201, res.data)
         self.oid = res.data["id"]
         self.url = f"/api/v1/opportunities/{self.oid}/stage/"
 
+    def move(self, stage, **extra):
+        return self.c.post(self.url, {"stage": stage, **extra}, format="json")
+
+    def test_defaults_to_new_stage_my_branch_and_me_as_owner(self):
+        opp = Opportunity.objects.get(pk=self.oid)
+        self.assertEqual((opp.stage, opp.branch_id, opp.owner_id), ("new", self.a.id, self.seller.id))
+
+    def test_field_errors_for_contact_and_revenue(self):
+        bad = {**OPP, "contact_email": "not-an-email", "contact_phone": "", "expected_revenue": "0", "contact_name": " "}
+        res = self.c.post("/api/v1/opportunities/", bad, format="json")
+        self.assertEqual(res.status_code, 400)
+        self.assertEqual(set(res.data["errors"]) >= {"contact_email", "contact_phone", "expected_revenue", "contact_name"}, True)
+
+    def test_owner_must_be_a_sales_user(self):
+        pm = make_user("pm_a", "project_manager", [self.a])
+        res = self.c.post("/api/v1/opportunities/", {**OPP, "owner": str(pm.id)}, format="json")
+        self.assertEqual(res.status_code, 400)
+        self.assertIn("owner", res.data["errors"])
+
     def test_cannot_skip_stage(self):
-        self.assertEqual(self.c.post(self.url, {"stage": "negotiation"}, format="json").status_code, 400)
+        res = self.move("proposition")
+        self.assertEqual(res.status_code, 400)
+        self.assertIn("Qualified", str(res.data["errors"]["stage"]))
 
-    def test_lost_needs_reason(self):
-        self.assertEqual(self.c.post(self.url, {"stage": "lost"}, format="json").status_code, 400)
-        self.assertEqual(self.c.post(self.url, {"stage": "lost", "reason": "Budget"}, format="json").status_code, 200)
+    def test_can_move_back(self):
+        self.move("qualified")
+        self.assertEqual(self.move("new").status_code, 200)
 
-    def test_closed_cannot_change(self):
-        self.c.post(self.url, {"stage": "lost", "reason": "x"}, format="json")
-        self.assertEqual(self.c.post(self.url, {"stage": "qualification"}, format="json").status_code, 400)
+    def test_lost_needs_reason_and_is_final(self):
+        self.assertEqual(self.move("lost").status_code, 400)
+        self.assertEqual(self.move("lost", reason="Budget").status_code, 200)
+        self.assertEqual(self.move("qualified").status_code, 400)
 
-    def test_won_path(self):
-        for st in ("qualification", "proposal", "negotiation", "won"):
-            self.assertEqual(self.c.post(self.url, {"stage": st}, format="json").status_code, 200)
-        self.assertEqual(Opportunity.objects.get(pk=self.oid).probability, 100)
+    def test_approved_creates_the_customer_and_records_history(self):
+        from apps.audit.models import AuditLog
+        for st in ("qualified", "proposition", "approved"):
+            self.assertEqual(self.move(st).status_code, 200)
+        opp = Opportunity.objects.get(pk=self.oid)
+        self.assertEqual(opp.probability, 100)
+        self.assertEqual((opp.client.name, opp.client.email, opp.client.branch_id), ("Hodan Ali", "hodan@sahan.test", self.a.id))
+        history = self.c.get(f"/api/v1/opportunities/{self.oid}/history/").data["data"]
+        self.assertEqual([(h["from_stage"], h["to_stage"]) for h in history],
+                         [("new", "qualified"), ("qualified", "proposition"), ("proposition", "approved")])
+        self.assertEqual(history[0]["changed_by_name"], "sales_a")
+        self.assertEqual(AuditLog.objects.filter(record_type="opportunity", action="status_change").count(), 3)
 
-    def test_needs_lead_or_client(self):
-        res = self.c.post("/api/v1/opportunities/", {"name": "X", "branch": str(self.a.id),
-                          "value": "1", "expected_close_date": "2027-01-31"}, format="json")
+    def test_approved_reuses_an_existing_customer_of_the_branch(self):
+        existing = Client.objects.create(name="Sahan", email="HODAN@sahan.test", branch=self.a)
+        for st in ("qualified", "proposition", "approved"):
+            self.move(st)
+        self.assertEqual(Opportunity.objects.get(pk=self.oid).client_id, existing.id)
+        self.assertEqual(Client.objects.count(), 1)
+
+    def test_customer_email_used_in_another_branch_blocks_approval(self):
+        Client.objects.create(name="Other", email="hodan@sahan.test", branch=self.b)
+        for st in ("qualified", "proposition"):
+            self.move(st)
+        res = self.move("approved")
+        self.assertEqual(res.status_code, 400)
+        self.assertIn("contact_email", res.data["errors"])
+
+    def test_cannot_leave_approved_once_quoted(self):
+        from apps.sales.models import Quote
+        for st in ("qualified", "proposition", "approved"):
+            self.move(st)
+        self.assertEqual(self.move("proposition").status_code, 200)        # no quotation yet: allowed
+        self.move("approved")
+        opp = Opportunity.objects.get(pk=self.oid)
+        Quote.objects.create(quote_number="QT-1", client=opp.client, opportunity=opp, branch=self.a,
+                             valid_until="2099-01-01")
+        res = self.move("proposition")
+        self.assertEqual(res.status_code, 400)
+        self.assertIn("quotation", str(res.data["errors"]["stage"]))
+
+    def test_board_columns_count_and_sum(self):
+        self.c.post("/api/v1/opportunities/", {**OPP, "name": "Second", "expected_revenue": "2500"}, format="json")
+        board = self.c.get("/api/v1/opportunities/board/").data["data"]
+        self.assertEqual([c["stage"] for c in board["columns"]], ["new", "qualified", "proposition", "approved"])
+        new = board["columns"][0]
+        self.assertEqual((new["count"], float(new["expected_revenue"]), len(new["cards"])), (2, 7500.0, 2))
+        self.assertEqual(set(new["cards"][0]) >= {"name", "contact_name", "expected_revenue", "stage"}, True)
+
+    def test_other_branch_cannot_see_or_move(self):
+        other = api_client(make_user("sales_b", "sales", [self.b]))
+        self.assertEqual(other.get(f"/api/v1/opportunities/{self.oid}/").status_code, 404)
+        self.assertEqual(other.post(self.url, {"stage": "qualified"}, format="json").status_code, 404)
+        board = other.get("/api/v1/opportunities/board/").data["data"]
+        self.assertEqual(sum(c["count"] for c in board["columns"]), 0)
+
+    def test_cannot_create_in_another_branch(self):
+        res = self.c.post("/api/v1/opportunities/", {**OPP, "branch": str(self.b.id)}, format="json")
         self.assertEqual(res.status_code, 400)

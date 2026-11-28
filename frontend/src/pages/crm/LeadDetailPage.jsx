@@ -108,7 +108,7 @@ export default function LeadDetailPage() {
       />
       <ErrorBanner message={follow.error?.message} />
       {converted && l.converted_client && (
-        <div className="banner success">This lead was converted. <Link to={`/crm/clients/${l.converted_client}`}>Open the client</Link></div>
+        <div className="banner success">This lead was converted. <Link to={`/sales/customers/${l.converted_client}`}>Open the customer</Link></div>
       )}
       <div className="section-grid">
         <section className="card">
@@ -143,7 +143,7 @@ export default function LeadDetailPage() {
       {dialog === "edit" && <LeadFormModal lead={l} onClose={() => setDialog(null)} onSaved={() => setDialog(null)} />}
       {dialog === "qualify" && <QualifyDialog lead={l} onClose={() => setDialog(null)} />}
       {dialog === "convert" && <ConvertDialog lead={l} onClose={() => setDialog(null)}
-                                              onConverted={(client) => navigate(`/crm/clients/${client.id}`)} />}
+                                              onConverted={(client) => navigate(`/sales/customers/${client.id}`)} />}
       <ConfirmDialog open={dialog === "unqualify"} title="Mark lead as unqualified" danger requireReason
                      message="Explain why this lead is not a fit. The reason is kept in the lead's history."
                      confirmLabel="Mark unqualified" busy={unqualify.busy} error={unqualify.error?.message}

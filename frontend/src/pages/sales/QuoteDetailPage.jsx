@@ -6,7 +6,7 @@ import { useAuth } from "../../app/providers/auth-context";
 import { useApiAction } from "../../hooks/useApiAction";
 import { useDetail } from "../../hooks/useDetail";
 import { parseApiError } from "../../utils/errors";
-import { formatDate, formatDateTime, formatMoney, formatNumber } from "../../utils/format";
+import { formatDate, formatDateTime, formatMoney, formatNumber, titleCase } from "../../utils/format";
 import PageHeader from "../../components/common/PageHeader";
 import InfoGrid from "../../components/common/InfoGrid";
 import StatusBadge from "../../components/common/StatusBadge";
@@ -15,6 +15,7 @@ import EmptyState from "../../components/common/EmptyState";
 import { Spinner } from "../../components/common/Spinner";
 import ConfirmDialog from "../../components/modals/ConfirmDialog";
 import ConvertQuoteDialog from "./ConvertQuoteDialog";
+import { QUOTE_STATUS_LABEL } from "../../utils/workflow";
 
 export default function QuoteDetailPage() {
   const { id } = useParams();
@@ -38,15 +39,16 @@ export default function QuoteDetailPage() {
   const mine = q.created_by === user.id;
   const lastRejection = [...(approvals.data ?? [])].reverse().find((a) => a.decision === "rejected");
   const actionError = submitQ.error || approveQ.error || reviseQ.error;
+  const actionMessage = actionError && (Object.values(actionError.fields ?? {})[0] || actionError.message);
 
   return (
     <>
-      <PageHeader title={<>{q.quote_number} <StatusBadge status={q.status} /></>}
-        subtitle={`Revision ${q.revision} · ${q.client_name || q.lead_name}`}
+      <PageHeader title={<>{q.quote_number} <StatusBadge status={q.status} label={QUOTE_STATUS_LABEL[q.status]} /></>}
+        subtitle={`Revision ${q.revision} · ${q.customer_name || q.client_name || q.lead_name}`}
         actions={
           <>
             <Link className="btn btn-ghost" to="/sales/quotations">Back</Link>
-            {canWrite && ["draft", "rejected"].includes(q.status) && (
+            {canWrite && ["draft", "rejected", "expired"].includes(q.status) && (
               <>
                 <Link className="btn btn-ghost" to={`/sales/quotations/${id}/edit`}>Edit</Link>
                 <button className="btn btn-primary" disabled={submitQ.busy} onClick={() => submitQ.run()}>Submit for approval</button>
@@ -54,47 +56,53 @@ export default function QuoteDetailPage() {
             )}
             {canWrite && q.status === "pending_approval" && !mine && (
               <>
-                <button className="btn btn-primary" disabled={approveQ.busy} onClick={() => approveQ.run()}>Approve</button>
+                <button className="btn btn-primary" disabled={approveQ.busy} onClick={() => approveQ.run()}>Approve and confirm</button>
                 <button className="btn btn-danger" onClick={() => setDialog("reject")}>Reject</button>
               </>
             )}
-            {canWrite && q.status === "approved" && (
+            {canWrite && q.status === "approved" && !q.sales_order && (
               <>
                 <button className="btn btn-ghost" disabled={reviseQ.busy} onClick={() => reviseQ.run()}>Reopen for revision</button>
                 {!q.converted_project && <button className="btn btn-primary" onClick={() => setDialog("convert")}>Convert to project</button>}
               </>
             )}
+            {q.sales_order && <Link className="btn btn-primary" to={`/sales/orders/${q.sales_order.id}`}>Open order {q.sales_order.order_number}</Link>}
           </>
         } />
-      <ErrorBanner message={actionError?.message} />
+      <ErrorBanner message={actionMessage} />
       {notice && <div className="banner success">{notice}</div>}
-      {q.status === "pending_approval" && mine && <div className="banner info">Waiting for a manager to approve this quotation. You cannot approve your own quote.</div>}
+      {q.status === "pending_approval" && mine && <div className="banner info">Waiting for the branch manager to approve and confirm this quotation. You cannot approve your own quote.</div>}
+      {q.status === "expired" && <div className="banner error">This quotation expired on {formatDate(q.valid_until)}. Edit it with a new expiration date to reopen it.</div>}
+      {q.sales_order && !notice && <div className="banner success">Confirmed: sales order {q.sales_order.order_number} was created, the project was handed over to Projects and the order is waiting in Finance.</div>}
       {q.status === "rejected" && lastRejection && <div className="banner error">Rejected: {lastRejection.reason}</div>}
-      {q.converted_project && !notice && <div className="banner success">This quotation has been converted to a project.</div>}
+      {q.converted_project && !q.sales_order && !notice && <div className="banner success">This quotation has been converted to a project.</div>}
 
       <div className="section-grid">
         <section className="card">
           <h3>Details</h3>
-          <InfoGrid items={[["Customer", q.client_name || q.lead_name], ["Valid until", formatDate(q.valid_until)],
+          <InfoGrid items={[["Customer", q.customer_name || q.client_name || q.lead_name], ["Email", q.customer_email || null],
+            ["Opportunity", q.opportunity_name || null], ["Expiration date", formatDate(q.valid_until)],
             ["Currency", q.currency], ["Payment terms", q.payment_terms || null], ["Created by", q.created_by_name],
             ["Notes", q.notes || null]]} />
         </section>
         <section className="card">
           <h3>Totals</h3>
-          <InfoGrid items={[["Subtotal", formatMoney(q.subtotal, q.currency)], ["Discount", formatMoney(q.discount, q.currency)],
-            [`Tax (${formatNumber(q.tax_rate)}%)`, formatMoney(q.tax, q.currency)], ["Total", <strong key="t">{formatMoney(q.total, q.currency)}</strong>]]} />
+          <InfoGrid items={[["Untaxed", formatMoney(q.subtotal, q.currency)], ["Discount", formatMoney(q.discount, q.currency)],
+            ["Tax", formatMoney(q.tax, q.currency)], ["Total", <strong key="t">{formatMoney(q.total, q.currency)}</strong>]]} />
         </section>
       </div>
 
       <section className="card panel-gap">
-        <h3>Items</h3>
+        <h3>Order lines</h3>
         <div className="table-scroll">
           <table>
-            <thead><tr><th>Description</th><th>Quantity</th><th>Unit price</th><th>Line total</th></tr></thead>
+            <thead><tr><th>Description</th><th>Quantity</th><th>Unit</th><th>Unit price</th><th>Tax</th><th>Line total</th></tr></thead>
             <tbody>
               {q.items.map((i) => (
-                <tr key={i.id}><td>{i.description}</td><td>{formatNumber(i.quantity)}</td>
-                  <td>{formatMoney(i.unit_price, q.currency)}</td><td>{formatMoney(i.line_total, q.currency)}</td></tr>
+                <tr key={i.id}><td>{i.description}</td><td>{formatNumber(i.quantity)}</td><td>{titleCase(i.unit)}</td>
+                  <td>{formatMoney(i.unit_price, q.currency)}</td>
+                  <td>{i.tax_name ? `${i.tax_name} (${formatNumber(i.tax_rate)}%)` : Number(q.tax_rate) ? `${formatNumber(q.tax_rate)}%` : "—"}</td>
+                  <td>{formatMoney(i.line_total, q.currency)}</td></tr>
               ))}
             </tbody>
           </table>

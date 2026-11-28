@@ -26,6 +26,8 @@ def next_project_code():
     return f"PRJ-{year}-{n:05d}"
 
 def check_manager(manager, branch):
+    if manager is None:
+        raise ValidationError({"manager": ["Select a project manager."]})
     if not (manager.is_super_admin or "project_manager" in manager.role_codes):
         raise ValidationError({"manager": ["Manager must have the Project Manager role."]})
     if not manager.is_super_admin and branch.id not in manager.branch_ids():
@@ -36,6 +38,8 @@ def change_project_status(project, new_status, user):
     project = Project.objects.select_for_update().get(pk=project.pk)
     if new_status not in PROJECT_TRANSITIONS[project.status]:
         raise ValidationError({"status": [f"Cannot change from '{project.status}' to '{new_status}'."]})
+    if new_status == "active" and not project.manager_id:
+        raise ValidationError({"manager": ["Assign a project manager before starting the project."]})
     if new_status == "completed":
         open_tasks = project.tasks.exclude(status="completed").count()
         if open_tasks:
@@ -83,3 +87,24 @@ def change_task_status(task, new_status, user):
     task.status = new_status
     task.save(update_fields=["status", "updated_at"])
     return task
+
+def create_handover_project(name, client, branch, budget, description, user):
+    """Project created automatically from a confirmed quotation. A branch PM takes it over."""
+    today = datetime.date.today()
+    return Project.objects.create(
+        project_code=next_project_code(), name=name, client=client, branch=branch, manager=None,
+        description=description, start_date=today, end_date=today + datetime.timedelta(days=90),
+        budget=budget, status="planned", created_by=user)
+
+
+@transaction.atomic
+def take_over(project, user):
+    project = Project.objects.select_for_update().get(pk=project.pk)
+    if project.manager_id:
+        raise ValidationError({"manager": ["This project already has a project manager."]})
+    if project.status in CLOSED:
+        raise ValidationError({"status": [f"A {project.status} project cannot be taken over."]})
+    check_manager(user, project.branch)
+    project.manager = user
+    project.save(update_fields=["manager", "updated_at"])
+    return project

@@ -6,7 +6,8 @@ from . import services
 
 class ProjectSerializer(BranchValidationMixin, serializers.ModelSerializer):
     client_name = serializers.CharField(source="client.name", read_only=True)
-    manager_name = serializers.CharField(source="manager.username", read_only=True)
+    manager_name = serializers.CharField(source="manager.username", read_only=True, default=None)
+    sales_order = serializers.SerializerMethodField()
     task_count = serializers.SerializerMethodField()
     completed_count = serializers.SerializerMethodField()
     progress = serializers.SerializerMethodField()
@@ -15,8 +16,17 @@ class ProjectSerializer(BranchValidationMixin, serializers.ModelSerializer):
         model = Project
         fields = ["id", "project_code", "name", "client", "client_name", "branch", "description",
                   "start_date", "end_date", "budget", "manager", "manager_name", "status",
-                  "task_count", "completed_count", "progress", "created_at", "updated_at"]
+                  "task_count", "completed_count", "progress", "sales_order", "created_at", "updated_at"]
         read_only_fields = ["id", "project_code", "status", "created_at", "updated_at"]
+
+    def get_sales_order(self, obj):
+        order = getattr(obj, "sales_order", None)
+        if order is None:
+            return None
+        fo = getattr(order, "finance_order", None)
+        return {"id": order.id, "order_number": order.order_number, "quote": order.quote_id,
+                "quote_number": order.quote.quote_number, "total": order.total, "currency": order.currency,
+                "finance_order": fo.id if fo else None, "finance_status": fo.status if fo else None}
 
     def _counts(self, obj):
         if hasattr(obj, "task_count"):                      # annotated in the list queryset

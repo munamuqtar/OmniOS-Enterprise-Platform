@@ -5,13 +5,14 @@ import { useAuth } from "../../app/providers/auth-context";
 import { useBranchOptions } from "../../hooks/useBranchOptions";
 import { usePaginatedList } from "../../hooks/usePaginatedList";
 import { parseApiError } from "../../utils/errors";
-import { formatDate, formatMoney, titleCase } from "../../utils/format";
+import { formatDate, formatMoney } from "../../utils/format";
+import { QUOTE_STATUS_LABEL } from "../../utils/workflow";
 import PageHeader from "../../components/common/PageHeader";
 import StatusBadge from "../../components/common/StatusBadge";
 import DataTable from "../../components/tables/DataTable";
 import SearchBox, { FilterSelect } from "../../components/forms/SearchBox";
 
-const STATUSES = ["draft", "pending_approval", "approved", "rejected"].map((value) => ({ value, label: titleCase(value) }));
+const STATUSES = ["draft", "pending_approval", "approved", "rejected", "expired"].map((value) => ({ value, label: QUOTE_STATUS_LABEL[value] }));
 
 function ApprovalPanel() {
   const { user } = useAuth();
@@ -23,7 +24,7 @@ function ApprovalPanel() {
   if (!rows.length) return null;
   return (
     <section className="card panel-gap">
-      <h3>Awaiting approval ({rows.length})</h3>
+      <h3>Waiting approval ({rows.length})</h3>
       <ul className="activity">
         {rows.map((x) => (
           <li key={x.id}>
@@ -45,10 +46,10 @@ export default function QuotationsPage() {
 
   const columns = [
     { key: "quote_number", header: "Quote" },
-    { key: "party", header: "Customer", render: (r) => r.client_name || r.lead_name || "—" },
+    { key: "party", header: "Customer", render: (r) => r.customer_name || r.client_name || r.lead_name || "—" },
     { key: "total", header: "Total", render: (r) => formatMoney(r.total, r.currency) },
-    { key: "valid_until", header: "Valid until", render: (r) => formatDate(r.valid_until) },
-    { key: "status", header: "Status", render: (r) => <StatusBadge status={r.status} /> },
+    { key: "valid_until", header: "Expires", render: (r) => formatDate(r.valid_until) },
+    { key: "status", header: "Status", render: (r) => <StatusBadge status={r.status} label={QUOTE_STATUS_LABEL[r.status]} /> },
     { key: "revision", header: "Rev." },
     { key: "created_by_name", header: "Created by" },
   ];

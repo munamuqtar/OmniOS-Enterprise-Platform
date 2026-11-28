@@ -42,3 +42,34 @@ export const RECRUIT_NEXT = {
   hired: [],
   rejected: [],
 };
+
+/** Kanban columns, in order. "lost" is an action with a reason, not a column. */
+export const OPP_STAGES = ["new", "qualified", "proposition", "approved"];
+export const OPP_STAGE_LABEL = { new: "New", qualified: "Qualified", proposition: "Proposition", approved: "Approved", lost: "Lost" };
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PHONE_RE = /^\+?[0-9][0-9 ()-]{5,24}$/;
+
+/** Same rules as the server, so most mistakes are shown before saving. */
+export function validateOpportunity(v) {
+  const errors = {};
+  if (!String(v.name ?? "").trim()) errors.name = "Enter the opportunity name.";
+  if (!String(v.contact_name ?? "").trim()) errors.contact_name = "Enter the contact name.";
+  if (!EMAIL_RE.test(String(v.contact_email ?? "").trim())) errors.contact_email = "Enter a valid email address, for example name@company.com.";
+  const phone = String(v.contact_phone ?? "").trim();
+  if (!phone) errors.contact_phone = "Enter the contact phone.";
+  else if (!PHONE_RE.test(phone)) errors.contact_phone = "Enter a valid phone number: digits, spaces, dashes and an optional leading +.";
+  if (!(Number(v.expected_revenue) > 0)) errors.expected_revenue = "Expected revenue must be greater than 0.";
+  return errors;
+}
+
+/** Display names for quotation statuses (approving a quotation is what confirms it). */
+export const QUOTE_STATUS_LABEL = {
+  draft: "Draft", submitted: "Submitted", pending_approval: "Waiting approval", approved: "Confirmed",
+  rejected: "Rejected", expired: "Expired",
+};
+
+export const UNITS = [
+  { value: "hours", label: "Hours" }, { value: "days", label: "Days" },
+  { value: "pieces", label: "Pieces" }, { value: "months", label: "Months" },
+];

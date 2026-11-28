@@ -44,8 +44,8 @@ class DashboardTests(TestCase):
         Lead.objects.create(name="L1", email="l1@x.com", branch=self.a)
         Lead.objects.create(name="L2", email="l2@x.com", branch=self.a, status="qualified")
         Lead.objects.create(name="L3", email="l3@x.com", branch=self.b)
-        for name, stage, value in (("Open", "prospecting", "1000"), ("Won", "won", "500"), ("Lost", "lost", "200")):
-            Opportunity.objects.create(name=name, client=client_a, branch=self.a, value=Decimal(value),
+        for name, stage, value in (("Open", "new", "1000"), ("Won", "approved", "500"), ("Lost", "lost", "200")):
+            Opportunity.objects.create(name=name, client=client_a, branch=self.a, expected_revenue=Decimal(value),
                                        expected_close_date=TODAY, stage=stage)
         Quote.objects.create(quote_number="QT-1", client=client_a, branch=self.a, valid_until=TODAY, status="pending_approval")
         vacancy = JobVacancy.objects.create(title="Dev", branch=self.a, status="open")
@@ -95,7 +95,7 @@ class DashboardTests(TestCase):
     def test_sales_dashboard(self):
         k = data(self.sales.get("/api/v1/dashboard/sales/"))["kpis"]
         self.assertEqual((k["leads"], k["qualified_leads"], k["opportunities"]), (2, 1, 3))
-        self.assertEqual((k["won_opportunities"], k["lost_opportunities"]), (1, 1))
+        self.assertEqual((k["approved_opportunities"], k["lost_opportunities"]), (1, 1))
         self.assertEqual(Decimal(str(k["pipeline_value"])), Decimal("1000"))
         self.assertEqual((k["quotations"], k["pending_approvals"]), (1, 1))
 

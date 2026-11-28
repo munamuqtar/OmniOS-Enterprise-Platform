@@ -1,0 +1,28 @@
+from io import StringIO
+from django.core.management import call_command
+from django.test import TestCase, override_settings
+
+
+@override_settings(DEBUG=True)
+class SeedDemoTests(TestCase):
+    """seed_demo runs end to end on an empty database and fills every screen."""
+
+    def test_seed_demo_builds_consistent_data(self):
+        from apps.branches.models import Branch
+        from apps.crm.models import Opportunity
+        from apps.finance.models import FinanceOrder, Invoice
+        from apps.sales.models import Quote, SalesOrder, Tax
+        out = StringIO()
+        call_command("seed_demo", stdout=out)
+        self.assertIn("Demo data created", out.getvalue())
+        self.assertEqual(set(Branch.objects.values_list("name", flat=True)), {"Mogadishu", "Hargeisa", "Nairobi"})
+        self.assertEqual(set(Opportunity.objects.values_list("stage", flat=True)),
+                         {"new", "qualified", "proposition", "approved", "lost"})
+        self.assertEqual(set(Quote.objects.values_list("status", flat=True)),
+                         {"draft", "pending_approval", "approved", "rejected", "expired"})
+        self.assertEqual(SalesOrder.objects.count(), FinanceOrder.objects.count())
+        self.assertEqual(set(FinanceOrder.objects.values_list("status", flat=True)), {"to_invoice", "invoiced"})
+        self.assertTrue(Invoice.objects.filter(invoice_source="order").exists())
+        self.assertEqual(Tax.objects.values("branch").distinct().count(), 3)
+        call_command("seed_demo", stdout=StringIO())                       # a second run is a no-op
+        self.assertEqual(Branch.objects.count(), 3)

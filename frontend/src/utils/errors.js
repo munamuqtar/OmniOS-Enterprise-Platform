@@ -17,5 +17,11 @@ export function parseApiError(error) {
   if (fields.non_field_errors) message = fields.non_field_errors;
   if (status === 429) message = "Too many attempts. Please wait a minute and try again.";
   if (status === 403 && !data?.message) message = "You do not have permission to do this.";
-  return { message, fields, status };
+  return { message, fields, status, raw: data?.errors ?? null };
+}
+/** The most useful single line for a banner: the first field error if there is one, else the message. */
+export function firstError(err) {
+  if (!err) return null;
+  const first = Object.entries(err.fields ?? {}).find(([k]) => k !== "non_field_errors");
+  return first ? first[1] : err.message;
 }

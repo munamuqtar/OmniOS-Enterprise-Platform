@@ -1,5 +1,6 @@
 from django.db import transaction
 from django.db.models import Q
+from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 from .models import Lead, Client, LeadStatusHistory
 from .models import Opportunity, OpportunityStageHistory
@@ -88,33 +89,57 @@ def convert_to_client(lead, user, address="", contact_person=""):
     lead.save()
     return lead, client
 
-OPP_ORDER = ["prospecting", "qualification", "proposal", "negotiation"]
-DEFAULT_PROB = {"prospecting": 10, "qualification": 25, "proposal": 50, "negotiation": 75, "won": 100, "lost": 0}
+OPEN_STAGES = ["new", "qualified", "proposition", "approved"]
+DEFAULT_PROB = {"new": 10, "qualified": 30, "proposition": 60, "approved": 100, "lost": 0}
+STAGE_LABEL = dict(Opportunity.Stage.choices)
+
+
+def customer_for_opportunity(opp, user):
+    """The customer (Client) an approved opportunity belongs to. Reuses a matching customer of the
+    same branch, and refuses to create a second customer with an email that already exists."""
+    if opp.client_id:
+        return opp.client
+    if not (opp.contact_name or "").strip() or not opp.contact_email:
+        raise ValidationError({"contact_email": ["Add the contact name and email before approving."]})
+    same_email = Client.objects.filter(email__iexact=opp.contact_email)
+    existing = same_email.filter(branch_id=opp.branch_id).first()
+    if existing:
+        return existing
+    if same_email.exists():
+        raise ValidationError({"contact_email": ["A customer with this email already exists in another branch."]})
+    return Client.objects.create(
+        name=opp.contact_name.strip(), company_name=opp.lead.company_name if opp.lead_id else "",
+        contact_person=opp.contact_name.strip(), email=opp.contact_email, phone=opp.contact_phone,
+        branch_id=opp.branch_id, created_by=user)
+
 
 @transaction.atomic
 def change_opp_stage(opp, new_stage, user, reason=""):
+    """The kanban move. Validates it, records who/when/from/to, and creates the customer on Approved.
+    The audit entry is written by the audit signal on the same save, inside this transaction."""
     opp = Opportunity.objects.select_for_update().get(pk=opp.pk)
     old = opp.stage
-    if old in ("won", "lost"):
-        raise ValidationError({"stage": [f"A {old} opportunity cannot change stage."]})
+    if new_stage not in DEFAULT_PROB:
+        raise ValidationError({"stage": [f"Unknown stage '{new_stage}'."]})
+    if old == "lost":
+        raise ValidationError({"stage": ["A lost opportunity cannot change stage."]})
     if new_stage == old:
-        raise ValidationError({"stage": ["Opportunity is already in this stage."]})
+        raise ValidationError({"stage": [f"The opportunity is already in {STAGE_LABEL[old]}."]})
+    if old == "approved" and opp.quotes.exists():
+        raise ValidationError({"stage": ["A quotation exists for this opportunity, so it must stay Approved."]})
     if new_stage == "lost":
         if not (reason or "").strip():
             raise ValidationError({"reason": ["A reason is required when marking an opportunity lost."]})
-        opp.lost_reason = reason
-    elif new_stage == "won":
-        if old != "negotiation":
-            raise ValidationError({"stage": ["Only opportunities in negotiation can be marked won."]})
-        if not opp.client_id:
-            raise ValidationError({"client": ["Link a client before marking the opportunity won."]})
-    elif OPP_ORDER.index(new_stage) < OPP_ORDER.index(old):
-        pass   # moving backwards is allowed
-    elif OPP_ORDER.index(new_stage) - OPP_ORDER.index(old) > 1:
-        raise ValidationError({"stage": ["Stages cannot be skipped."]})
+        opp.lost_reason = reason.strip()
+    elif OPEN_STAGES.index(new_stage) - OPEN_STAGES.index(old) > 1:
+        step = OPEN_STAGES[OPEN_STAGES.index(old) + 1]
+        raise ValidationError({"stage": [f"Stages cannot be skipped. Move it to {STAGE_LABEL[step]} first."]})
+    if new_stage == "approved":
+        opp.client = customer_for_opportunity(opp, user)
+        opp.approved_at = timezone.now()
     opp.stage = new_stage
     opp.probability = DEFAULT_PROB[new_stage]
     opp.save()
     OpportunityStageHistory.objects.create(opportunity=opp, from_stage=old, to_stage=new_stage,
-                                           changed_by=user, reason=reason)
+                                           changed_by=user, reason=reason or "")
     return opp

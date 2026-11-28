@@ -5,9 +5,9 @@ from django.db import transaction
 from django.db.models import Sum
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
-from apps.core.money import money
+from apps.core.money import money, line_tax, taxed_totals
 from apps.timesheets.models import Timesheet
-from .models import Invoice, InvoiceItem, InvoiceStatusHistory, Payment
+from .models import FinanceOrder, Invoice, InvoiceItem, InvoiceStatusHistory, Payment
 from apps.notifications import events      
 
 ZERO = Decimal("0")
@@ -52,14 +52,13 @@ def build_items(inv, timesheet_ids, hourly_rate):
         Timesheet.objects.filter(id__in=[s.id for s in group]).update(invoice_item=item)
 
 def recalc_totals(inv):
-    """All invoice totals are calculated server-side."""
-    subtotal = money(sum((i.line_total for i in inv.items.all()), ZERO))
-    if inv.discount > subtotal:
-        raise ValidationError({"discount": ["Discount cannot exceed the subtotal."]})
-    taxable = subtotal - inv.discount
-    inv.subtotal = subtotal
-    inv.tax = money(taxable * inv.tax_rate / Decimal("100"))
-    inv.total = money(taxable + inv.tax)
+    """All invoice totals are calculated server-side. Lines without their own tax use the invoice rate."""
+    items = list(inv.items.all())
+    rate = lambda i: i.tax_rate if i.tax_rate is not None else inv.tax_rate
+    for i in items:
+        i.tax_amount = line_tax(i.line_total, rate(i))
+        i.save(update_fields=["tax_amount"])
+    inv.subtotal, inv.tax, inv.total = taxed_totals([(i.line_total, rate(i)) for i in items], inv.discount)
     inv.amount_paid = ZERO
     inv.balance = inv.total
     inv.save()
@@ -85,9 +84,52 @@ def update_invoice(invoice, timesheet_ids=None, hourly_rate=None, **fields):
         setattr(inv, k, v)
     inv.save()
     if timesheet_ids is not None:
+        if inv.invoice_source == "order":
+            raise ValidationError({"timesheet_ids": ["This invoice was created from an order; its lines come from the order."]})
         inv.items.all().delete()                 # SET_NULL frees the old timesheets
         build_items(inv, timesheet_ids, hourly_rate)
     recalc_totals(inv)
+    return inv
+
+# ---------- orders handed over from Sales ----------
+
+def _set_order_status(order, status):
+    order.status = status
+    order.save(update_fields=["status", "updated_at"])
+    so = order.sales_order
+    so.status = "invoiced" if status == "invoiced" else "confirmed"
+    so.save(update_fields=["status", "updated_at"])
+
+def create_finance_order(sales_order, user):
+    """Called from the quotation hand-over, inside its transaction."""
+    return FinanceOrder.objects.create(
+        number=_next_number(FinanceOrder, "number", "FO"), sales_order=sales_order, client=sales_order.client,
+        branch=sales_order.branch, project=sales_order.project, currency=sales_order.currency,
+        subtotal=sales_order.subtotal, discount=sales_order.discount, tax=sales_order.tax,
+        total=sales_order.total, created_by=user)
+
+@transaction.atomic
+def create_invoice_from_order(order, user, due_date, issue_date=None, notes=""):
+    fo = FinanceOrder.objects.select_for_update().select_related("sales_order").get(pk=order.pk)
+    if fo.status != "to_invoice":
+        raise ValidationError({"status": [f"Only orders to invoice can be invoiced (current: {fo.get_status_display()})."]})
+    if fo.invoices.exclude(status="cancelled").exists():
+        raise ValidationError({"status": ["This order already has an invoice."]})
+    issue_date = issue_date or datetime.date.today()
+    if due_date < issue_date:
+        raise ValidationError({"due_date": ["Due date cannot be before the issue date."]})
+    inv = Invoice.objects.create(
+        invoice_number=_next_number(Invoice, "invoice_number", "INV"), client=fo.client, branch=fo.branch,
+        project=fo.project, issue_date=issue_date, due_date=due_date, currency=fo.currency,
+        discount=fo.discount, tax_rate=ZERO, notes=notes, invoice_source="order", order=fo, created_by=user)
+    for line in fo.sales_order.lines.all():
+        InvoiceItem.objects.create(
+            invoice=inv, description=line.description, quantity=line.quantity, unit=line.unit,
+            unit_price=line.unit_price, line_total=line.line_total, tax_name=line.tax_name, tax_rate=line.tax_rate)
+    recalc_totals(inv)
+    InvoiceStatusHistory.objects.create(invoice=inv, from_status="", to_status="draft", changed_by=user,
+                                        reason=f"Created from order {fo.number}")
+    _set_order_status(fo, "invoiced")
     return inv
 
 # ---------- invoice lifecycle ----------
@@ -120,6 +162,8 @@ def cancel(invoice, user, reason):
     _set_status(inv, "cancelled", user, reason)
     inv.cancel_reason, inv.balance = reason, ZERO
     inv.save()
+    if inv.order_id:                                       # the order can be invoiced again
+        _set_order_status(inv.order, "to_invoice")
     return inv
 
 def derive_status(inv):

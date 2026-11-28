@@ -10,16 +10,18 @@ from apps.core.permissions import HasRole
 from apps.core.responses import ok
 from apps.crm.models import Client, Lead, Opportunity
 from apps.finance import services as finance_services
-from apps.finance.models import Invoice, Payment
+from apps.finance.models import FinanceOrder, Invoice, Payment
 from apps.hr.models import Employee
 from apps.projects.models import Project, Task
 from apps.recruitment.models import RecruitmentApplication
-from apps.sales.models import Quote
+from apps.sales import services as sales_services
+from apps.sales.models import Quote, SalesOrder
 from apps.timesheets.models import Timesheet
 
 ZERO = Decimal("0")
 OPEN_INVOICE = ("issued", "partially_paid", "overdue")
 COUNTED = ("confirmed", "reconciled")
+OPEN_PIPELINE = ("new", "qualified", "proposition")
 
 def branch_ids(request):
     """None means 'all branches' (Super Admin only). Otherwise the branches the user may see."""
@@ -114,25 +116,31 @@ class SalesDashboard(DashboardView):
     permission_classes = [IsAuthenticated, HasRole.of("sales")]
 
     def build(self, request, ids):
+        sales_services.mark_expired()
         leads = scope(Lead.objects.all(), "branch_id", ids)
         opps = scope(Opportunity.objects.all(), "branch_id", ids)
         quotes = scope(Quote.objects.all(), "branch_id", ids)
-        open_opps = opps.exclude(stage__in=("won", "lost"))
-        by_stage = {r["stage"]: r["t"] or ZERO for r in opps.values("stage").annotate(t=Sum("value")).order_by()}
+        orders = scope(SalesOrder.objects.all(), "branch_id", ids)
+        open_opps = opps.filter(stage__in=OPEN_PIPELINE)
+        by_stage = {r["stage"]: r["t"] or ZERO
+                    for r in opps.values("stage").annotate(t=Sum("expected_revenue")).order_by()}
         return {
             "kpis": {
                 "leads": leads.count(),
                 "qualified_leads": leads.filter(status="qualified").count(),
                 "opportunities": opps.count(),
+                "approved_opportunities": opps.filter(stage="approved").count(),
+                "lost_opportunities": opps.filter(stage="lost").count(),
+                "pipeline_value": open_opps.aggregate(t=Sum("expected_revenue"))["t"] or ZERO,
                 "quotations": quotes.count(),
                 "pending_approvals": quotes.filter(status="pending_approval").count(),
-                "won_opportunities": opps.filter(stage="won").count(),
-                "lost_opportunities": opps.filter(stage="lost").count(),
-                "pipeline_value": open_opps.aggregate(t=Sum("value"))["t"] or ZERO,
+                "confirmed_orders": orders.count(),
+                "orders_value": sum_by_currency(orders, "total"),
             },
             "leads_by_status": fill(counts_by(leads, "status"), Lead.Status.choices),
             "opportunities_by_stage": fill(counts_by(opps, "stage"), Opportunity.Stage.choices),
             "pipeline_value_by_stage": {s: by_stage.get(s, ZERO) for s, _ in Opportunity.Stage.choices},
+            "quotations_by_status": fill(counts_by(quotes, "status"), Quote.Status.choices),
         }
 
 class ProjectsDashboard(DashboardView):
@@ -171,9 +179,12 @@ class FinanceDashboard(DashboardView):
         finance_services.mark_overdue()
         invoices = scope(Invoice.objects.all(), "branch_id", ids)
         payments = scope(Payment.objects.all(), "invoice__branch_id", ids)
+        to_invoice = scope(FinanceOrder.objects.filter(status="to_invoice"), "branch_id", ids)
         by_pay = payments.values("status", "invoice__currency").annotate(count=Count("id"), total=Sum("amount")).order_by()
         return {
             "kpis": {
+                "orders_to_invoice": to_invoice.count(),
+                "orders_to_invoice_value": sum_by_currency(to_invoice, "total"),
                 "total_invoices": invoices.exclude(status="cancelled").count(),
                 "paid_invoices": invoices.filter(status="paid").count(),
                 "partially_paid_invoices": invoices.filter(status="partially_paid").count(),

@@ -55,13 +55,15 @@ export default function InvoiceDetailPage() {
       <div className="section-grid">
         <section className="card">
           <h3>Details</h3>
-          <InfoGrid items={[["Client", inv.client_name], ["Issued", formatDate(inv.issue_date)], ["Due", formatDate(inv.due_date)],
+          <InfoGrid items={[["Client", inv.client_name],
+            ["Source", inv.invoice_source === "order" ? `Order ${inv.order_number}` : "Approved timesheets"],
+            ["Issued", formatDate(inv.issue_date)], ["Due", formatDate(inv.due_date)],
             ["Currency", inv.currency], ["Notes", inv.notes || null]]} />
         </section>
         <section className="card">
           <h3>Totals</h3>
           <InfoGrid items={[["Subtotal", money(inv.subtotal)], ["Discount", money(inv.discount)],
-            [`Tax (${formatNumber(inv.tax_rate)}%)`, money(inv.tax)], ["Total", <strong key="t">{money(inv.total)}</strong>],
+            [inv.invoice_source === "order" ? "Tax" : `Tax (${formatNumber(inv.tax_rate)}%)`, money(inv.tax)], ["Total", <strong key="t">{money(inv.total)}</strong>],
             ["Paid", money(inv.amount_paid)], ["Balance", <strong key="b">{money(inv.balance)}</strong>]]} />
         </section>
       </div>

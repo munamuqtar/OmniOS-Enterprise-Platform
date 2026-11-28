@@ -14,6 +14,8 @@ class Notification(TimeStampedModel):
         TIMESHEET_REJECTED = "timesheet_rejected", "Timesheet rejected"
         INVOICE_ISSUED = "invoice_issued", "Invoice issued"
         PAYMENT_RECORDED = "payment_recorded", "Payment recorded"
+        PROJECT_HANDOVER = "project_handover", "Project hand-over"
+        ORDER_TO_INVOICE = "order_to_invoice", "Order ready to invoice"
 
     recipient = models.ForeignKey("accounts.User", on_delete=models.CASCADE, related_name="notifications")
     kind = models.CharField(max_length=24, choices=Kind.choices)

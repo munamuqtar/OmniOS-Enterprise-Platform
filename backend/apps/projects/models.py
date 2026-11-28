@@ -19,7 +19,8 @@ class Project(TimeStampedModel):
     start_date = models.DateField()
     end_date = models.DateField()
     budget = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
-    manager = models.ForeignKey("accounts.User", on_delete=models.PROTECT, related_name="managed_projects")
+    manager = models.ForeignKey("accounts.User", null=True, blank=True, on_delete=models.PROTECT,
+                                related_name="managed_projects")    # empty until a PM takes a hand-over
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.DRAFT)
     created_by = models.ForeignKey("accounts.User", null=True, on_delete=models.SET_NULL, related_name="+")
 

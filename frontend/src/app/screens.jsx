@@ -24,8 +24,17 @@ import OrganizationPage from "../pages/settings/OrganizationPage";
 import BranchesPage from "../pages/settings/BranchesPage";
 import UsersPage from "../pages/settings/UsersPage";
 import AuditLogsPage from "../pages/system/AuditLogsPage";
+import { Navigate } from "react-router-dom";
+import ParamRedirect from "../components/common/ParamRedirect";
+import OrdersPage from "../pages/sales/OrdersPage";
+import OrderDetailPage from "../pages/sales/OrderDetailPage";
+import FinanceOrdersPage from "../pages/finance/FinanceOrdersPage";
+import TaxesPage from "../pages/settings/TaxesPage";
+import HandoversPage from "../pages/projects/HandoversPage";
 
-// roles: null = any signed-in user, [] = Super Admin only, ["hr"] = HR (and Super Admin)
+
+// roles: who may open the route (null = any signed-in user, [] = Super Admin only, ["hr"] = HR and Super Admin).
+// navRoles: who sees it in the sidebar, when that is narrower than who may open it from a link.
 export const SCREENS = [
   { label: "Dashboard", path: "/dashboard", group: "", roles: null, element: <DashboardPage /> },
 
@@ -33,27 +42,35 @@ export const SCREENS = [
   { label: "Recruitment", path: "/hr/recruitment", group: "HR", roles: ["hr"], element: <RecruitmentPage /> },
 
   { label: "Leads", path: "/crm/leads", group: "CRM", roles: ["sales"], element: <LeadsPage /> },
-  { label: "Clients", path: "/crm/clients", group: "CRM", roles: ["sales", "finance", "project_manager"], element: <ClientsPage /> },
   { label: "Opportunities", path: "/crm/opportunities", group: "CRM", roles: ["sales"], element: <OpportunitiesPage /> },
-  { label: "Quotations", path: "/sales/quotations", group: "Sales", roles: ["sales", "finance"], element: <QuotationsPage /> },
 
-  { label: "Projects", path: "/projects", group: "Projects", roles: ["project_manager", "sales", "finance", "employee"], element: <ProjectsPage /> },
-  { label: "Tasks", path: "/tasks", group: "Projects", roles: ["project_manager", "sales", "employee"], element: <TasksPage /> },
-  { label: "Timesheets", path: "/timesheets", group: "Projects", roles: ["employee", "project_manager", "hr", "finance"], element: <TimesheetsPage /> },
+  { label: "Quotations", path: "/sales/quotations", group: "Sales", roles: ["sales", "finance"], navRoles: ["sales"], element: <QuotationsPage /> },
+  { label: "Orders", path: "/sales/orders", group: "Sales", roles: ["sales", "finance", "project_manager"], navRoles: ["sales"], element: <OrdersPage /> },
+  { label: "Customers", path: "/sales/customers", group: "Sales", roles: ["sales", "finance", "project_manager"], navRoles: ["sales"], element: <ClientsPage /> },
 
-  { label: "Invoices", path: "/finance/invoices", group: "Finance", roles: ["finance", "sales", "project_manager"], element: <InvoicesPage /> },
+  { label: "Projects", path: "/projects", group: "Projects", roles: ["project_manager", "sales", "finance", "employee"], navRoles: ["project_manager", "employee"], element: <ProjectsPage /> },
+  { label: "Hand-overs", path: "/projects/handovers", group: "Projects", roles: ["project_manager"], element: <HandoversPage /> },
+  { label: "Tasks", path: "/tasks", group: "Projects", roles: ["project_manager", "sales", "employee"], navRoles: ["project_manager", "employee"], element: <TasksPage /> },
+  { label: "Timesheets", path: "/timesheets", group: "Projects", roles: ["employee", "project_manager", "hr", "finance"], navRoles: ["employee", "project_manager", "hr"], element: <TimesheetsPage /> },
+
+  { label: "Orders", path: "/finance/orders", group: "Finance", roles: ["finance"], element: <FinanceOrdersPage /> },
+  { label: "Invoices", path: "/finance/invoices", group: "Finance", roles: ["finance", "sales", "project_manager"], navRoles: ["finance"], element: <InvoicesPage /> },
   { label: "Payments", path: "/finance/payments", group: "Finance", roles: ["finance"], element: <PaymentsPage /> },
 
   { label: "Organization", path: "/settings/organization", group: "Settings", roles: [], element: <OrganizationPage /> },
   { label: "Branches", path: "/settings/branches", group: "Settings", roles: [], element: <BranchesPage /> },
   { label: "Users", path: "/settings/users", group: "Settings", roles: [], element: <UsersPage /> },
+  { label: "Taxes", path: "/settings/taxes", group: "Settings", roles: [], element: <TaxesPage /> },
   { label: "Audit Logs", path: "/audit-logs", group: "System", roles: ["hr", "finance", "project_manager"], element: <AuditLogsPage /> },
 ];
 
 // Detail and form pages. They are not in the sidebar, but they are guarded the same way.
 export const EXTRA_ROUTES = [
   { path: "/crm/leads/:id", roles: ["sales"], element: <LeadDetailPage /> },
-  { path: "/crm/clients/:id", roles: ["sales", "finance", "project_manager"], element: <ClientDetailPage /> },
+  { path: "/crm/clients", roles: ["sales", "finance", "project_manager"], element: <Navigate to="/sales/customers" replace /> },
+  { path: "/crm/clients/:id", roles: ["sales", "finance", "project_manager"], element: <ParamRedirect to="/sales/customers/:id" /> },
+  { path: "/sales/customers/:id", roles: ["sales", "finance", "project_manager"], element: <ClientDetailPage /> },
+  { path: "/sales/orders/:id", roles: ["sales", "finance", "project_manager"], element: <OrderDetailPage /> },
   { path: "/sales/quotations/new", roles: ["sales"], element: <QuoteFormPage /> },
   { path: "/sales/quotations/:id/edit", roles: ["sales"], element: <QuoteFormPage /> },
   { path: "/sales/quotations/:id", roles: ["sales", "finance"], element: <QuoteDetailPage /> },
@@ -65,5 +82,9 @@ export const EXTRA_ROUTES = [
   { path: "/hr/recruitment/candidates/:id", roles: ["hr"], element: <CandidateDetailPage /> },
 ];
 
+/** Sidebar visibility: navRoles when set, otherwise the route roles. Super Admin sees everything. */
+export const inNav = (s, hasRole) => (s.navRoles ? hasRole(...s.navRoles) : !s.roles || hasRole(...s.roles));
+
 export const screenFor = (pathname) =>
-  SCREENS.find((s) => pathname === s.path || pathname.startsWith(`${s.path}/`));
+  [...SCREENS].sort((a, b) => b.path.length - a.path.length)
+    .find((s) => pathname === s.path || pathname.startsWith(`${s.path}/`));

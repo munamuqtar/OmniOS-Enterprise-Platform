@@ -16,8 +16,8 @@ APP_TITLES = {
     "organizations": "Organization", "branches": "Branches", "accounts": "Users and access",
     "access_control": "Roles and permissions", "hr": "HR (employees and departments)",
     "recruitment": "Recruitment", "crm": "CRM (leads, clients, opportunities)",
-    "sales": "Sales (quotations and approvals)", "projects": "Projects and tasks",
-    "timesheets": "Timesheets", "finance": "Finance (invoices and payments)",
+    "sales": "Sales (taxes, quotations, approvals, sales orders)", "projects": "Projects and tasks",
+    "timesheets": "Timesheets", "finance": "Finance (finance orders, invoices and payments)",
     "notifications": "Notifications", "audit": "Audit log",
 }
 

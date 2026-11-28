@@ -14,20 +14,39 @@ function renderFor(roles, path = "/") {
 }
 const shows = (name) => screen.queryByRole("link", { name }) !== null;
 
+const linksIn = (group) => {
+  const btn = screen.queryByRole("button", { name: group });
+  if (!btn) return [];
+  return [...document.getElementById(btn.getAttribute("aria-controls")).querySelectorAll("a")].map((a) => a.textContent);
+};
+
 describe("role-based navigation", () => {
   it("shows an employee only their own screens", () => {
     renderFor(["employee"]);
     ["Dashboard", "Employees", "Projects", "Tasks", "Timesheets"].forEach((n) => expect(shows(n)).toBe(true));
-    ["Invoices", "Payments", "Leads", "Users", "Recruitment"].forEach((n) => expect(shows(n)).toBe(false));
+    ["Invoices", "Payments", "Leads", "Users", "Recruitment", "Hand-overs"].forEach((n) => expect(shows(n)).toBe(false));
   });
-  it("shows finance the money screens but not CRM or settings", () => {
+  it("shows Sales the CRM and the Sales menu", () => {
+    renderFor(["sales"]);
+    expect(linksIn("CRM")).toEqual(["Leads", "Opportunities"]);
+    expect(linksIn("Sales")).toEqual(["Quotations", "Orders", "Customers"]);
+    ["Invoices", "Payments", "Projects", "Taxes"].forEach((n) => expect(shows(n)).toBe(false));
+  });
+  it("shows finance orders to invoice, invoices and payments", () => {
     renderFor(["finance"]);
-    ["Invoices", "Payments", "Clients", "Quotations"].forEach((n) => expect(shows(n)).toBe(true));
-    ["Leads", "Recruitment", "Users"].forEach((n) => expect(shows(n)).toBe(false));
+    expect(linksIn("Finance")).toEqual(["Orders", "Invoices", "Payments"]);
+    ["Leads", "Recruitment", "Users", "Quotations", "Customers", "Projects"].forEach((n) => expect(shows(n)).toBe(false));
   });
-  it("shows Super Admin everything", () => {
+  it("shows a project manager the hand-over list", () => {
+    renderFor(["project_manager"]);
+    expect(linksIn("Projects")).toEqual(["Projects", "Hand-overs", "Tasks", "Timesheets"]);
+    expect(shows("Invoices")).toBe(false);
+  });
+  it("shows Super Admin everything, including taxes", () => {
     renderFor(["super_admin"]);
-    ["Users", "Payments", "Leads", "Recruitment", "Audit Logs", "Branches", "Organization"].forEach((n) => expect(shows(n)).toBe(true));
+    ["Users", "Payments", "Leads", "Recruitment", "Audit Logs", "Branches", "Organization", "Taxes", "Hand-overs", "Customers"]
+      .forEach((n) => expect(shows(n)).toBe(true));
+    expect(screen.getAllByRole("link", { name: "Orders" })).toHaveLength(2);    // Sales and Finance
   });
   it("combines screens for users with several roles", () => {
     renderFor(["hr", "sales"]);

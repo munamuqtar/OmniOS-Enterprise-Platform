@@ -1,12 +1,13 @@
 import datetime
 from decimal import Decimal
 from rest_framework import serializers
-from .models import Invoice, InvoiceItem, InvoiceStatusHistory, Payment
+from .models import FinanceOrder, Invoice, InvoiceItem, InvoiceStatusHistory, Payment
 
 class InvoiceItemSerializer(serializers.ModelSerializer):
     class Meta:
         model = InvoiceItem
-        fields = ["id", "description", "quantity", "unit_price", "line_total"]
+        fields = ["id", "description", "quantity", "unit", "unit_price", "tax_name", "tax_rate", "tax_amount",
+                  "line_total"]
         read_only_fields = fields
 
 class InvoiceSerializer(serializers.ModelSerializer):
@@ -18,15 +19,18 @@ class InvoiceSerializer(serializers.ModelSerializer):
                                           required=False, allow_empty=False)
     hourly_rate = serializers.DecimalField(max_digits=10, decimal_places=2, write_only=True,
                                            required=False, min_value=Decimal("0.01"))
+    order_number = serializers.CharField(source="order.number", read_only=True, default=None)
 
     class Meta:
         model = Invoice
         fields = ["id", "invoice_number", "client", "client_name", "branch", "project", "project_name",
                   "project_code", "issue_date", "due_date", "currency", "items", "subtotal", "discount",
                   "tax_rate", "tax", "total", "amount_paid", "balance", "status", "cancel_reason",
-                  "notes", "timesheet_ids", "hourly_rate", "created_at", "updated_at"]
+                  "notes", "invoice_source", "order", "order_number", "timesheet_ids", "hourly_rate",
+                  "created_at", "updated_at"]
         read_only_fields = ["id", "invoice_number", "client", "branch", "subtotal", "tax", "total",
-                            "amount_paid", "balance", "status", "cancel_reason", "created_at", "updated_at"]
+                            "amount_paid", "balance", "status", "cancel_reason", "invoice_source", "order",
+                            "created_at", "updated_at"]
 
     def validate_discount(self, v):
         if v < 0:
@@ -105,3 +109,47 @@ class PaymentSerializer(serializers.ModelSerializer):
         if not user.is_super_admin and inv.branch_id not in user.branch_ids():
             raise serializers.ValidationError("You do not have access to this invoice's branch.")
         return inv
+
+class OrderLineSerializer(serializers.Serializer):
+    description = serializers.CharField()
+    quantity = serializers.DecimalField(max_digits=10, decimal_places=2)
+    unit = serializers.CharField()
+    unit_price = serializers.DecimalField(max_digits=14, decimal_places=2)
+    tax_name = serializers.CharField()
+    tax_rate = serializers.DecimalField(max_digits=5, decimal_places=2)
+    tax_amount = serializers.DecimalField(max_digits=14, decimal_places=2)
+    line_total = serializers.DecimalField(max_digits=14, decimal_places=2)
+
+class FinanceOrderSerializer(serializers.ModelSerializer):
+    client_name = serializers.CharField(source="client.name", read_only=True)
+    branch_name = serializers.CharField(source="branch.name", read_only=True)
+    project_code = serializers.CharField(source="project.project_code", read_only=True)
+    project_name = serializers.CharField(source="project.name", read_only=True)
+    sales_order_number = serializers.CharField(source="sales_order.order_number", read_only=True)
+    quote = serializers.UUIDField(source="sales_order.quote_id", read_only=True)
+    quote_number = serializers.CharField(source="sales_order.quote.quote_number", read_only=True)
+    lines = OrderLineSerializer(source="sales_order.lines", many=True, read_only=True)
+    invoice = serializers.SerializerMethodField()
+
+    class Meta:
+        model = FinanceOrder
+        fields = ["id", "number", "sales_order", "sales_order_number", "quote", "quote_number", "client",
+                  "client_name", "branch", "branch_name", "project", "project_code", "project_name", "currency",
+                  "subtotal", "discount", "tax", "total", "status", "lines", "invoice", "created_at"]
+        read_only_fields = fields
+
+    def get_invoice(self, obj):
+        inv = obj.invoices.exclude(status="cancelled").order_by("-created_at").first()
+        return {"id": inv.id, "invoice_number": inv.invoice_number, "status": inv.status} if inv else None
+
+class InvoiceFromOrderSerializer(serializers.Serializer):
+    due_date = serializers.DateField(required=False)
+    issue_date = serializers.DateField(required=False)
+    notes = serializers.CharField(required=False, allow_blank=True, default="")
+
+    def validate(self, attrs):
+        issue = attrs.get("issue_date") or datetime.date.today()
+        attrs.setdefault("due_date", issue + datetime.timedelta(days=30))
+        if attrs["due_date"] < issue:
+            raise serializers.ValidationError({"due_date": ["Due date cannot be before the issue date."]})
+        return attrs
