@@ -12,7 +12,9 @@ from apps.crm import services as crm
 from apps.crm.models import Lead, Opportunity
 from apps.finance import services as fin
 from apps.finance.models import FinanceOrder
-from apps.hr.models import Department, Employee
+from apps.core.money import money
+from apps.hr import services as hrs
+from apps.hr.models import Attendance, Department, Employee, Expense
 from apps.organizations.models import Organization
 from apps.projects import services as proj
 from apps.projects.models import Project, Task
@@ -247,8 +249,83 @@ class Command(BaseCommand):
         p3 = fin.record_payment(finance, inv3, D("2000"), "bank_transfer", "BT-2040", d(-2))
         fin.reconcile_payment(p3, finance)
 
+        self.project = project
         self.after_phase_a(locals())
         return [admin, hr, seller, manager, finance, pm, employee, sales_hga, sales_nbo]
 
     def after_phase_a(self, ctx):
-        """Extension point for later modules."""
+        self.seed_hr(ctx)
+
+    def seed_hr(self, ctx):
+        """Salaries and schedules, two weeks of attendance, time off, expenses and payroll."""
+        emps, hr, finance, pm, employee = self.emps, ctx["hr"], ctx["finance"], ctx["pm"], ctx["employee"]
+        salary = {"hr": "1900", "sales": "1700", "sales_manager": "2600", "finance": "2000", "pm": "2800",
+                  "employee": "1500", "sales_hargeisa": "1600", "sales_nairobi": "1650"}
+        for username, emp in emps.items():
+            emp.salary = D(salary[username])
+            emp.save()
+        self.dev2.salary = D("1450")
+        self.dev2.work_start, self.dev2.work_end, self.dev2.hours_per_day = datetime.time(9), datetime.time(17), D("8")
+        self.dev2.working_days = [0, 1, 2, 3, 4, 5]                       # six-day week
+        self.dev2.save()
+
+        tz = timezone.get_current_timezone()
+        mine = emps["employee"]
+        for back in range(1, 15):                                     # history: past two weeks
+            day = TODAY - datetime.timedelta(days=back)
+            for emp, late_every, early_every in ((mine, 4, 6), (self.dev2, 5, 7), (emps["pm"], 9, 11)):
+                if not hrs.is_working_day(emp, day):
+                    continue
+                start = datetime.datetime.combine(day, emp.work_start, tzinfo=tz)
+                late = back % late_every == 0
+                early = back % early_every == 0
+                cin = start + datetime.timedelta(minutes=25 if late else -5)
+                cout = datetime.datetime.combine(day, emp.work_end, tzinfo=tz) - datetime.timedelta(minutes=50 if early else -10)
+                Attendance.objects.create(employee=emp, date=day, check_in=cin, check_out=cout, is_late=late,
+                                          left_early=early,
+                                          worked_hours=money(D((cout - cin).total_seconds()) / D(3600)))
+
+        # time off: approved annual (future), pending sick, rejected other, and last month's unpaid leave
+        last_month = (TODAY.replace(day=1) - datetime.timedelta(days=1)).replace(day=1)
+        def weekday_on_or_after(day):
+            while day.weekday() > 4:
+                day += datetime.timedelta(days=1)
+            return day
+        unpaid_day = weekday_on_or_after(last_month + datetime.timedelta(days=9))
+        unpaid = hrs.request_time_off(employee, "unpaid", unpaid_day, unpaid_day, "Personal errand")
+        hrs.decide_time_off(unpaid, hr, True)
+        annual_start = weekday_on_or_after(d(21))
+        annual = hrs.request_time_off(employee, "annual", annual_start, annual_start + datetime.timedelta(days=2), "Family visit")
+        hrs.decide_time_off(annual, hr, True)
+        hrs.request_time_off(ctx["seller"], "sick", weekday_on_or_after(d(2)), weekday_on_or_after(d(2)), "Dentist")
+        rejected = hrs.request_time_off(pm, "other", weekday_on_or_after(d(5)), weekday_on_or_after(d(5)), "Conference")
+        hrs.decide_time_off(rejected, hr, False, "Go-live week for the ERP project")
+
+        # expenses: on the ERP project (PM approves), and general ones (HR approves)
+        def expense(who, days_ago, category, amount, text, project=None):
+            return Expense.objects.create(employee=emps[who.username], date=d(-days_ago), category=category, amount=D(amount),
+                                          currency="USD", description=text, project=project)
+        e1 = expense(employee, 6, "transport", "18.50", "Taxi to Sahan Foods workshop", self.project)
+        hrs.submit_expense(e1, employee)                                              # waiting for the PM
+        e2 = expense(employee, 12, "meals", "42.00", "Team lunch during data migration", self.project)
+        hrs.submit_expense(e2, employee)
+        hrs.decide_expense(e2, pm, True)
+        hrs.reimburse_expense(e2, finance, "BT-EXP-311")                              # reimbursed
+        e3 = expense(employee, 3, "supplies", "65.00", "USB-C dock")
+        hrs.submit_expense(e3, employee)
+        hrs.decide_expense(e3, hr, True)                                              # approved, to reimburse
+        e4 = expense(employee, 9, "other", "120.00", "Online course")
+        hrs.submit_expense(e4, employee)
+        hrs.decide_expense(e4, hr, False, "Training is booked through HR, not claimed")  # rejected
+        expense(employee, 1, "travel", "35.00", "Bus ticket to Afgoye site")            # draft
+        e6 = expense(ctx["seller"], 4, "meals", "28.00", "Client coffee meeting")
+        hrs.submit_expense(e6, ctx["seller"])                                         # waiting for HR
+
+        # payroll (Mogadishu): last month confirmed, most paid; this month in draft
+        mog_staff = Employee.objects.filter(branch=ctx["mog"], status="active")
+        created, _ = hrs.generate_for_month(mog_staff, last_month, hr)
+        for slip in created:
+            slip = hrs.confirm_payslip(slip, hr)
+            if slip.employee_id != self.dev2.id:
+                hrs.pay_payslip(slip, finance)
+        hrs.generate_for_month(mog_staff, TODAY.replace(day=1), hr)

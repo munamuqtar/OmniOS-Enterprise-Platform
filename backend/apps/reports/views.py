@@ -11,7 +11,9 @@ from apps.core.responses import ok
 from apps.crm.models import Client, Lead, Opportunity
 from apps.finance import services as finance_services
 from apps.finance.models import FinanceOrder, Invoice, Payment
-from apps.hr.models import Employee
+from django.utils import timezone
+from apps.hr import services as hr_services
+from apps.hr.models import Attendance, Employee, Expense, TimeOffRequest
 from apps.projects.models import Project, Task
 from apps.recruitment.models import RecruitmentApplication
 from apps.sales import services as sales_services
@@ -98,11 +100,20 @@ class HRDashboard(DashboardView):
     permission_classes = [IsAuthenticated, HasRole.of("hr")]
 
     def build(self, request, ids):
+        today = timezone.localdate()
         employees = scope(Employee.objects.all(), "branch_id", ids)
         apps_qs = scope(RecruitmentApplication.objects.all(), "branch_id", ids)
+        time_off = scope(TimeOffRequest.objects.all(), "employee__branch_id", ids)
+        expenses = scope(Expense.objects.all(), "employee__branch_id", ids)
+        attendance = scope(Attendance.objects.filter(date=today), "employee__branch_id", ids)
         by_branch = employees.values("branch__name").annotate(n=Count("id")).order_by("branch__name")
         return {
             "kpis": {
+                "headcount": employees.filter(status__in=("active", "on_leave")).count(),
+                "present_today": attendance.values("employee").distinct().count(),
+                "on_leave_today": time_off.filter(status="approved", start_date__lte=today, end_date__gte=today).count(),
+                "pending_time_off": time_off.filter(status="pending").count(),
+                "pending_expenses": expenses.filter(status="submitted", project__isnull=True).count(),
                 "total_employees": employees.count(),
                 "active_employees": employees.filter(status="active").count(),
                 "recruitment_applications": apps_qs.count(),
@@ -110,7 +121,38 @@ class HRDashboard(DashboardView):
             },
             "interview_pipeline": fill(counts_by(apps_qs, "stage"), RecruitmentApplication.Stage.choices),
             "employees_by_branch": [{"branch": r["branch__name"], "count": r["n"]} for r in by_branch],
+            "time_off_by_status": fill(counts_by(time_off, "status"), TimeOffRequest.Status.choices),
         }
+
+
+class MyDashboard(APIView):
+    """Personal dashboard for anyone with an employee profile."""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        emp = getattr(request.user, "employee_profile", None)
+        if emp is None:
+            raise PermissionDenied("Your account is not linked to an employee profile.")
+        attendance_hours, timesheet_hours = hr_services.hours_this_week(emp)
+        tasks = Task.objects.filter(assigned_employee=emp).exclude(status="completed")
+        balance = hr_services.balance(emp)
+        today = timezone.localdate()
+        open_row = Attendance.objects.filter(employee=emp, check_out__isnull=True).first()
+        return ok({
+            "kpis": {
+                "attendance_hours_this_week": attendance_hours,
+                "timesheet_hours_this_week": timesheet_hours,
+                "open_tasks": tasks.count(),
+                "overdue_tasks": tasks.filter(due_date__lt=today).count(),
+                "annual_leave_remaining": balance["annual"]["remaining"],
+                "sick_leave_remaining": balance["sick"]["remaining"],
+                "pending_expenses": emp.expenses.filter(status="submitted").count(),
+            },
+            "checked_in_since": timezone.localtime(open_row.check_in) if open_row else None,
+            "leave_balance": {t: v["remaining"] if v["remaining"] is not None else "no limit" for t, v in balance.items()},
+            "tasks_by_status": fill(counts_by(Task.objects.filter(assigned_employee=emp), "status"), Task.Status.choices),
+        })
+
 
 class SalesDashboard(DashboardView):
     permission_classes = [IsAuthenticated, HasRole.of("sales")]

@@ -108,7 +108,7 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 LANGUAGE_CODE = "en-us"
-TIME_ZONE = "UTC"
+TIME_ZONE = env("TIME_ZONE", default="Africa/Mogadishu")   # attendance compares local times
 USE_I18N = True
 USE_TZ = True
 
@@ -149,6 +149,8 @@ REST_FRAMEWORK["NUM_PROXIES"] = env.int("NUM_PROXIES", 0)
 DATA_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024
 FILE_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024
 STATIC_ROOT = BASE_DIR / "staticfiles"
+MEDIA_URL = "/media/"
+MEDIA_ROOT = BASE_DIR / "media"            # the "media" volume in Docker; only logos are served publicly
 
 # ---- Production hardening (applies whenever DEBUG=False) ----
 if not DEBUG:

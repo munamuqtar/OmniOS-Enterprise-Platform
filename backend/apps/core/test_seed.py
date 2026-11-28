@@ -24,5 +24,12 @@ class SeedDemoTests(TestCase):
         self.assertEqual(set(FinanceOrder.objects.values_list("status", flat=True)), {"to_invoice", "invoiced"})
         self.assertTrue(Invoice.objects.filter(invoice_source="order").exists())
         self.assertEqual(Tax.objects.values("branch").distinct().count(), 3)
+        from apps.hr.models import Attendance, Expense, Payslip, TimeOffRequest
+        self.assertTrue(Attendance.objects.exists())
+        self.assertEqual(set(Expense.objects.values_list("status", flat=True)),
+                         {"draft", "submitted", "approved", "rejected", "reimbursed"})
+        self.assertEqual(set(TimeOffRequest.objects.values_list("status", flat=True)), {"pending", "approved", "rejected"})
+        self.assertEqual(set(Payslip.objects.values_list("status", flat=True)), {"draft", "confirmed", "paid"})
+        self.assertTrue(Payslip.objects.filter(unpaid_leave_deduction__gt=0).exists())
         call_command("seed_demo", stdout=StringIO())                       # a second run is a no-op
         self.assertEqual(Branch.objects.count(), 3)
