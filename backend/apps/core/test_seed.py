@@ -1,3 +1,4 @@
+import datetime
 from io import StringIO
 from django.core.management import call_command
 from django.test import TestCase, override_settings
@@ -31,5 +32,10 @@ class SeedDemoTests(TestCase):
         self.assertEqual(set(TimeOffRequest.objects.values_list("status", flat=True)), {"pending", "approved", "rejected"})
         self.assertEqual(set(Payslip.objects.values_list("status", flat=True)), {"draft", "confirmed", "paid"})
         self.assertTrue(Payslip.objects.filter(unpaid_leave_deduction__gt=0).exists())
+        from apps.crm.models import Activity
+        self.assertEqual(set(Activity.objects.values_list("status", flat=True)), {"planned", "done"})
+        self.assertTrue(Activity.objects.filter(status="planned", due_date__lt=datetime.date.today()).exists())
+        self.assertEqual(set(Opportunity.objects.values_list("priority", flat=True)), {0, 1, 2, 3, 4, 5})
+        self.assertTrue(Quote.objects.filter(client__email="ops@kaah.test").exists())
         call_command("seed_demo", stdout=StringIO())                       # a second run is a no-op
         self.assertEqual(Branch.objects.count(), 3)

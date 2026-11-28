@@ -1,6 +1,7 @@
 import datetime
 from decimal import Decimal
 from rest_framework import serializers
+from apps.crm.serializers import PHONE_RE
 from apps.core.serializers import BranchValidationMixin
 from apps.accounts.models import User
 from .models import Quote, QuoteItem, QuoteApproval, SalesOrder, SalesOrderLine, Tax
@@ -61,8 +62,48 @@ class QuoteItemSerializer(serializers.ModelSerializer):
         return v
 
 
+class NewCustomerSerializer(serializers.Serializer):
+    """A customer typed into the quotation form; created with the quotation, in the same transaction."""
+    name = serializers.CharField(max_length=200, error_messages={"blank": "Enter the customer's name.",
+                                                                  "required": "Enter the customer's name."})
+    email = serializers.EmailField(error_messages={"blank": "Enter the customer's email.", "required": "Enter the customer's email.",
+                                                    "invalid": "Enter a valid email address, for example name@company.com."})
+    phone = serializers.CharField(max_length=30, error_messages={"blank": "Enter the customer's phone.",
+                                                                  "required": "Enter the customer's phone."})
+
+    def validate_name(self, v):
+        if not v.strip():
+            raise serializers.ValidationError("Enter the customer's name.")
+        return v.strip()
+
+    def validate_phone(self, v):
+        v = v.strip()
+        if not PHONE_RE.match(v):
+            raise serializers.ValidationError("Enter a valid phone number: digits, spaces, dashes and an optional leading +.")
+        return v
+
+
+def duplicate_customer_error(branch, name, email):
+    """None, or the errors for a customer that already exists (offering it when it is in the same branch)."""
+    from apps.crm.models import Client
+    same = Client.objects.filter(branch=branch)
+    existing = same.filter(email__iexact=email).first()
+    field = "email"
+    if existing is None:
+        existing, field = same.filter(name__iexact=name).first(), "name"
+    if existing is not None:
+        what = "email" if field == "email" else "name"
+        return {"new_customer": {field: [f"A customer with this {what} already exists: {existing.name} ({existing.email}). "
+                                         "Use the existing customer instead."]},
+                "existing_customer": {"id": str(existing.id), "name": existing.name, "email": existing.email}}
+    if Client.objects.filter(email__iexact=email).exists():
+        return {"new_customer": {"email": ["This email is already used by a customer of another branch."]}}
+    return None
+
+
 class QuoteSerializer(BranchValidationMixin, serializers.ModelSerializer):
     items = QuoteItemSerializer(many=True)
+    new_customer = NewCustomerSerializer(write_only=True, required=False)
     client_name = serializers.CharField(source="client.name", read_only=True)
     lead_name = serializers.CharField(source="lead.name", read_only=True)
     opportunity_name = serializers.CharField(source="opportunity.name", read_only=True, default=None)
@@ -73,7 +114,7 @@ class QuoteSerializer(BranchValidationMixin, serializers.ModelSerializer):
     class Meta:
         model = Quote
         fields = ["id", "quote_number", "client", "client_name", "lead", "lead_name", "opportunity",
-                  "opportunity_name", "customer_name", "customer_email", "branch", "currency", "items",
+                  "opportunity_name", "new_customer", "customer_name", "customer_email", "branch", "currency", "items",
                   "subtotal", "discount", "tax_rate", "tax", "total", "status", "status_label", "valid_until",
                   "payment_terms", "notes", "revision", "confirmed_at", "converted_project", "sales_order",
                   "created_by", "created_by_name", "created_at", "updated_at"]
@@ -110,6 +151,18 @@ class QuoteSerializer(BranchValidationMixin, serializers.ModelSerializer):
         lead = attrs.get("lead", getattr(self.instance, "lead", None))
         opp = attrs.get("opportunity", getattr(self.instance, "opportunity", None))
         branch = attrs.get("branch", getattr(self.instance, "branch", None))
+        new = attrs.get("new_customer")
+        if new is not None:
+            if self.instance is not None:
+                raise serializers.ValidationError({"new_customer": ["A new customer can only be added to a new quotation."]})
+            if client is not None or lead is not None:
+                raise serializers.ValidationError({"client": ["Choose an existing customer or create a new one, not both."]})
+            if opp is not None:
+                raise serializers.ValidationError({"opportunity": ["An opportunity already has its customer."]})
+            dup = duplicate_customer_error(branch, new["name"], new["email"])
+            if dup:
+                raise serializers.ValidationError(dup)
+            client = True                                    # created by the service, inside the transaction
         if opp is not None:
             if opp.branch_id != branch.id:
                 raise serializers.ValidationError({"opportunity": ["The opportunity belongs to another branch."]})
@@ -122,7 +175,7 @@ class QuoteSerializer(BranchValidationMixin, serializers.ModelSerializer):
         if not client and not lead:
             raise serializers.ValidationError({"client": ["Select a customer."]})
         for obj, field in ((client, "client"), (lead, "lead")):
-            if obj and branch and obj.branch_id != branch.id:
+            if obj and obj is not True and branch and obj.branch_id != branch.id:
                 raise serializers.ValidationError({field: ["Must belong to the same branch as the quotation."]})
         errors = []
         for item in attrs.get("items") or []:

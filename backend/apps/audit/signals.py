@@ -9,13 +9,13 @@ AUDITED = {
     "hr.Expense": "hr", "hr.Payslip": "hr",
     "recruitment.JobVacancy": "recruitment", "recruitment.Candidate": "recruitment",
     "recruitment.RecruitmentApplication": "recruitment",
-    "crm.Lead": "crm", "crm.Client": "crm", "crm.Opportunity": "crm",
+    "crm.Lead": "crm", "crm.Client": "crm", "crm.Opportunity": "crm", "crm.Activity": "crm",
     "sales.Quote": "sales", "sales.Tax": "sales", "sales.SalesOrder": "sales",
     "projects.Project": "projects", "projects.ProjectMember": "projects", "projects.Task": "projects",
     "timesheets.Timesheet": "timesheets",
     "finance.Invoice": "finance", "finance.Payment": "finance", "finance.FinanceOrder": "finance",
 }
-LOG_DELETE = {"accounts.UserRole", "accounts.UserBranch", "projects.ProjectMember"}
+LOG_DELETE = {"accounts.UserRole", "accounts.UserBranch", "projects.ProjectMember", "crm.Activity"}
 
 def _pre_save(sender, instance, raw=False, **kwargs):
     instance._audit_before = None

@@ -29,6 +29,15 @@ curl -sk "$API/opportunities/" -H "$(H $SALES)" -H 'Content-Type: application/js
 curl -sk "$API/opportunities/$OPP/stage/" -H "$(H $SALES)" -H 'Content-Type: application/json' -d '{"stage":"qualified"}'
 curl -sk "$API/opportunities/$OPP/stage/" -H "$(H $SALES)" -H 'Content-Type: application/json' -d '{"stage":"lost","reason":"Budget"}'
 curl -sk "$API/opportunities/$OPP/history/" -H "$(H $SALES)"
+
+# Activities on an opportunity, and the star rating
+curl -sk "$API/activities/" -H "$(H $SALES)" -H 'Content-Type: application/json' -d '{
+  "opportunity": "'$OPP'", "type": "call", "summary": "Call about the proposal", "due_date": "2026-12-02"}'
+curl -sk -X POST "$API/activities/$ACTIVITY/done/" -H "$(H $SALES)"
+curl -sk -X DELETE "$API/activities/$ACTIVITY/" -H "$(H $SALES)"           # planned ones only
+curl -sk "$API/activities/?mine=true&status=planned" -H "$(H $SALES)"
+curl -sk -X PATCH "$API/opportunities/$OPP/" -H "$(H $SALES)" -H 'Content-Type: application/json' -d '{"priority": 4}'
+curl -sk "$API/opportunities/board/?min_priority=3&sort=stars" -H "$(H $SALES)"
 ```
 
 A refused move answers, for example:
@@ -52,6 +61,13 @@ curl -sk "$API/quotes/" -H "$(H $SALES)" -H 'Content-Type: application/json' -d 
     {"description": "Tracker setup", "quantity": "10", "unit": "hours",  "unit_price": "100", "tax": "'$VAT'"},
     {"description": "Platform",      "quantity": "2",  "unit": "months", "unit_price": "250"}]}'
 #  -> "subtotal": "1500.00", "tax": "50.00", "total": "1550.00", "customer_email": "ayaan@fleet.test"
+
+# Or create the customer in the same request (created in the quotation's transaction)
+curl -sk "$API/quotes/" -H "$(H $SALES)" -H 'Content-Type: application/json' -d '{
+  "new_customer": {"name": "Kaah Express", "email": "ops@kaah.test", "phone": "+252 61 555 0311"},
+  "branch": "'$BRANCH'", "valid_until": "2027-01-31",
+  "items": [{"description": "Courier tracking app", "quantity": "1", "unit": "pieces", "unit_price": "2400"}]}'
+#  A duplicate in the branch answers 400 with errors.new_customer.email (or .name) and errors.existing_customer {id, name, email}
 
 curl -sk -X POST "$API/quotes/$QUOTE/submit/"  -H "$(H $SALES)"      # Waiting approval
 curl -sk -X POST "$API/quotes/$QUOTE/approve/" -H "$(H $MANAGER)"    # Confirmed: order, project, finance order

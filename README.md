@@ -36,7 +36,8 @@ The original path (lead → qualification → client → quotation → project a
 | F04 Recruitment | Vacancies, candidates with resumes, a seven-stage pipeline, interviews, notes |
 | F05 Customers and leads | Leads, activities, qualification, atomic conversion to a customer with duplicate checks; Sales > Customers with linked opportunities and quotations |
 | F06 Opportunities (CRM kanban) | Drag-and-drop board New, Qualified, Proposition, Approved (Lost is an action with a reason); contact details, expected revenue, column counts and totals; every move validated, recorded in the stage history and the audit log; Approved creates or reuses the customer |
-| F07 Quotations | Customer, expiration date, lines with unit and branch tax, server-side totals (untaxed, tax, total); Draft, Waiting approval, Confirmed, Rejected with reason, Expired; the branch manager or Super Admin confirms, never their own |
+| F06b Activities and stars | Activities on an opportunity (call, email, meeting, to-do; summary, optional due date, assignee from the branch's Sales users): schedule, mark done, delete planned ones; each card shows the next planned activity, red when overdue. A 0 to 5 star rating on the card and in the detail, saved at once and keyboard accessible; the board filters and sorts by stars |
+| F07 Quotations | Customer (search the branch's customers or create a new one in the same form, with duplicate checks; it is created in the same transaction as the quotation), expiration date, lines with unit and branch tax, server-side totals (untaxed, tax, total); Draft, Waiting approval, Confirmed, Rejected with reason, Expired; the branch manager or Super Admin confirms, never their own |
 | F07b Sales orders and hand-over | Confirming a quotation creates, in one transaction and exactly once, the sales order, a planned project for the PMs to take over, and a finance order "To invoice"; branch PMs and Finance are notified |
 | F07c Taxes per branch | Super Admin manages taxes for every branch; Sales picks active taxes of its own branch; lines keep the tax name and rate used |
 | F08 Projects and tasks | Members, status workflow, task assignment, progress, reports |
@@ -172,7 +173,7 @@ Demo logins (password for all: `OmniOS#Demo2026`):
 | `sales_hargeisa` | Sales | Hargeisa (shows branch isolation) |
 | `sales_nairobi` | Sales | Nairobi (shows branch isolation) |
 
-The demo data fills every screen: two weeks of attendance with late and early days, time off and expenses in every status, last month's payslips confirmed and mostly paid with an unpaid-leave deduction, this month's drafts, opportunities in every kanban column (and one lost), quotations in every status, three confirmed quotations with their orders (one waiting in Finance > Orders and in the PM hand-over list, one invoiced and partly paid), taxes for all three branches, and the timesheet-based project and invoices.
+The demo data fills every screen: two weeks of attendance with late and early days, time off and expenses in every status, activities on the kanban cards (some due today, one overdue, one done), star ratings, a quotation whose customer was created in the form, last month's payslips confirmed and mostly paid with an unpaid-leave deduction, this month's drafts, opportunities in every kanban column (and one lost), quotations in every status, three confirmed quotations with their orders (one waiting in Finance > Orders and in the PM hand-over list, one invoiced and partly paid), taxes for all three branches, and the timesheet-based project and invoices.
 
 ## 8. API documentation and authentication
 
@@ -194,7 +195,7 @@ Roles are permission templates. The backend checks role and branch on every requ
 | Expenses | Yes | Approve non-project | Own | Reimburse | Approve own projects' | Own |
 | Payroll | Yes | Generate, edit, confirm | Own | Pay (simulated) | Own | Own (confirmed and paid) |
 | Recruitment | Yes | Yes | – | – | – | – |
-| Leads, opportunities (kanban) | Yes | – | Yes | – | – | – |
+| Leads, opportunities (kanban), activities, stars | Yes | – | Yes | – | – | – |
 | Customers | Yes | – | Manage | Read | Read | – |
 | Taxes | Manage, all branches | – | Read active, own branch | – | – | – |
 | Quotations | Yes | – | Manage | Read | – | – |
@@ -228,10 +229,10 @@ Roles are permission templates. The backend checks role and branch on every requ
 ## 11. Testing
 
 ```bash
-cd backend && source venv/bin/activate && python manage.py test apps     # 192 backend tests
-cd frontend && npm test                                                   # 75 frontend tests
+cd backend && source venv/bin/activate && python manage.py test apps     # 222 backend tests
+cd frontend && npm test                                                   # 97 frontend tests
 ```
-Backend tests cover authentication, a permission matrix for every endpoint and role, branch isolation, lead qualification and conversion, quotation approval, project and task rules, timesheet review, invoice and payment rules, validation, audit, notifications, dashboards, two end-to-end tests that run the whole workflow through the API (lead to payment via timesheets, and kanban opportunity to confirmed quotation, order, project, finance order, invoice and reconciled payment), a data-migration test for the new opportunity stages, the HR rules (login created with the employee, attendance flags, time-off overlaps and balances, expense approval routing and protected receipts, payroll with unpaid leave, and acceptance scenario 5 end to end), and a test that `seed_demo` builds consistent data. Frontend tests cover login, role-based navigation (the exact menu of each role), the kanban board (drag and drop, stage menu, lost reason, server errors), route guards, forms and validation errors, loading and empty states, pagination and approval dialogs.
+Backend tests cover authentication, a permission matrix for every endpoint and role, branch isolation, lead qualification and conversion, quotation approval, project and task rules, timesheet review, invoice and payment rules, validation, audit, notifications, dashboards, two end-to-end tests that run the whole workflow through the API (lead to payment via timesheets, and kanban opportunity to confirmed quotation, order, project, finance order, invoice and reconciled payment), a data-migration test for the new opportunity stages, opportunity activities (permissions, branch isolation, validation, audit), the star rating (0 to 5, audit, board sort and filter), quotations with a new customer (success, rollback on invalid lines or a failure inside the transaction, duplicates), the HR rules (login created with the employee, attendance flags, time-off overlaps and balances, expense approval routing and protected receipts, payroll with unpaid leave, and acceptance scenario 5 end to end), and a test that `seed_demo` builds consistent data. Frontend tests cover login, role-based navigation (the exact menu of each role), the kanban board (drag and drop, stage menu, lost reason, server errors, stars, next activity), the star control (mouse and keyboard), the activities panel, the quotation customer combobox (search, create new, duplicate offer), route guards, forms and validation errors, loading and empty states, pagination and approval dialogs.
 
 ## 12. Branding and interface
 
@@ -245,6 +246,8 @@ The interface follows the OmniTeckno identity: the official logo on the login pa
 - Roles and branch access are assigned through the user form. There are no separate user-role endpoints and no Roles screen, because the six roles are fixed.
 - A confirmed quotation becomes an order and cannot be revised; corrections go on a new quotation. A quotation needs a real customer to be confirmed (a lead must be converted first).
 - Kanban moves go one stage forward at a time (moving back is allowed). Lost is final. An opportunity with a quotation stays Approved.
+- Activities have a due date but no time of day and no reminders (they show on the card and on the Sales dashboard). Done activities cannot be deleted or reopened; lost opportunities take no new activities.
+- A customer typed into a quotation form needs a name, an email and a phone; a duplicate email or name in the branch is refused and the existing customer is offered instead. It can only be created with a new quotation, not while editing one.
 - A hand-over project starts as Planned with no manager, today as start date and a 90-day end date; the PM who takes it over adjusts them. It cannot be started until it has a manager.
 - Quotation discounts are spread over the lines in proportion to their value before tax.
 - The finance order shows the sales order's lines (it does not keep its own copy). Cancelling an order invoice puts the order back to To invoice.

@@ -1,5 +1,7 @@
+import django_filters
 from rest_framework import viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated, BasePermission, SAFE_METHODS
 from apps.core.mixins import BranchScopedMixin
 from apps.core.permissions import HasRole
@@ -9,9 +11,9 @@ from apps.notifications import events
 from .serializers import (ClientSerializer, LeadSerializer, QualifySerializer, UnqualifySerializer,
                           StatusSerializer, ConvertSerializer, ActivitySerializer, HistorySerializer)
 from . import services
-from django.db.models import Sum, Count
-from .models import Opportunity
-from .serializers import OpportunitySerializer, OppStageSerializer, OppHistorySerializer
+from django.db.models import Count, F, Prefetch, Sum
+from .models import Activity, Opportunity
+from .serializers import ActivitySerializer, OpportunitySerializer, OppStageSerializer, OppHistorySerializer
 
 SALES = [IsAuthenticated, HasRole.of("sales")]   # Super Admin always passes
 
@@ -114,17 +116,22 @@ class ClientViewSet(BranchScopedMixin, viewsets.ModelViewSet):
 
 
 
-BOARD_LIMIT = 200      # cards per column; the column totals always count every card
+PLANNED_FIRST = Activity.objects.filter(status="planned").order_by(F("due_date").asc(nulls_last=True), "created_at")
+BOARD_LIMIT = 200
+BOARD_SORTS = {"newest": ("-created_at",), "stars": ("-priority", "-created_at"),
+               "revenue": ("-expected_revenue", "-created_at")}      # cards per column; the column totals always count every card
 
 
 class OpportunityViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     queryset = Opportunity.objects.select_related("lead", "client", "owner", "branch") \
-                                  .annotate(n_quotes=Count("quotes")).order_by("-created_at")
+                                  .annotate(n_quotes=Count("quotes", distinct=True)) \
+                                  .prefetch_related(Prefetch("activities", to_attr="planned_activities",
+                                                             queryset=PLANNED_FIRST)).order_by("-created_at")
     serializer_class = OpportunitySerializer
     permission_classes = SALES
-    http_method_names = ["get", "post", "put", "head", "options"]
+    http_method_names = ["get", "post", "put", "patch", "head", "options"]     # PATCH: the star rating
     search_fields = ["name", "contact_name", "contact_email", "client__name", "lead__name"]
-    filterset_fields = ["stage", "branch", "owner", "client"]
+    filterset_fields = ["stage", "branch", "owner", "client", "priority"]
 
     def perform_create(self, serializer):
         u = self.request.user
@@ -149,6 +156,15 @@ class OpportunityViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     def board(self, request):
         """Kanban data: one column per open stage with its card count and expected revenue."""
         qs = self.filter_queryset(self.get_queryset())
+        raw_min = request.query_params.get("min_priority")
+        if raw_min not in (None, ""):
+            if raw_min not in {str(n) for n in range(6)}:
+                raise ValidationError({"min_priority": ["Use a number of stars from 0 to 5."]})
+            qs = qs.filter(priority__gte=int(raw_min))
+        sort = request.query_params.get("sort") or "newest"
+        if sort not in BOARD_SORTS:
+            raise ValidationError({"sort": [f"Sort by one of: {', '.join(BOARD_SORTS)}."]})
+        qs = qs.order_by(*BOARD_SORTS[sort])
         totals = {r["stage"]: r for r in qs.order_by().values("stage").annotate(n=Count("id"), t=Sum("expected_revenue"))}
         columns = []
         for stage in services.OPEN_STAGES:
@@ -166,3 +182,43 @@ class OpportunityViewSet(BranchScopedMixin, viewsets.ModelViewSet):
         rows = {r["stage"]: r for r in qs.values("stage").annotate(n=Count("id"), total=Sum("expected_revenue"))}
         return ok([{"stage": s, "count": rows.get(s, {}).get("n", 0),
                     "value": rows.get(s, {}).get("total") or 0} for s, _ in Opportunity.Stage.choices])
+
+
+
+class ActivityFilter(django_filters.FilterSet):
+    mine = django_filters.BooleanFilter(method="filter_mine")
+
+    class Meta:
+        model = Activity
+        fields = ["opportunity", "status", "type", "assigned_to"]
+
+    def filter_mine(self, qs, name, value):
+        return qs.filter(assigned_to=self.request.user) if value else qs
+
+
+class ActivityViewSet(BranchScopedMixin, viewsets.ModelViewSet):
+    """Opportunity activities. Same access as the opportunity itself: Sales of the branch and Super Admin."""
+    branch_field = "opportunity__branch_id"
+    queryset = Activity.objects.select_related("opportunity", "assigned_to", "created_by")
+    serializer_class = ActivitySerializer
+    permission_classes = SALES
+    http_method_names = ["get", "post", "delete", "head", "options"]
+    filterset_class = ActivityFilter
+    search_fields = ["summary", "opportunity__name"]
+
+    def create(self, request, *args, **kwargs):
+        s = self.get_serializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        d = s.validated_data
+        act = services.schedule_activity(d["opportunity"], request.user, d.get("type", "todo"), d["summary"],
+                                         d.get("due_date"), d.get("assigned_to"))
+        return ok(self.get_serializer(act).data, "Activity scheduled", status=201)
+
+    def destroy(self, request, *args, **kwargs):
+        services.delete_activity(self.get_object(), request.user)
+        return ok(message="Activity deleted")
+
+    @action(detail=True, methods=["post"])
+    def done(self, request, pk=None):
+        return ok(self.get_serializer(services.complete_activity(self.get_object(), request.user)).data,
+                  "Activity done")

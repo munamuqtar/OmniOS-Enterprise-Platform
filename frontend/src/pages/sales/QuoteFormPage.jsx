@@ -9,12 +9,13 @@ import { useFormState } from "../../hooks/useFormState";
 import { calcTaxedTotals } from "../../utils/money";
 import { firstError, parseApiError } from "../../utils/errors";
 import { formatMoney, todayIso } from "../../utils/format";
-import { UNITS } from "../../utils/workflow";
+import { UNITS, validateNewCustomer } from "../../utils/workflow";
 import PageHeader from "../../components/common/PageHeader";
 import ErrorBanner from "../../components/common/ErrorBanner";
 import EmptyState from "../../components/common/EmptyState";
 import { Spinner } from "../../components/common/Spinner";
-import { LookupField, SelectField, TextAreaField, TextField } from "../../components/forms/fields";
+import { SelectField, TextAreaField, TextField } from "../../components/forms/fields";
+import CustomerCombobox from "./CustomerCombobox";
 
 const blankItem = () => ({ description: "", quantity: "1", unit: "hours", unit_price: "", tax: "" });
 
@@ -60,38 +61,53 @@ function QuoteForm({ quote, preset }) {
   );
   const setItem = (i, key, value) => setItems((rows) => rows.map((r, n) => (n === i ? { ...r, [key]: value } : r)));
 
-  // Picking a customer fills the name and email from the customer record.
-  const customerForm = {
-    ...form,
-    set: async (name, value) => {
-      form.set(name, value);
-      if (name !== "client" || !value) return;
-      try {
-        const c = unwrap(await api.get(`/clients/${value}/`));
-        form.setValues((v) => ({ ...v, client: value, customer_name: c.name, customer_email: c.email,
-                                 branch: v.branch || c.branch }));
-      } catch { /* the select still holds the id; the server fills the name on save */ }
-    },
+  // The customer: an existing one (fills name and email) or a new one typed in, created with the quotation.
+  const [customer, setCustomer] = useState(() => {
+    const id = quote?.client ?? preset.client;
+    return id ? { mode: "existing", id, name: quote?.client_name ?? preset.name ?? "", email: quote?.customer_email ?? preset.email ?? "" } : null;
+  });
+  const [customerErrors, setCustomerErrors] = useState({});
+  const chooseCustomer = (c) => {
+    setCustomer(c);
+    setCustomerErrors({});
+    if (c?.mode === "existing") {
+      form.setValues((v) => ({ ...v, client: c.id, customer_name: c.name, customer_email: c.email ?? "", branch: v.branch || c.branch || "" }));
+    } else {
+      form.setValues((v) => ({ ...v, client: "", customer_name: "", customer_email: "" }));
+    }
   };
+  const isNew = customer?.mode === "new";
 
   async function submit(e) {
     e.preventDefault();
     const v = form.values;
     const errors = {};
-    if (!v.client) errors.client = "Select a customer.";
+    if (isNew) {
+      const ce = validateNewCustomer(customer);
+      setCustomerErrors(ce);
+      if (Object.keys(ce).length) return;
+    } else if (!v.client) {
+      setCustomerErrors({ client: "Select a customer, or choose Create new customer." });
+      return;
+    }
     if (!v.valid_until || v.valid_until < todayIso()) errors.valid_until = "The expiration date must be today or later.";
     if (Object.keys(errors).length) { form.setErrors(errors); return; }
     const r = await save.run({
-      client: v.client, opportunity: v.opportunity || null, customer_name: v.customer_name,
-      customer_email: v.customer_email, branch: v.branch, currency: currency.toUpperCase(), valid_until: v.valid_until,
+      ...(isNew ? { new_customer: { name: customer.name.trim(), email: customer.email.trim(), phone: customer.phone.trim() } }
+               : { client: v.client, customer_name: v.customer_name, customer_email: v.customer_email }),
+      opportunity: v.opportunity || null, branch: v.branch, currency: currency.toUpperCase(), valid_until: v.valid_until,
       payment_terms: v.payment_terms, notes: v.notes, discount: v.discount || "0",
       tax_rate: quote?.tax_rate ?? "0",
       items: items.map((it) => ({ ...it, tax: it.tax || null })),
     });
     if (r.ok) navigate(`/sales/quotations/${r.data.id}`);
     else {
-      setServerErrors(r.error.raw ?? {});
+      const raw = r.error.raw ?? {};
+      setServerErrors(raw);
       form.setErrors(r.error.fields);
+      const nc = raw.new_customer && !Array.isArray(raw.new_customer) ? raw.new_customer : {};
+      setCustomerErrors({ ...Object.fromEntries(Object.entries(nc).map(([k, m]) => [k, [].concat(m).join(" ")])),
+                          ...(raw.client ? { client: [].concat(raw.client).join(" ") } : {}) });
     }
   }
   const generalItemsError = typeof form.errors.items === "string" && !Array.isArray(serverErrors.items) ? form.errors.items : null;
@@ -102,10 +118,15 @@ function QuoteForm({ quote, preset }) {
       <div className="section-grid">
         <section className="card">
           <h3>Customer</h3>
-          <LookupField form={customerForm} name="client" label="Customer" endpoint="/clients/" required
-                       initialLabel={quote?.client_name ?? preset.name} />
-          <TextField form={form} name="customer_name" label="Customer name" hint="Filled from the customer." />
-          <TextField form={form} name="customer_email" label="Customer email" type="email" />
+          <CustomerCombobox value={customer} onChange={chooseCustomer} branch={form.values.branch}
+                            allowNew={!quote && !form.values.opportunity} errors={customerErrors}
+                            existing={serverErrors.existing_customer} />
+          {!isNew && (
+            <>
+              <TextField form={form} name="customer_name" label="Customer name" hint="Filled from the customer." />
+              <TextField form={form} name="customer_email" label="Customer email" type="email" />
+            </>
+          )}
           {branches.length > 1 && (
             <SelectField form={form} name="branch" label="Branch" required
                          options={branches.map((b) => ({ value: b.id, label: b.name }))} />

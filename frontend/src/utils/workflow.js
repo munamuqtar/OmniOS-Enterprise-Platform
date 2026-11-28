@@ -49,6 +49,18 @@ export const OPP_STAGE_LABEL = { new: "New", qualified: "Qualified", proposition
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_RE = /^\+?[0-9][0-9 ()-]{5,24}$/;
+export const isEmail = (v) => EMAIL_RE.test(String(v ?? "").trim());
+export const isPhone = (v) => PHONE_RE.test(String(v ?? "").trim());
+
+/** A customer typed into the quotation form. */
+export function validateNewCustomer(c) {
+  const errors = {};
+  if (!String(c.name ?? "").trim()) errors.name = "Enter the customer's name.";
+  if (!isEmail(c.email)) errors.email = "Enter a valid email address, for example name@company.com.";
+  if (!String(c.phone ?? "").trim()) errors.phone = "Enter the customer's phone.";
+  else if (!isPhone(c.phone)) errors.phone = "Enter a valid phone number: digits, spaces, dashes and an optional leading +.";
+  return errors;
+}
 
 /** Same rules as the server, so most mistakes are shown before saving. */
 export function validateOpportunity(v) {

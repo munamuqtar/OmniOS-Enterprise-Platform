@@ -249,3 +249,26 @@ a.btn { text-decoration: none; display: inline-block; }
 /* ---------- branding (company name under the logo) ---------- */
 .brand-name { display: block; margin-top: .6rem; color: #fff; font-weight: 600; font-size: .95rem; overflow-wrap: anywhere; }
 .auth-brand-name { margin: .5rem 0 0; font-weight: 600; text-align: center; }
+
+/* ---------- opportunity activities ---------- */
+.next-activity { display: inline-flex; align-items: center; gap: .25rem; color: var(--muted); font-size: .75rem; }
+.next-activity.overdue { color: var(--danger); font-weight: 600; }
+.activity-list { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: .5rem; }
+.activity-item { display: grid; grid-template-columns: auto 1fr auto; gap: .6rem; align-items: center; padding: .5rem .6rem; border: 1px solid var(--border); border-radius: 10px; }
+.activity-item.done { opacity: .65; } .activity-item.done strong { text-decoration: line-through; }
+.activity-item.overdue { border-color: #f5c2c2; background: #fff6f6; } .activity-item.overdue small { color: var(--danger); }
+
+/* ---------- star rating ---------- */
+.stars { display: inline-flex; gap: .05rem; }
+.star { all: unset; cursor: pointer; color: #c5cbd8; line-height: 0; padding: .1rem; border-radius: 4px; }
+.star.on { color: #f5a524; }
+.star:hover, .star:focus-visible { color: #f5a524; }
+.star:focus-visible { outline: 2px solid var(--primary); }
+.stars.disabled .star { cursor: default; }
+
+/* ---------- customer combobox ---------- */
+.combobox { position: relative; }
+.combobox-list { position: absolute; z-index: 20; left: 0; right: 0; top: 100%; margin: .2rem 0 0; padding: .3rem; list-style: none; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow-lg); max-height: 260px; overflow-y: auto; }
+.combobox-list li { padding: .45rem .6rem; border-radius: 8px; }
+.combobox-option { cursor: pointer; } .combobox-option.active { background: #e8f0ff; }
+.combobox-option.create { color: var(--primary); font-weight: 600; border-top: 1px solid var(--border); }
