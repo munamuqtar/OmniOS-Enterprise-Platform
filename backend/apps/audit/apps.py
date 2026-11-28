@@ -5,5 +5,5 @@ class AuditConfig(AppConfig):
     name = "apps.audit"
 
     def ready(self):
-        from . import signals
+        from . import schema, signals     # noqa: F401  (schema registers the OpenAPI auth extension)
         signals.connect()

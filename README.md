@@ -77,7 +77,7 @@ flowchart LR
   IN --> PA[Payment] --> RE[Reconciliation]
 ```
 
-The database design, with an entity diagram per module and a full column reference, is in [docs/database.md](docs/database.md).
+The database design, with a full column reference generated from the models, is in [docs/database.md](docs/database.md). The modules, flows, security notes and known limitations are in [docs/architecture.md](docs/architecture.md); request examples for every new flow are in [docs/api-examples.md](docs/api-examples.md); the demo data is described in [docs/sample-data.md](docs/sample-data.md). `sh scripts/make_docs.sh` regenerates the database reference and [docs/openapi.yml](docs/openapi.yml).
 
 ### Project structure
 
@@ -217,7 +217,7 @@ Roles are permission templates. The backend checks role and branch on every requ
 | Branch isolation | Every query is scoped to the user's branches, and creating records in another branch is refused. Dashboards, search and reports follow the same rule |
 | Authentication | JWT with short-lived access tokens, rotated and blacklisted refresh tokens, deactivated users blocked immediately |
 | Passwords | Hashed (PBKDF2), validated for strength, never logged |
-| Brute-force protection | Login limited to 5 attempts per minute per IP, plus general API rate limits |
+| Brute-force protection | Login limited to 5 attempts per minute per visitor (Nginx takes the real address from Cloudflare's `CF-Connecting-IP`, trusted only from the local tunnel hop), plus general API rate limits |
 | Input validation | DRF serializers plus service-layer business rules, with useful field errors |
 | Transport and headers | HTTPS redirect, HSTS, CSP, X-Frame-Options, nosniff (Nginx and Django). The public demo gets HTTPS from Cloudflare; a server uses Let's Encrypt |
 | Audit trail | Immutable log of changes with previous and new values, user, branch and IP |
@@ -228,7 +228,7 @@ Roles are permission templates. The backend checks role and branch on every requ
 ## 11. Testing
 
 ```bash
-cd backend && source venv/bin/activate && python manage.py test apps     # 188 backend tests
+cd backend && source venv/bin/activate && python manage.py test apps     # 192 backend tests
 cd frontend && npm test                                                   # 75 frontend tests
 ```
 Backend tests cover authentication, a permission matrix for every endpoint and role, branch isolation, lead qualification and conversion, quotation approval, project and task rules, timesheet review, invoice and payment rules, validation, audit, notifications, dashboards, two end-to-end tests that run the whole workflow through the API (lead to payment via timesheets, and kanban opportunity to confirmed quotation, order, project, finance order, invoice and reconciled payment), a data-migration test for the new opportunity stages, the HR rules (login created with the employee, attendance flags, time-off overlaps and balances, expense approval routing and protected receipts, payroll with unpaid leave, and acceptance scenario 5 end to end), and a test that `seed_demo` builds consistent data. Frontend tests cover login, role-based navigation (the exact menu of each role), the kanban board (drag and drop, stage menu, lost reason, server errors), route guards, forms and validation errors, loading and empty states, pagination and approval dialogs.
@@ -256,8 +256,8 @@ The interface follows the OmniTeckno identity: the official logo on the login pa
 - HR can reset the password of, and deactivate, only logins that have the Employee role alone, in its own branches. Other logins (HR, Sales, Finance, PM) are managed by a Super Admin.
 - A branch manager decides on time off from the Time off page (reachable at /hr/time-off); it is not in the Sales sidebar.
 - A hired candidate is not turned into an employee automatically. An interview time is set when the application moves to that stage and cannot be changed afterwards.
-- Organization and branch settings are managed through the company and branch screens; there is no separate global system-settings page. There is no self-service password reset (a Super Admin resets passwords). Notifications are in-app only and refresh every 60 seconds.
+- Organization and branch settings are managed through the company and branch screens; there is no separate global system-settings page. There is no self-service password reset (a Super Admin resets passwords, and HR resets Employee logins). A Super Admin cannot deactivate themselves or remove their own Super Admin role. Notifications are in-app only and refresh every 60 seconds.
 - Tokens are kept in browser storage, which would be exposed by an XSS flaw. A strict Content-Security-Policy reduces that risk.
-- The audit log records changes, not reads. The login rate limit is per IP address.
+- The audit log records changes, not reads. The login rate limit is per visitor IP address.
 - Invoice, payment and project numbers use "last number plus one", which is fine at this scale but could collide under heavy simultaneous writes.
 - Demo accounts and demo data exist for evaluation only.

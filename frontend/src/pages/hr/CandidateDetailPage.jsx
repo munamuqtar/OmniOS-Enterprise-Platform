@@ -1,3 +1,4 @@
+import { downloadProtected } from "../../utils/hr";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -73,7 +74,8 @@ export default function CandidateDetailPage() {
           <h3>Profile</h3>
           <InfoGrid items={[["Phone", c.phone || null], ["Branch", c.branch_name], ["Source", c.source || null],
             ["Summary", c.summary || null],
-            ["Resume", c.resume ? <a key="r" href={c.resume} target="_blank" rel="noreferrer">Open resume</a> : null]]} />
+            ["Resume", c.has_resume ? <button key="r" type="button" className="link"
+                                    onClick={() => downloadProtected(api, `/candidates/${c.id}/resume/`, "resume")}>Download resume</button> : null]]} />
         </section>
         <section className="card">
           <h3>Applications</h3>

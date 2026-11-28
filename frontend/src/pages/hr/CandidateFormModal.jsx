@@ -36,7 +36,7 @@ export default function CandidateFormModal({ candidate, onClose, onSaved }) {
         <TextField form={form} name="source" label="Source" hint="Website, referral, job fair…" />
         <TextAreaField form={form} name="summary" label="Summary" />
         <FileField form={form} name="resume" label="Resume" accept=".pdf,.doc,.docx" maxMb={5}
-                   hint={candidate?.resume ? "Choose a file only to replace the current resume. PDF or Word, up to 5 MB." : "PDF or Word, up to 5 MB."} />
+                   hint={candidate?.has_resume ? "Choose a file only to replace the current resume. PDF or Word, up to 5 MB." : "PDF or Word, up to 5 MB."} />
       </form>
     </FormDialog>
   );
