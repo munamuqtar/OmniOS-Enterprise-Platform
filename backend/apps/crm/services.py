@@ -3,7 +3,7 @@ from django.db.models import Q
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 from .models import Lead, Client, LeadStatusHistory
-from .models import Opportunity, OpportunityStageHistory
+from .models import Activity, Opportunity, OpportunityStageHistory
 
 # which transitions are allowed by the manual status flow
 TRANSITIONS = {
@@ -143,3 +143,47 @@ def change_opp_stage(opp, new_stage, user, reason=""):
     OpportunityStageHistory.objects.create(opportunity=opp, from_stage=old, to_stage=new_stage,
                                            changed_by=user, reason=reason or "")
     return opp
+
+
+# ---------------------------------------------------------------- opportunity activities
+
+def _check_assignee(user, branch_id):
+    if "sales" not in user.role_codes or not user.is_active:
+        raise ValidationError({"assigned_to": ["Assign the activity to an active Sales user."]})
+    if branch_id not in user.branch_ids():
+        raise ValidationError({"assigned_to": ["This Sales user has no access to the opportunity's branch."]})
+
+
+@transaction.atomic
+def schedule_activity(opp, user, type, summary, due_date=None, assigned_to=None):
+    opp = Opportunity.objects.select_for_update().get(pk=opp.pk)
+    if opp.stage == "lost":
+        raise ValidationError({"opportunity": ["Activities cannot be scheduled on a lost opportunity."]})
+    if not (summary or "").strip():
+        raise ValidationError({"summary": ["Describe the activity."]})
+    if due_date is not None and due_date < timezone.localdate():
+        raise ValidationError({"due_date": ["The due date cannot be in the past."]})
+    if assigned_to is None:
+        assigned_to = user if "sales" in user.role_codes else None
+    if assigned_to is not None:
+        _check_assignee(assigned_to, opp.branch_id)
+    return Activity.objects.create(opportunity=opp, type=type, summary=summary.strip(), due_date=due_date,
+                                   assigned_to=assigned_to, created_by=user)
+
+
+@transaction.atomic
+def complete_activity(activity, user):
+    act = Activity.objects.select_for_update().get(pk=activity.pk)
+    if act.status != "planned":
+        raise ValidationError({"status": ["This activity is already done."]})
+    act.status, act.done_at = "done", timezone.now()
+    act.save()
+    return act
+
+
+@transaction.atomic
+def delete_activity(activity, user):
+    act = Activity.objects.select_for_update().get(pk=activity.pk)
+    if act.status != "planned":
+        raise ValidationError({"status": ["Only planned activities can be deleted. Done activities are kept as history."]})
+    act.delete()

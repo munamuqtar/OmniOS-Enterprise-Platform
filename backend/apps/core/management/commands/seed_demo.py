@@ -9,7 +9,7 @@ from apps.access_control.models import Role
 from apps.accounts.models import User, UserRole, UserBranch
 from apps.branches.models import Branch
 from apps.crm import services as crm
-from apps.crm.models import Lead, Opportunity
+from apps.crm.models import Activity, Lead, Opportunity
 from apps.finance import services as fin
 from apps.finance.models import FinanceOrder
 from apps.core.money import money
@@ -255,6 +255,24 @@ class Command(BaseCommand):
 
     def after_phase_a(self, ctx):
         self.seed_hr(ctx)
+        self.seed_activities(ctx)
+
+    def seed_activities(self, ctx):
+        """Planned follow-ups on the kanban cards: some due today, one overdue, one done."""
+        seller, manager = ctx["seller"], ctx["manager"]
+        opps = {o.name: o for o in Opportunity.objects.all()}
+        plan = [("Warehouse scanners", "call", "Call Nur about scanner volumes", 0, seller),
+                ("Clinic booking app", "meeting", "Demo the booking flow at the clinic", 2, seller),
+                ("School portal", "email", "Send the revised proposal", 0, seller),
+                ("HR system pilot", "todo", "Prepare pilot scope", 5, manager),
+                ("Energy monitoring", "call", "Follow up on the pending quotation", 1, seller),
+                ("Port logistics", "meeting", "Site visit in Berbera", 3, ctx["sales_hga"])]
+        for name, kind, text, days, who in plan:
+            crm.schedule_activity(opps[name], who, kind, text, d(days))
+        late = crm.schedule_activity(opps["School portal"], seller, "call", "Confirm the decision date", d(0))
+        Activity.objects.filter(pk=late.pk).update(due_date=d(-2))           # overdue example
+        done = crm.schedule_activity(opps["Foods ERP"], seller, "email", "Send the signed order form", d(0))
+        crm.complete_activity(done, seller)
 
     def seed_hr(self, ctx):
         """Salaries and schedules, two weeks of attendance, time off, expenses and payroll."""

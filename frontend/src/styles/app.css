@@ -249,3 +249,11 @@ a.btn { text-decoration: none; display: inline-block; }
 /* ---------- branding (company name under the logo) ---------- */
 .brand-name { display: block; margin-top: .6rem; color: #fff; font-weight: 600; font-size: .95rem; overflow-wrap: anywhere; }
 .auth-brand-name { margin: .5rem 0 0; font-weight: 600; text-align: center; }
+
+/* ---------- opportunity activities ---------- */
+.next-activity { display: inline-flex; align-items: center; gap: .25rem; color: var(--muted); font-size: .75rem; }
+.next-activity.overdue { color: var(--danger); font-weight: 600; }
+.activity-list { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: .5rem; }
+.activity-item { display: grid; grid-template-columns: auto 1fr auto; gap: .6rem; align-items: center; padding: .5rem .6rem; border: 1px solid var(--border); border-radius: 10px; }
+.activity-item.done { opacity: .65; } .activity-item.done strong { text-decoration: line-through; }
+.activity-item.overdue { border-color: #f5c2c2; background: #fff6f6; } .activity-item.overdue small { color: var(--danger); }

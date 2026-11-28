@@ -8,7 +8,7 @@ from apps.audit.models import AuditLog
 from apps.branches.models import Branch
 from apps.core.permissions import HasRole
 from apps.core.responses import ok
-from apps.crm.models import Client, Lead, Opportunity
+from apps.crm.models import Activity, Client, Lead, Opportunity
 from apps.finance import services as finance_services
 from apps.finance.models import FinanceOrder, Invoice, Payment
 from django.utils import timezone
@@ -164,6 +164,8 @@ class SalesDashboard(DashboardView):
         quotes = scope(Quote.objects.all(), "branch_id", ids)
         orders = scope(SalesOrder.objects.all(), "branch_id", ids)
         open_opps = opps.filter(stage__in=OPEN_PIPELINE)
+        today = timezone.localdate()
+        my_planned = scope(Activity.objects.filter(status="planned", assigned_to=request.user), "opportunity__branch_id", ids)
         by_stage = {r["stage"]: r["t"] or ZERO
                     for r in opps.values("stage").annotate(t=Sum("expected_revenue")).order_by()}
         return {
@@ -178,6 +180,8 @@ class SalesDashboard(DashboardView):
                 "pending_approvals": quotes.filter(status="pending_approval").count(),
                 "confirmed_orders": orders.count(),
                 "orders_value": sum_by_currency(orders, "total"),
+                "my_activities_due_today": my_planned.filter(due_date=today).count(),
+                "my_activities_overdue": my_planned.filter(due_date__lt=today).count(),
             },
             "leads_by_status": fill(counts_by(leads, "status"), Lead.Status.choices),
             "opportunities_by_stage": fill(counts_by(opps, "stage"), Opportunity.Stage.choices),

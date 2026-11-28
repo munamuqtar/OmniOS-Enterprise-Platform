@@ -7,7 +7,7 @@ import { useBranchOptions } from "../../hooks/useBranchOptions";
 import { useDetail } from "../../hooks/useDetail";
 import { useFormState } from "../../hooks/useFormState";
 import { firstError, parseApiError } from "../../utils/errors";
-import { formatDateTime, formatNumber } from "../../utils/format";
+import { formatDate, formatDateTime, formatNumber } from "../../utils/format";
 import { OPP_STAGES, OPP_STAGE_LABEL, validateOpportunity } from "../../utils/workflow";
 import PageHeader from "../../components/common/PageHeader";
 import StatusBadge from "../../components/common/StatusBadge";
@@ -17,6 +17,8 @@ import ConfirmDialog from "../../components/modals/ConfirmDialog";
 import FormDialog from "../../components/modals/FormDialog";
 import SearchBox, { FilterSelect } from "../../components/forms/SearchBox";
 import { LookupField, SelectField, TextAreaField, TextField } from "../../components/forms/fields";
+import ActivitiesPanel from "./ActivitiesPanel";
+import ActivityIcon from "./ActivityIcon";
 
 const BOARD_KEY = ["/opportunities/", "board"];
 
@@ -61,6 +63,7 @@ function OpportunityForm({ opp, onClose }) {
                      initialLabel={opp?.owner_name} hint="Sales users only. Leave empty to own it yourself." />
         <TextAreaField form={form} name="notes" label="Notes" />
       </form>
+      {opp && <ActivitiesPanel opportunity={opp} />}
       {opp && (
         <section className="panel-gap">
           <h3>Stage history</h3>
@@ -82,6 +85,16 @@ function OpportunityForm({ opp, onClose }) {
   );
 }
 
+function NextActivity({ activity: a }) {
+  const when = a.due_date ? formatDate(a.due_date) : "no date";
+  return (
+    <small className={`next-activity ${a.overdue ? "overdue" : ""}`} title={a.summary}
+           aria-label={`Next activity: ${a.summary}, ${a.due_date ? `due ${when}` : "no due date"}${a.overdue ? ", overdue" : ""}`}>
+      <ActivityIcon type={a.type} size={13} /> {when}
+    </small>
+  );
+}
+
 function Card({ card, onMove, onOpen, onDragStart, busy }) {
   return (
     <article className="kanban-card" draggable={!busy} onDragStart={(e) => onDragStart(e, card)}
@@ -96,6 +109,7 @@ function Card({ card, onMove, onOpen, onDragStart, busy }) {
           <option value="lost">Mark lost…</option>
         </select>
       </div>
+      {card.next_activity && <NextActivity activity={card.next_activity} />}
       {card.quote_count > 0 && <small className="muted">{card.quote_count} quotation(s)</small>}
     </article>
   );
