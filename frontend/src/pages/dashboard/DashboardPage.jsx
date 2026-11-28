@@ -16,7 +16,7 @@ const DASHBOARDS = [
   { key: "hr", label: "HR", endpoint: "/dashboard/hr/", roles: ["hr"] },
   { key: "sales", label: "Sales", endpoint: "/dashboard/sales/", roles: ["sales"] },
   { key: "projects", label: "Projects", endpoint: "/dashboard/projects/", roles: ["project_manager"] },
-  { key: "finance", label: "Finance", endpoint: "/dashboard/finance/", roles: ["finance"] },
+  { key: "finance", label: "Finance", endpoint: "/dashboard/finance/", roles: ["finance", "finance_team"] },
 ];
 
 // Status breakdowns are drawn as donuts. Money-by-stage stays a bar list.
@@ -48,26 +48,29 @@ function DashboardView({ endpoint, branch }) {
   );
 }
 
-function EmployeeHome({ user }) {
+function EmployeeHome({ user, embedded = false }) {
   const q = useQuery({ queryKey: ["dashboard", "/dashboard/me/"], refetchInterval: 60000,
                        queryFn: async () => unwrap(await api.get("/dashboard/me/")) });
   const links = [
     ["/me/attendance", CalendarCheck, "My attendance", q.data?.checked_in_since ? "You are checked in" : "Check in or out"],
-    ["/my/tasks", ListChecks, "My tasks", "Update progress on your assigned work"],
-    ["/my/timesheets", Clock, "My timesheets", "Log hours and track approvals"],
+    ...(user.work_department === "project" ? [
+      ["/my/tasks", ListChecks, "My tasks", "Update progress on your assigned work"],
+      ["/my/timesheets", Clock, "My timesheets", "Log hours and track approvals"]] : []),
     ["/me/time-off", Plane, "My time off", "Request leave and see your balance"],
     ["/me/expenses", Receipt, "My expenses", "Claim and follow reimbursements"],
     ["/me/payslips", Banknote, "My payslips", "Monthly pay, once confirmed"],
   ];
   return (
     <>
-      <section className="hero">
-        <div>
-          <span className="eyebrow">{todayLong()}</span>
-          <h2>{greeting()}, {displayName(user)}</h2>
-          <p className="muted">Your work at a glance.</p>
-        </div>
-      </section>
+      {!embedded && (
+        <section className="hero">
+          <div>
+            <span className="eyebrow">{todayLong()}</span>
+            <h2>{greeting()}, {displayName(user)}</h2>
+            <p className="muted">Your work at a glance.</p>
+          </div>
+        </section>
+      )}
       {q.isLoading ? <KpiSkeleton /> : q.error ? <ErrorBanner message={parseApiError(q.error).message} onRetry={q.refetch} /> : (
         <div className="kpi-grid">
           {Object.entries(q.data.kpis).map(([k, v], i) => (
@@ -89,12 +92,14 @@ function EmployeeHome({ user }) {
 
 export default function DashboardPage() {
   const { user, hasRole } = useAuth();
-  const available = DASHBOARDS.filter((d) => hasRole(...d.roles));
+  const isEmployee = user.roles.includes("employee");
+  const available = [...DASHBOARDS.filter((d) => hasRole(...d.roles)),
+                     ...(isEmployee ? [{ key: "me", label: "My work", roles: ["employee"] }] : [])];
   const [activeKey, setActiveKey] = useState(available[0]?.key);
   const [branch, setBranch] = useState("");
   const branches = useBranchOptions();
 
-  if (!available.length) return <EmployeeHome user={user} />;
+  if (!available.length || (available.length === 1 && isEmployee)) return <EmployeeHome user={user} />;
   const active = available.find((d) => d.key === activeKey) ?? available[0];
   const branchName = branches.find((b) => b.id === branch)?.name;
 
@@ -123,7 +128,8 @@ export default function DashboardPage() {
           ))}
         </div>
       )}
-      <DashboardView key={`${active.key}-${branch}`} endpoint={active.endpoint} branch={branch} />
+      {active.key === "me" ? <EmployeeHome user={user} embedded />
+        : <DashboardView key={`${active.key}-${branch}`} endpoint={active.endpoint} branch={branch} />}
     </>
   );
 }

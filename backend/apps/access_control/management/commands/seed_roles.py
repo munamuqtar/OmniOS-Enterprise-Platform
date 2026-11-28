@@ -4,10 +4,10 @@ from apps.access_control.models import Role
 ROLES = [
     ("super_admin", "Super Admin", "Full system access"),
     ("hr", "HR", "Employees and recruitment"),
-    ("sales", "Sales", "Leads, opportunities, quotations"),
-    ("finance", "Finance", "Invoices and payments"),
-    ("project_manager", "Project Manager", "Projects, tasks, timesheet review"),
-    ("employee", "Employee", "Own work and profile"),
+    ("sales_manager", "Sales Manager", "Manages the Sales department of a branch: team pipeline, confirms quotations"),
+    ("finance", "Finance", "Invoices, payments, reimbursements, payroll payments"),
+    ("project_manager", "Project Manager", "Manages the Project department of a branch: projects, tasks, timesheet review"),
+    ("employee", "Employee", "Own work and profile; works in a department (Sales, Finance, Project, ...)"),
 ]
 
 class Command(BaseCommand):

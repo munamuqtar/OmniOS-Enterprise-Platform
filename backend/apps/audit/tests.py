@@ -55,7 +55,7 @@ class AuditTests(TestCase):
         make_user("root", "super_admin", [])
         secret = "Str0ngPass!word1"
         res = login("root").post("/api/v1/users/", {"username": "newbie", "email": "n@x.com", "password": secret,
-                                 "role_codes": ["sales"], "branch_ids": [str(self.a.id)]}, format="json")
+                                 "role_codes": ["sales_manager"], "branch_ids": [str(self.a.id)]}, format="json")
         self.assertEqual(res.status_code, 201, res.data)
         log = AuditLog.objects.get(record_type="user", action="create", record_repr="newbie")
         self.assertNotIn("password", log.new_values)
@@ -64,7 +64,7 @@ class AuditTests(TestCase):
     def test_visibility_is_limited_by_role_module_and_branch(self):
         client_rec = Client.objects.create(name="Cli", email="c@x.com", branch=self.a)
         Lead.objects.create(name="L", email="l@x.com", branch=self.a)
-        Employee.objects.create(employee_number="E1", first_name="Eva", last_name="One",
+        Employee.objects.create(work_department="project", employee_number="E1", first_name="Eva", last_name="One",
                                 email="e1@x.com", branch=self.a, hire_date=TODAY)
         pm = make_user("pm", "project_manager", [self.a])
         Project.objects.create(project_code="P1", name="P", client=client_rec, branch=self.a, manager=pm,

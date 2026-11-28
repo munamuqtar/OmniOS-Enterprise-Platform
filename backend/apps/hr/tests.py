@@ -11,9 +11,9 @@ class EmployeeAccessTests(TestCase):
         org = Organization.objects.create(name="Acme", company_code="ACME")
         self.a = Branch.objects.create(organization=org, name="A", branch_code="A")
         self.b = Branch.objects.create(organization=org, name="B", branch_code="B")
-        self.emp_a = Employee.objects.create(employee_number="E1", first_name="Ann", last_name="A",
+        self.emp_a = Employee.objects.create(work_department="project", employee_number="E1", first_name="Ann", last_name="A",
                                              email="ann@x.com", branch=self.a, hire_date=date(2024, 1, 1))
-        Employee.objects.create(employee_number="E2", first_name="Bob", last_name="B",
+        Employee.objects.create(work_department="project", employee_number="E2", first_name="Bob", last_name="B",
                                 email="bob@x.com", branch=self.b, hire_date=date(2024, 1, 1))
         self.hr_a = make_user("hr_a", "hr", [self.a])
 

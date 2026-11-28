@@ -8,6 +8,7 @@ from apps.audit.models import AuditLog
 from apps.branches.models import Branch
 from apps.core.permissions import HasRole
 from apps.core.responses import ok
+from apps.crm.access import sees_whole_branch
 from apps.crm.models import Activity, Client, Lead, Opportunity
 from apps.finance import services as finance_services
 from apps.finance.models import FinanceOrder, Invoice, Payment
@@ -121,6 +122,8 @@ class HRDashboard(DashboardView):
             },
             "interview_pipeline": fill(counts_by(apps_qs, "stage"), RecruitmentApplication.Stage.choices),
             "employees_by_branch": [{"branch": r["branch__name"], "count": r["n"]} for r in by_branch],
+            "headcount_by_department": fill(counts_by(employees.filter(status__in=("active", "on_leave")), "work_department"),
+                                            Employee.WorkDepartment.choices),
             "time_off_by_status": fill(counts_by(time_off, "status"), TimeOffRequest.Status.choices),
         }
 
@@ -155,20 +158,25 @@ class MyDashboard(APIView):
 
 
 class SalesDashboard(DashboardView):
+    """Sales employees see their own work; the Sales Manager (and Super Admin) see the team."""
     permission_classes = [IsAuthenticated, HasRole.of("sales")]
 
     def build(self, request, ids):
         sales_services.mark_expired()
+        u = request.user
+        team = sees_whole_branch(u)
         leads = scope(Lead.objects.all(), "branch_id", ids)
         opps = scope(Opportunity.objects.all(), "branch_id", ids)
         quotes = scope(Quote.objects.all(), "branch_id", ids)
         orders = scope(SalesOrder.objects.all(), "branch_id", ids)
+        if not team:
+            opps, quotes, orders = opps.filter(owner=u), quotes.filter(salesperson=u), orders.filter(quote__salesperson=u)
         open_opps = opps.filter(stage__in=OPEN_PIPELINE)
         today = timezone.localdate()
-        my_planned = scope(Activity.objects.filter(status="planned", assigned_to=request.user), "opportunity__branch_id", ids)
+        my_planned = scope(Activity.objects.filter(status="planned", assigned_to=u), "opportunity__branch_id", ids)
         by_stage = {r["stage"]: r["t"] or ZERO
                     for r in opps.values("stage").annotate(t=Sum("expected_revenue")).order_by()}
-        return {
+        data = {
             "kpis": {
                 "leads": leads.count(),
                 "qualified_leads": leads.filter(status="qualified").count(),
@@ -188,6 +196,23 @@ class SalesDashboard(DashboardView):
             "pipeline_value_by_stage": {s: by_stage.get(s, ZERO) for s, _ in Opportunity.Stage.choices},
             "quotations_by_status": fill(counts_by(quotes, "status"), Quote.Status.choices),
         }
+        if team:
+            data["kpis"]["quotations_to_confirm"] = self.to_confirm(u, quotes).count()
+            rows = open_opps.values("owner__first_name", "owner__last_name", "owner__username") \
+                            .annotate(n=Count("id"), t=Sum("expected_revenue")).order_by("-t")
+            data["team_pipeline"] = [{"salesperson": f"{r['owner__first_name']} {r['owner__last_name']}".strip()
+                                      or r["owner__username"] or "Unassigned",
+                                      "open_opportunities": r["n"], "pipeline_value": r["t"] or ZERO} for r in rows]
+        return data
+
+    @staticmethod
+    def to_confirm(u, quotes):
+        """Quotations waiting for this user's decision: not their own, and for a Sales Manager not another manager's."""
+        waiting = quotes.filter(status="pending_approval").exclude(salesperson=u)
+        if u.is_super_admin:
+            return waiting
+        return waiting.exclude(salesperson__roles__code="sales_manager")
+
 
 class ProjectsDashboard(DashboardView):
     permission_classes = [IsAuthenticated, HasRole.of("project_manager")]
@@ -216,10 +241,17 @@ class ProjectsDashboard(DashboardView):
             "tasks_by_status": fill(counts_by(tasks, "status"), Task.Status.choices),
             "project_progress": [{"id": p.id, "project_code": p.project_code, "name": p.name,
                                   "progress": round(100 * p.done / p.n) if p.n else 0} for p in active],
+            "tasks_by_employee": [
+                {"employee": f"{r['assigned_employee__first_name']} {r['assigned_employee__last_name']}",
+                 "open_tasks": r["open"], "overdue_tasks": r["overdue"], "estimated_hours": r["hours"] or ZERO}
+                for r in tasks.exclude(status="completed").filter(assigned_employee__isnull=False)
+                .values("assigned_employee__first_name", "assigned_employee__last_name")
+                .annotate(open=Count("id"), overdue=Count("id", filter=Q(due_date__lt=datetime.date.today())),
+                          hours=Sum("estimated_hours")).order_by("-overdue", "-open")],
         }
 
 class FinanceDashboard(DashboardView):
-    permission_classes = [IsAuthenticated, HasRole.of("finance")]
+    permission_classes = [IsAuthenticated, HasRole.of("finance", "finance_team")]
 
     def build(self, request, ids):
         finance_services.mark_overdue()

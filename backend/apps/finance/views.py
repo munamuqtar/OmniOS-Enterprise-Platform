@@ -17,8 +17,12 @@ def is_finance(u):
     return u.is_super_admin or "finance" in u.role_codes
 
 class FinanceOnly(BasePermission):
+    """Finance and Super Admin: everything. Employees of the Finance department: read only."""
     def has_permission(self, request, view):
-        return request.user.is_authenticated and is_finance(request.user)
+        u = request.user
+        if not u.is_authenticated:
+            return False
+        return is_finance(u) or (request.method in SAFE_METHODS and "finance_team" in u.access)
 
 class InvoicePermission(BasePermission):
     """Finance and Super Admin: full. Sales and Project Manager: read only (limited scope)."""
@@ -28,7 +32,7 @@ class InvoicePermission(BasePermission):
             return False
         if is_finance(u):
             return True
-        return request.method in SAFE_METHODS and bool(u.role_codes & {"sales", "project_manager"})
+        return request.method in SAFE_METHODS and bool(u.access & {"sales_manager", "project_manager", "finance_team"})
 
 class InvoiceViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     queryset = Invoice.objects.select_related("client", "project", "branch") \
@@ -46,7 +50,7 @@ class InvoiceViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     def get_queryset(self):
         qs = super().get_queryset()                       # branch isolation first
         u = self.request.user
-        if is_finance(u) or "sales" in u.role_codes:
+        if is_finance(u) or u.access & {"sales_manager", "finance_team"}:
             return qs
         return qs.filter(project__manager=u)              # Project Manager: only projects they manage
 

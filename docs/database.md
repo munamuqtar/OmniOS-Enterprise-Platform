@@ -415,6 +415,7 @@ erDiagram
     OPPORTUNITY |o--o{ QUOTE : "opportunity"
     BRANCH ||--o{ QUOTE : "branch"
     USER |o--o{ QUOTE : "created_by"
+    USER |o--o{ QUOTE : "salesperson"
     PROJECT |o--o{ QUOTE : "converted_project"
     QUOTE ||--o{ QUOTEAPPROVAL : "quote"
     USER |o--o{ QUOTEAPPROVAL : "actor"
@@ -484,7 +485,7 @@ erDiagram
 | `id` | uuid | no | PK; default: generated |
 | `created_at` | timestamptz | no |  |
 | `updated_at` | timestamptz | no |  |
-| `code` | varchar(30) | no | unique; values: super_admin, hr, sales, finance, project_manager, employee |
+| `code` | varchar(30) | no | unique; values: super_admin, hr, sales_manager, finance, project_manager, employee |
 | `name` | varchar(100) | no |  |
 | `description` | text | no |  |
 
@@ -871,6 +872,7 @@ erDiagram
 | `department_id` | uuid | yes | FK to `hr_department` (PROTECT) |
 | `branch_id` | uuid | no | FK to `branches_branch` (PROTECT) |
 | `position` | varchar(150) | no |  |
+| `work_department` | varchar(10) | no | default: Employee.WorkDepartment.OTHER; values: sales, finance, project, hr, other |
 | `hire_date` | date | no |  |
 | `status` | varchar(12) | no | default: Employee.Status.ACTIVE; values: active, on_leave, suspended, terminated |
 | `salary` | decimal(12,2) | no | default: 0 |
@@ -881,6 +883,7 @@ erDiagram
 | `working_days` | jsonb | no | default: generated |
 
 - index: branch, status
+- index: branch, work_department
 
 #### `hr_expense` (Expense)
 
@@ -1046,6 +1049,7 @@ erDiagram
 | `assigned_employee_id` | uuid | yes | FK to `hr_employee` (SET_NULL) |
 | `start_date` | date | yes |  |
 | `due_date` | date | no |  |
+| `estimated_hours` | decimal(6,2) | yes |  |
 | `priority` | varchar(10) | no | default: Task.Priority.MEDIUM; values: low, medium, high, urgent |
 | `status` | varchar(12) | no | default: Task.Status.TODO; values: todo, in_progress, review, completed |
 | `created_by_id` | uuid | yes | FK to `accounts_user` (SET_NULL) |
@@ -1160,6 +1164,7 @@ erDiagram
 | `revision` | integer (>= 0) | no | default: 1 |
 | `confirmed_at` | timestamptz | yes |  |
 | `created_by_id` | uuid | yes | FK to `accounts_user` (SET_NULL) |
+| `salesperson_id` | uuid | yes | FK to `accounts_user` (SET_NULL) |
 | `converted_project_id` | uuid | yes | FK to `projects_project` (SET_NULL) |
 
 - index: branch, status

@@ -13,6 +13,7 @@ import SearchBox, { FilterSelect } from "../../components/forms/SearchBox";
 import DepartmentsDialog from "./DepartmentsDialog";
 import EmployeeFormModal from "./EmployeeFormModal";
 import { EMPLOYEE_STATUSES } from "../../utils/constants";
+import { DEPARTMENTS, departmentLabel } from "../../utils/roles";
 
 export default function EmployeesPage() {
   const { user, hasRole } = useAuth();
@@ -28,7 +29,8 @@ export default function EmployeesPage() {
     { key: "employee_number", header: "Number" },
     { key: "name", header: "Name", render: (r) => `${r.first_name} ${r.last_name}` },
     { key: "email", header: "Email" },
-    { key: "department_name", header: "Department" },
+    { key: "work_department", header: "Department", render: (r) => r.work_department_label ?? departmentLabel(r.work_department) },
+    { key: "department_name", header: "Org. unit" },
     { key: "position", header: "Position" },
     { key: "branch_name", header: "Branch" },
     { key: "hire_date", header: "Hired", render: (r) => formatDate(r.hire_date) },
@@ -48,7 +50,9 @@ export default function EmployeesPage() {
       {!onlyEmployee && (
         <div className="filters">
           <SearchBox value={list.searchInput} onChange={list.setSearchInput} placeholder="Search name, number, email, position…" />
-          <FilterSelect label="Department" allLabel="All departments" value={list.filters.department ?? ""}
+          <FilterSelect label="Department" allLabel="All departments" value={list.filters.work_department ?? ""}
+                        onChange={(v) => list.setFilter("work_department", v)} options={DEPARTMENTS} />
+          <FilterSelect label="Org. unit" allLabel="All org. units" value={list.filters.department ?? ""}
                         onChange={(v) => list.setFilter("department", v)}
                         options={departments.map((d) => ({ value: d.id, label: d.name }))} />
           <FilterSelect label="Status" allLabel="All statuses" value={list.filters.status ?? ""}

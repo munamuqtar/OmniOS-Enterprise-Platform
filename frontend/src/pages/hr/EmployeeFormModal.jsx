@@ -12,6 +12,7 @@ import FormDialog from "../../components/modals/FormDialog";
 import Modal from "../../components/modals/Modal";
 import { CheckboxGroup, LookupField, SelectField, TextAreaField, TextField } from "../../components/forms/fields";
 import { EMPLOYEE_STATUSES } from "../../utils/constants";
+import { DEPARTMENTS } from "../../utils/roles";
 
 const DAY_OPTIONS = WEEKDAYS.map((label, value) => ({ value, label }));
 
@@ -35,7 +36,7 @@ export default function EmployeeFormModal({ employee, onClose, onSaved }) {
     employee_number: employee?.employee_number ?? "",
     full_name: employee ? `${employee.first_name} ${employee.last_name}`.trim() : "",
     email: employee?.email ?? "", phone: employee?.phone ?? "", address: employee?.address ?? "",
-    department: employee?.department ?? "", position: employee?.position ?? "",
+    department: employee?.department ?? "", work_department: employee?.work_department ?? "", position: employee?.position ?? "",
     branch: employee?.branch ?? (branches.length === 1 ? branches[0].id : ""),
     hire_date: employee?.hire_date ?? todayIso(), status: employee?.status ?? "active", user: employee?.user ?? "",
     salary: employee?.salary ?? "", salary_currency: employee?.salary_currency ?? "USD",
@@ -53,6 +54,7 @@ export default function EmployeeFormModal({ employee, onClose, onSaved }) {
     const errors = {};
     if (!v.full_name.trim().includes(" ")) errors.full_name = "Enter the first and last name.";
     if (!v.working_days.length) errors.working_days = "Pick at least one working day.";
+    if (!v.work_department) errors.work_department = "Pick the employee's department.";
     if (v.work_end <= v.work_start) errors.work_end = "The working day must end after it starts.";
     if (!employee && !v.username.trim()) errors.username = "Enter a username for the login.";
     if (!employee && v.password.length < 8) errors.password = "Use at least 8 characters.";
@@ -77,9 +79,11 @@ export default function EmployeeFormModal({ employee, onClose, onSaved }) {
           <TextField form={form} name="phone" label="Phone" type="tel" />
         </div>
         <div className="form-row">
-          <SelectField form={form} name="department" label="Department" options={departments.map((d) => ({ value: d.id, label: d.name }))} />
+          <SelectField form={form} name="work_department" label="Department" required options={DEPARTMENTS}
+                       hint="Sales: CRM and Sales. Project: tasks. Finance: finance screens (read only)." />
           <TextField form={form} name="position" label="Position" />
         </div>
+        <SelectField form={form} name="department" label="Org. unit" options={departments.map((d) => ({ value: d.id, label: d.name }))} />
         <div className="form-row">
           <SelectField form={form} name="branch" label="Branch" required options={branches.map((b) => ({ value: b.id, label: b.name }))} />
           <TextField form={form} name="hire_date" label="Hire date" type="date" required />

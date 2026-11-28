@@ -12,7 +12,7 @@ class Role(TimeStampedModel):
     class Code(models.TextChoices):
         SUPER_ADMIN = "super_admin", "Super Admin"
         HR = "hr", "HR"
-        SALES = "sales", "Sales"
+        SALES_MANAGER = "sales_manager", "Sales Manager"
         FINANCE = "finance", "Finance"
         PROJECT_MANAGER = "project_manager", "Project Manager"
         EMPLOYEE = "employee", "Employee"

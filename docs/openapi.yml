@@ -998,6 +998,8 @@ paths:
   /api/v1/dashboard/sales/:
     get:
       operationId: dashboard_sales_retrieve
+      description: Sales employees see their own work; the Sales Manager (and Super
+        Admin) see the team.
       tags:
       - dashboard
       security:
@@ -1158,6 +1160,22 @@ paths:
           * `on_leave` - On Leave
           * `suspended` - Suspended
           * `terminated` - Terminated
+      - in: query
+        name: work_department
+        schema:
+          type: string
+          enum:
+          - finance
+          - hr
+          - other
+          - project
+          - sales
+        description: |-
+          * `sales` - Sales
+          * `finance` - Finance
+          * `project` - Project
+          * `hr` - HR
+          * `other` - Other
       tags:
       - employees
       security:
@@ -3914,6 +3932,11 @@ paths:
         description: A page number within the paginated result set.
         schema:
           type: integer
+      - in: query
+        name: salesperson
+        schema:
+          type: string
+          format: uuid
       - name: search
         required: false
         in: query
@@ -4601,6 +4624,11 @@ paths:
         description: A page number within the paginated result set.
         schema:
           type: integer
+      - in: query
+        name: quote__salesperson
+        schema:
+          type: string
+          format: uuid
       - name: search
         required: false
         in: query
@@ -5713,12 +5741,12 @@ paths:
           - finance
           - hr
           - project_manager
-          - sales
+          - sales_manager
           - super_admin
         description: |-
           * `super_admin` - Super Admin
           * `hr` - HR
-          * `sales` - Sales
+          * `sales_manager` - Sales Manager
           * `finance` - Finance
           * `project_manager` - Project Manager
           * `employee` - Employee
@@ -6447,7 +6475,7 @@ components:
       enum:
       - super_admin
       - hr
-      - sales
+      - sales_manager
       - finance
       - project_manager
       - employee
@@ -6455,7 +6483,7 @@ components:
       description: |-
         * `super_admin` - Super Admin
         * `hr` - HR
-        * `sales` - Sales
+        * `sales_manager` - Sales Manager
         * `finance` - Finance
         * `project_manager` - Project Manager
         * `employee` - Employee
@@ -6515,6 +6543,11 @@ components:
         full_name:
           type: string
           writeOnly: true
+        work_department:
+          $ref: '#/components/schemas/EmployeeWorkDepartmentEnum'
+        work_department_label:
+          type: string
+          readOnly: true
         username:
           type: string
           writeOnly: true
@@ -6596,6 +6629,7 @@ components:
       - id
       - updated_at
       - user_name
+      - work_department_label
     EmployeeStatusEnum:
       enum:
       - active
@@ -6608,6 +6642,20 @@ components:
         * `on_leave` - On Leave
         * `suspended` - Suspended
         * `terminated` - Terminated
+    EmployeeWorkDepartmentEnum:
+      enum:
+      - sales
+      - finance
+      - project
+      - hr
+      - other
+      type: string
+      description: |-
+        * `sales` - Sales
+        * `finance` - Finance
+        * `project` - Project
+        * `hr` - HR
+        * `other` - Other
     Expense:
       type: object
       properties:
@@ -8760,6 +8808,14 @@ components:
         created_by_name:
           type: string
           readOnly: true
+        salesperson:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        salesperson_name:
+          type: string
+          readOnly: true
         created_at:
           type: string
           format: date-time
@@ -8783,6 +8839,8 @@ components:
       - quote_number
       - revision
       - sales_order
+      - salesperson
+      - salesperson_name
       - status
       - status_label
       - subtotal
@@ -9089,6 +9147,11 @@ components:
         due_date:
           type: string
           format: date
+        estimated_hours:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,2})?$
+          nullable: true
         priority:
           $ref: '#/components/schemas/PriorityEnum'
         status:
@@ -9441,6 +9504,13 @@ components:
             type: string
             format: uuid
           writeOnly: true
+        work_department:
+          allOf:
+          - $ref: '#/components/schemas/UserWorkDepartmentEnum'
+          writeOnly: true
+        department:
+          type: string
+          readOnly: true
         roles:
           type: string
           readOnly: true
@@ -9454,10 +9524,25 @@ components:
       required:
       - branches
       - created_at
+      - department
       - email
       - id
       - roles
       - username
+    UserWorkDepartmentEnum:
+      enum:
+      - sales
+      - finance
+      - project
+      - hr
+      - other
+      type: string
+      description: |-
+        * `sales` - sales
+        * `finance` - finance
+        * `project` - project
+        * `hr` - hr
+        * `other` - other
     Vacancy:
       type: object
       properties:

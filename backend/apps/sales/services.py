@@ -72,7 +72,7 @@ def create_quote(user, items, new_customer=None, **fields):
         fields["client"] = Client.objects.create(
             name=new_customer["name"], contact_person=new_customer["name"], email=new_customer["email"],
             phone=new_customer["phone"], branch=fields["branch"], created_by=user)
-    quote = Quote(created_by=user, quote_number=next_quote_number(), **fields)
+    quote = Quote(created_by=user, salesperson=user, quote_number=next_quote_number(), **fields)
     _fill_customer(quote)
     quote.save()
     _add_items(quote, items)
@@ -119,13 +119,17 @@ def submit(quote, user):
 
 
 def _check_approver(quote, user):
-    if quote.created_by_id == user.id:
+    """A Sales Manager of the branch confirms the quotations of the sales employees. Nobody confirms their
+    own; a Sales Manager's own quotations are confirmed by a Super Admin."""
+    author = quote.salesperson or quote.created_by
+    if author is not None and author.pk == user.pk:
         raise PermissionDenied("You cannot approve or reject your own quotation.")
     if user.is_super_admin:
         return
-    is_branch_manager = quote.branch.manager_id == user.id
-    if not ("sales" in user.role_codes and is_branch_manager):
-        raise PermissionDenied("Only an authorized manager can approve quotations.")
+    if author is not None and (author.is_super_admin or "sales_manager" in author.role_codes):
+        raise PermissionDenied("A Sales Manager's quotation is confirmed by a Super Admin.")
+    if not ("sales_manager" in user.role_codes and quote.branch_id in user.branch_ids()):
+        raise PermissionDenied("Only the Sales Manager of this branch can confirm quotations.")
 
 
 def _customer_of(quote):

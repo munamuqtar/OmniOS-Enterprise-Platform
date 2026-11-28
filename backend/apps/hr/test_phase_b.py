@@ -40,14 +40,14 @@ class HRBase(TestCase):
         self.fin = api_client(self.fin_user)
         self.pm_user = make_user("pm_a", "project_manager", [self.a])
         self.pm = api_client(self.pm_user)
-        self.sales = api_client(make_user("sales_a", "sales", [self.a]))
+        self.sales = api_client(make_user("sales_a", "sales_manager", [self.a]))
         self.admin = api_client(make_user("root", "super_admin", []))
 
     def new_employee(self, username="ali", email="ali@acme.test", salary="2200", **over):
         body = {"full_name": "Ali Hassan", "email": email, "phone": "+252 61 1", "branch": str(self.a.id),
                 "hire_date": "2025-01-01", "position": "Developer", "salary": salary, "work_start": "08:00",
                 "work_end": "16:00", "hours_per_day": "8", "working_days": [0, 1, 2, 3, 4],
-                "username": username, "password": PW, **over}
+                "work_department": "project", "username": username, "password": PW, **over}
         return self.hr.post("/api/v1/employees/", body, format="json")
 
     def employee(self, username="ali", email="ali@acme.test", **over):
@@ -80,11 +80,11 @@ class EmployeeLoginTests(HRBase):
         self.assertIn("password", res.data["errors"])
         res = self.hr.post("/api/v1/employees/", {"full_name": "No Login", "email": "x@acme.test",
                            "branch": str(self.a.id), "hire_date": "2025-01-01"}, format="json")
-        self.assertEqual(set(res.data["errors"]), {"username", "password"})
+        self.assertEqual(set(res.data["errors"]), {"username", "password", "work_department"})
         self.assertEqual(User.objects.filter(username__in=["new1", "new2"]).count(), 0)
 
     def test_no_login_is_left_behind_when_the_employee_cannot_be_saved(self):
-        Employee.objects.create(employee_number="E9", first_name="Old", last_name="One", email="dup@acme.test",
+        Employee.objects.create(work_department="project", employee_number="E9", first_name="Old", last_name="One", email="dup@acme.test",
                                 branch=self.a, hire_date=MONDAY)
         res = self.new_employee(username="ghost", email="dup@acme.test")
         self.assertEqual(res.status_code, 400)
@@ -112,7 +112,7 @@ class EmployeeLoginTests(HRBase):
                                          format="json").status_code, 403)
 
     def test_hr_cannot_take_over_a_login_with_more_than_the_employee_role(self):
-        emp = Employee.objects.create(employee_number="E7", first_name="Fa", last_name="Rah", email="f@acme.test",
+        emp = Employee.objects.create(work_department="project", employee_number="E7", first_name="Fa", last_name="Rah", email="f@acme.test",
                                       branch=self.a, hire_date=MONDAY, user=self.fin_user)
         res = self.hr.post(f"/api/v1/employees/{emp.id}/reset-password/", {"password": "N3w!Passw0rd"}, format="json")
         self.assertEqual(res.status_code, 403)
@@ -239,7 +239,7 @@ class TimeOffTests(HRBase):
         self.assertEqual(len(profile["approved_time_off"]), 1)
 
     def test_branch_manager_can_decide(self):
-        manager = make_user("boss", "sales", [self.a])
+        manager = make_user("boss", "sales_manager", [self.a])
         self.a.manager = manager
         self.a.save()
         emp, me = self.employee()

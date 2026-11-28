@@ -15,7 +15,10 @@ def lead_assigned(lead, actor):
            f"Lead '{lead.name}' was assigned to you.", actor, lead, lead.branch_id)
 
 def quote_submitted(quote, actor):
-    notify([quote.branch.manager, *_super_admins()], "quote_submitted",
+    """To the branch's Sales Managers, or only to Super Admins when a Sales Manager submits their own."""
+    author = quote.salesperson or quote.created_by
+    managers = [] if author is not None and "sales_manager" in author.role_codes else list(_role_users("sales_manager", quote.branch_id))
+    notify([*managers, *_super_admins()], "quote_submitted",
            f"Quotation {quote.quote_number} needs approval",
            f"Total {quote.total} {quote.currency}.", actor, quote, quote.branch_id)
 

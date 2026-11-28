@@ -6,6 +6,7 @@ from rest_framework.views import APIView
 from apps.core.responses import ok
 from .models import User
 
+# "sales" = everyone who works in Sales: Sales Managers and Employees of the Sales department.
 LOOKUP_ROLES = {"sales", "project_manager"}
 
 
@@ -15,7 +16,7 @@ class UserLookupView(APIView):
 
     def get(self, request):
         u = request.user
-        if not (u.is_super_admin or u.role_codes & {"sales", "project_manager", "hr", "finance"}):
+        if not (u.is_super_admin or u.access & {"sales", "project_manager", "hr", "finance"}):
             raise PermissionDenied("You do not have access to this lookup.")
         if request.query_params.get("unlinked"):
             if not (u.is_super_admin or "hr" in u.role_codes):
@@ -25,7 +26,9 @@ class UserLookupView(APIView):
             role = request.query_params.get("role")
             if role not in LOOKUP_ROLES:
                 raise ValidationError({"role": [f"Role must be one of: {', '.join(sorted(LOOKUP_ROLES))}."]})
-            qs = User.objects.filter(is_active=True, roles__code=role)
+            qs = User.objects.filter(is_active=True, roles__code=role) if role != "sales" else User.objects.filter(
+                Q(roles__code="sales_manager") | Q(roles__code="employee", employee_profile__work_department="sales"),
+                is_active=True)
         qs = qs.distinct()
         if not u.is_super_admin:
             qs = qs.filter(branches__in=u.branch_ids()).distinct()

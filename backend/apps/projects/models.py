@@ -58,6 +58,7 @@ class Task(TimeStampedModel):
                                           on_delete=models.SET_NULL, related_name="tasks")
     start_date = models.DateField(null=True, blank=True)
     due_date = models.DateField()
+    estimated_hours = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)
     priority = models.CharField(max_length=10, choices=Priority.choices, default=Priority.MEDIUM)
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.TODO)
     created_by = models.ForeignKey("accounts.User", null=True, on_delete=models.SET_NULL, related_name="+")

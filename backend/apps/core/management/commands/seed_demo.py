@@ -94,17 +94,55 @@ class Command(BaseCommand):
         nbo = Branch.objects.create(organization=org, name="Nairobi", branch_code="NBO", email="nairobi@horizon.example",
                                     phone="+254 20 000 0001", address="Westlands, Nairobi")
 
+        # ---- people: every branch has a Sales Manager, a Project Manager, Finance, HR and employees in each department
+        eng = Department.objects.create(organization=org, name="Engineering", code="ENG")
+        hrd = Department.objects.create(organization=org, name="Human Resources", code="HR")
+        sal = Department.objects.create(organization=org, name="Sales", code="SAL")
+        fnd = Department.objects.create(organization=org, name="Finance", code="FIN")
+        unit = {"sales": sal, "finance": fnd, "project": eng, "hr": hrd}
+        dept_of_role = {"hr": "hr", "sales_manager": "sales", "finance": "finance", "project_manager": "project"}
+        PEOPLE = [   # username, role, branch, first, last, department (for Employees), position
+            ("hr", "hr", mog, "Hodan", "Hassan", None, "HR Officer"),
+            ("sales_manager", "sales_manager", mog, "Mariam", "Manager", None, "Sales Manager"),
+            ("sales", "employee", mog, "Samir", "Sales", "sales", "Account Executive"),
+            ("sales2", "employee", mog, "Sagal", "Warsame", "sales", "Account Executive"),
+            ("finance", "finance", mog, "Farah", "Finance", None, "Accountant"),
+            ("finance_clerk", "employee", mog, "Fadumo", "Clerk", "finance", "Accounts Clerk"),
+            ("pm", "project_manager", mog, "Pavel", "Project", None, "Project Manager"),
+            ("employee", "employee", mog, "Eman", "Employee", "project", "Developer"),
+            ("hr_hargeisa", "hr", hga, "Hibaaq", "Hargeisa", None, "HR Officer"),
+            ("sm_hargeisa", "sales_manager", hga, "Mahad", "Hargeisa", None, "Sales Manager"),
+            ("sales_hargeisa", "employee", hga, "Hamza", "Hargeisa", "sales", "Account Executive"),
+            ("finance_hargeisa", "finance", hga, "Faysal", "Hargeisa", None, "Accountant"),
+            ("clerk_hargeisa", "employee", hga, "Caasha", "Hargeisa", "finance", "Accounts Clerk"),
+            ("pm_hargeisa", "project_manager", hga, "Polad", "Hargeisa", None, "Project Manager"),
+            ("dev_hargeisa", "employee", hga, "Daud", "Hargeisa", "project", "Developer"),
+            ("hr_nairobi", "hr", nbo, "Halima", "Nairobi", None, "HR Officer"),
+            ("sm_nairobi", "sales_manager", nbo, "Musa", "Nairobi", None, "Sales Manager"),
+            ("sales_nairobi", "employee", nbo, "Njeri", "Nairobi", "sales", "Account Executive"),
+            ("finance_nairobi", "finance", nbo, "Faith", "Nairobi", None, "Accountant"),
+            ("clerk_nairobi", "employee", nbo, "Chebet", "Nairobi", "finance", "Accounts Clerk"),
+            ("pm_nairobi", "project_manager", nbo, "Peter", "Nairobi", None, "Project Manager"),
+            ("dev_nairobi", "employee", nbo, "Daniel", "Nairobi", "project", "Developer"),
+        ]
         admin = self.mk("admin", "super_admin", [], "Amina", "Admin")
-        hr = self.mk("hr", "hr", [mog], "Hodan", "Hassan")
-        seller = self.mk("sales", "sales", [mog], "Samir", "Sales")
-        manager = self.mk("sales_manager", "sales", [mog], "Mariam", "Manager")
-        finance = self.mk("finance", "finance", [mog], "Farah", "Finance")
-        pm = self.mk("pm", "project_manager", [mog], "Pavel", "Project")
-        employee = self.mk("employee", "employee", [mog], "Eman", "Employee")
-        sales_hga = self.mk("sales_hargeisa", "sales", [hga], "Hamza", "Hargeisa")
-        sales_nbo = self.mk("sales_nairobi", "sales", [nbo], "Njeri", "Nairobi")
-        mog.manager = manager
-        mog.save()
+        users, emps = {}, {}
+        for i, (username, role, branch, first, last, dept, position) in enumerate(PEOPLE, start=1):
+            u = users[username] = self.mk(username, role, [branch], first, last)
+            dept = dept or dept_of_role[role]
+            emps[username] = Employee.objects.create(
+                employee_number=f"EMP-{i:03d}", first_name=first, last_name=last, email=u.email,
+                phone=f"+252 61 555 01{i:02d}", department=unit[dept], work_department=dept, branch=branch,
+                position=position, hire_date=d(-400 + i * 10), user=u)
+        dev2 = Employee.objects.create(employee_number=f"EMP-{len(PEOPLE) + 1:03d}", first_name="Deeq", last_name="Abdi",
+                                       email="deeq@omnios.test", department=eng, work_department="project", branch=mog,
+                                       position="Developer", hire_date=d(-200))
+        self.emps, self.dev2, self.users = emps, dev2, users
+        hr, seller, manager, finance = users["hr"], users["sales"], users["sales_manager"], users["finance"]
+        pm, employee, sales_hga, sales_nbo = users["pm"], users["employee"], users["sales_hargeisa"], users["sales_nairobi"]
+        for branch, sm in ((mog, manager), (hga, users["sm_hargeisa"]), (nbo, users["sm_nairobi"])):
+            branch.manager = sm           # the branch manager decides time off
+            branch.save()
 
         # ---- taxes per branch (Super Admin) ----
         vat_mog = Tax.objects.create(name="VAT", rate=D("5"), branch=mog)
@@ -113,23 +151,7 @@ class Command(BaseCommand):
         vat_hga = Tax.objects.create(name="Sales tax", rate=D("5"), branch=hga)
         vat_nbo = Tax.objects.create(name="VAT", rate=D("16"), branch=nbo)
 
-        # ---- HR ----
-        eng = Department.objects.create(organization=org, name="Engineering", code="ENG")
-        hrd = Department.objects.create(organization=org, name="Human Resources", code="HR")
-        sal = Department.objects.create(organization=org, name="Sales", code="SAL")
-        fnd = Department.objects.create(organization=org, name="Finance", code="FIN")
-        staff = [(hr, hrd, "HR Officer", mog), (seller, sal, "Account Executive", mog), (manager, sal, "Sales Manager", mog),
-                 (finance, fnd, "Accountant", mog), (pm, eng, "Project Manager", mog), (employee, eng, "Developer", mog),
-                 (sales_hga, sal, "Account Executive", hga), (sales_nbo, sal, "Account Executive", nbo)]
-        emps = {}
-        for i, (u, dept, position, branch) in enumerate(staff, start=1):
-            emps[u.username] = Employee.objects.create(
-                employee_number=f"EMP-{i:03d}", first_name=u.first_name, last_name=u.last_name, email=u.email,
-                phone=f"+252 61 555 01{i:02d}", department=dept, branch=branch, position=position,
-                hire_date=d(-400 + i * 10), user=u)
-        dev2 = Employee.objects.create(employee_number="EMP-009", first_name="Deeq", last_name="Abdi", email="deeq@omnios.test",
-                                       department=eng, branch=mog, position="Developer", hire_date=d(-200))
-        self.emps, self.dev2 = emps, dev2
+
 
         vacancy = JobVacancy.objects.create(title="Backend Developer", department=eng, branch=mog, status="open",
                                             description="Django and PostgreSQL", openings=2, created_by=hr)
@@ -193,10 +215,10 @@ class Command(BaseCommand):
         fleet_q = q(seller, mog, fleet.client, [("Fleet tracking rollout", "20", "hours", "110", vat_mog)], fleet)
         sales.submit(fleet_q, seller)
         sales.approve(fleet_q, manager)
-        # Hargeisa: a quotation approved by the Super Admin (that branch has no branch manager)
+        # Hargeisa: a quotation by a sales employee, confirmed by the branch's Sales Manager
         hq = q(sales_hga, hga, hga_opp.client, [("Billing integration", "15", "days", "300", vat_hga)], hga_opp)
         sales.submit(hq, sales_hga)
-        sales.approve(hq, admin)
+        sales.approve(hq, self.users["sm_hargeisa"])                         # the Sales Manager of Hargeisa confirms
         nbo_client = op("Matatu payments", "Achieng Odhiambo", "achieng@pay.test", "+254 20 555 0403", "2100",
                         nbo, sales_nbo, "approved").client
         q(sales_nbo, nbo, nbo_client, [("Payments module", "1", "pieces", "2100", vat_nbo)])
@@ -213,15 +235,26 @@ class Command(BaseCommand):
                                manager=pm, start_date=d(10), end_date=d(120), status="draft", created_by=pm)
         mine = emps["employee"]
         tasks = [Task.objects.create(project=project, title=t, assigned_employee=a, start_date=d(-25), due_date=due,
-                                     priority=pri, created_by=pm)
-                 for t, a, due, pri in (("Requirements workshop", mine, d(-5), "high"), ("Data migration", mine, d(20), "medium"),
-                                        ("Configuration", dev2, d(10), "medium"), ("User training", dev2, d(40), "low"))]
+                                     priority=pri, created_by=pm, estimated_hours=D(hours))
+                 for t, a, due, pri, hours in (("Requirements workshop", mine, d(-5), "high", "16"),
+                                               ("Data migration", mine, d(20), "medium", "40"),
+                                               ("Configuration", dev2, d(10), "medium", "24"),
+                                               ("User training", dev2, d(40), "low", "12"))]
         proj.change_task_status(tasks[1], "in_progress", employee)
         for status in ("in_progress", "review", "completed"):
             proj.change_task_status(tasks[2], status, pm)
         for status in ("in_progress", "review"):
             proj.change_task_status(tasks[3], status, pm)
         self.project, self.tasks = project, tasks
+        # Hargeisa: its PM takes over the confirmed quotation and assigns work to the branch's project employee
+        hq.refresh_from_db()
+        pm_h, dev_h = self.users["pm_hargeisa"], self.emps["dev_hargeisa"]
+        hp = proj.take_over(hq.converted_project, pm_h)
+        proj.add_member(hp, dev_h, "Developer")
+        hp = proj.change_project_status(hp, "active", pm_h)
+        for title, start, due, hours in (("Billing data mapping", -10, -1, "20"), ("Integration tests", 0, 12, "30")):
+            Task.objects.create(project=hp, title=title, assigned_employee=dev_h, start_date=d(start), due_date=d(due),
+                                estimated_hours=D(hours), priority="high", created_by=pm_h)
 
         sheets = [Timesheet.objects.create(employee=mine, project=project, task=tasks[2 if i < 4 else 1],
                                            work_date=d(-i), hours=D("8"), description=f"Work day {i}")
@@ -251,7 +284,7 @@ class Command(BaseCommand):
 
         self.project = project
         self.after_phase_a(locals())
-        return [admin, hr, seller, manager, finance, pm, employee, sales_hga, sales_nbo]
+        return [admin, *users.values()]
 
     def after_phase_a(self, ctx):
         self.seed_hr(ctx)
@@ -292,10 +325,14 @@ class Command(BaseCommand):
     def seed_hr(self, ctx):
         """Salaries and schedules, two weeks of attendance, time off, expenses and payroll."""
         emps, hr, finance, pm, employee = self.emps, ctx["hr"], ctx["finance"], ctx["pm"], ctx["employee"]
+        by_role = {"hr": "1900", "sales_manager": "2600", "finance": "2000", "project_manager": "2800"}
+        by_dept = {"sales": "1700", "finance": "1500", "project": "1500"}
         salary = {"hr": "1900", "sales": "1700", "sales_manager": "2600", "finance": "2000", "pm": "2800",
                   "employee": "1500", "sales_hargeisa": "1600", "sales_nairobi": "1650"}
         for username, emp in emps.items():
-            emp.salary = D(salary[username])
+            u = self.users[username]
+            role = next(iter(u.role_codes))
+            emp.salary = D(salary.get(username) or by_role.get(role) or by_dept[emp.work_department])
             emp.save()
         self.dev2.salary = D("1450")
         self.dev2.work_start, self.dev2.work_end, self.dev2.hours_per_day = datetime.time(9), datetime.time(17), D("8")

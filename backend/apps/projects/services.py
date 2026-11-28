@@ -48,14 +48,21 @@ def change_project_status(project, new_status, user):
     project.save(update_fields=["status", "updated_at"])
     return project
 
+def check_project_employee(employee, project, field="assigned_employee"):
+    """Project work goes to active employees of the Project department, in the project's branch."""
+    if employee.branch_id != project.branch_id:
+        raise ValidationError({field: ["Employee belongs to a different branch."]})
+    if employee.status != "active":
+        raise ValidationError({field: ["Only active employees can be assigned."]})
+    if employee.work_department != "project":
+        raise ValidationError({field: ["Only employees of the Project department can work on projects."]})
+
+
 @transaction.atomic
 def add_member(project, employee, role=""):
     if project.status in CLOSED:
         raise ValidationError({"project": [f"Cannot change members of a {project.status} project."]})
-    if employee.branch_id != project.branch_id:
-        raise ValidationError({"employee": ["Employee belongs to a different branch."]})
-    if employee.status != "active":
-        raise ValidationError({"employee": ["Only active employees can be assigned."]})
+    check_project_employee(employee, project, "employee")
     if ProjectMember.objects.filter(project=project, employee=employee).exists():
         raise ValidationError({"employee": ["Employee is already a project member."]})
     return ProjectMember.objects.create(project=project, employee=employee, role=role)

@@ -93,7 +93,7 @@ export default function EmployeeDetailPage() {
         <section className="card">
           <h3>Details</h3>
           <InfoGrid items={[["Email", e.email], ["Phone", e.phone || null], ["Address", e.address || null],
-            ["Department", e.department_name], ["Position", e.position || null], ["Branch", e.branch_name],
+            ["Department", e.work_department_label], ["Org. unit", e.department_name], ["Position", e.position || null], ["Branch", e.branch_name],
             ["Hire date", formatDate(e.hire_date)],
             ["Login account", e.user_name ? `${e.user_name}${e.account_active ? "" : " (deactivated)"}` : null]]} />
         </section>

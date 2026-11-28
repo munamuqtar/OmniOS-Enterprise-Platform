@@ -43,6 +43,7 @@ function useRating(opp) {
 
 function OpportunityForm({ opp, onClose }) {
   const qc = useQueryClient();
+  const { hasRole } = useAuth();
   const branches = useBranchOptions();
   const form = useFormState({
     name: opp?.name ?? "", contact_name: opp?.contact_name ?? "", contact_email: opp?.contact_email ?? "",
@@ -85,8 +86,10 @@ function OpportunityForm({ opp, onClose }) {
           <SelectField form={form} name="branch" label="Branch" required
                        options={branches.map((b) => ({ value: b.id, label: b.name }))} />
         )}
-        <LookupField form={form} name="owner" label="Owner" endpoint="/lookups/users/" params={{ role: "sales" }}
-                     initialLabel={opp?.owner_name} hint="Sales users only. Leave empty to own it yourself." />
+        {hasRole("sales_manager") ? (
+          <LookupField form={form} name="owner" label="Owner" endpoint="/lookups/users/" params={{ role: "sales" }}
+                       initialLabel={opp?.owner_name} hint="People who work in Sales. Leave empty to own it yourself." />
+        ) : opp?.owner_name && <p className="muted">Owner: {opp.owner_name}</p>}
         <TextAreaField form={form} name="notes" label="Notes" />
       </form>
       {opp && <ActivitiesPanel opportunity={opp} />}

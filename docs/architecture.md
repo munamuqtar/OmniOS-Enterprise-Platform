@@ -12,6 +12,15 @@ flowchart LR
   N -->|"/media/logos only"| M
 ```
 
+## Roles, departments and work areas
+
+There are six roles: Super Admin, HR, Sales Manager, Finance, Project Manager and Employee. Every Employee has a department (`Employee.work_department`: sales, finance, project, hr, other). `User.access` is the set every permission check uses: the user's roles plus the work areas they open, namely `sales` (a Sales Manager or an Employee of the Sales department), `project_team` and `finance_team`. `HasRole.of(...)` checks this set, querysets add "own records" filters for employees (`apps/crm/access.py`: own opportunities, quotations by salesperson, orders of their quotations; own tasks and timesheets), and `/auth/me/` returns `access` and `work_department` so the screens apply the same rules.
+
+- **Creating users**: only a Super Admin assigns the five staff roles. HR may create Employee logins only (`POST /users/` or the Employees form), in its own branches; asking for another role answers 403 with a `role_codes` field error. An Employee always gets its employee record and department in the same transaction.
+- **Migration**: `hr/0004_sales_role_to_sales_manager` turned the old Sales role into Sales Manager for branch managers and into Employee (Sales department) for the others, creating a missing employee record; records assigned to them did not change.
+- **Quotations** carry a `salesperson` (the logged-in user, set by the server). A Sales Manager of the branch confirms the employees' quotations; a Sales Manager's own quotation is confirmed by a Super Admin; nobody confirms their own.
+- **Projects**: only active Project-department employees of the branch can be members or assignees; new tasks need a start date, a due date and estimated hours.
+
 ## Request pipeline
 
 Every API request goes through the same layers, in this order:
@@ -101,5 +110,7 @@ flowchart LR
 - Attendance: one schedule per employee (no shifts, no split days), server clock in one time zone.
 - Leave: fixed yearly entitlements (Annual 21, Sick 10, Other 5), no carry-over, accrual, half days or public holidays.
 - Payroll and payments are simulated: no taxes, social security or bank integration.
+- Each user has one role; the Employee role is not combined with others. The branch manager field is used only for time-off decisions.
+- Finance-department employees are read only on finance orders, invoices and payments.
 - Notifications are in-app only and refresh every 60 seconds. Tokens are kept in browser storage (a strict Content-Security-Policy reduces the XSS risk). The audit log records changes, not reads.
 - No self-service password reset; HR (for Employee logins) and Super Admin reset passwords.

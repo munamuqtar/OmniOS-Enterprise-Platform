@@ -22,7 +22,7 @@ class SalesNotificationTests(TestCase):
         org = Organization.objects.create(name="Acme", company_code="ACME")
         self.a = Branch.objects.create(organization=org, name="A", branch_code="A")
         self.seller = make_user("seller", "sales", [self.a])
-        self.manager = make_user("mgr", "sales", [self.a])
+        self.manager = make_user("mgr", "sales_manager", [self.a])
         self.a.manager = self.manager
         self.a.save()
         self.s, self.m = api_client(self.seller), api_client(self.manager)
@@ -72,7 +72,7 @@ class WorkNotificationTests(TestCase):
         self.a = Branch.objects.create(organization=org, name="A", branch_code="A")
         self.pm = make_user("pm", "project_manager", [self.a])
         self.emp_user = make_user("emp1", "employee", [self.a])
-        self.emp = Employee.objects.create(employee_number="E1", first_name="Eva", last_name="One",
+        self.emp = Employee.objects.create(work_department="project", employee_number="E1", first_name="Eva", last_name="One",
                                            email="e1@x.com", branch=self.a, hire_date=TODAY, user=self.emp_user)
         self.client_rec = Client.objects.create(name="Cli", email="c@x.com", branch=self.a)
         self.project = Project.objects.create(
@@ -86,7 +86,7 @@ class WorkNotificationTests(TestCase):
         res = self.pmc.post(f"/api/v1/projects/{self.project.id}/members/", {"employee": str(self.emp.id)}, format="json")
         self.assertEqual(res.status_code, 201, res.data)
         self.assertEqual(kinds(self.emp_user), ["project_assigned"])
-        res = self.pmc.post("/api/v1/tasks/", {"project": str(self.project.id), "title": "New", "due_date": FUTURE,
+        res = self.pmc.post("/api/v1/tasks/", {"project": str(self.project.id), "title": "New", "start_date": datetime.date.today().isoformat(), "due_date": FUTURE, "estimated_hours": "6",
                                                "assigned_employee": str(self.emp.id)}, format="json")
         self.assertEqual(res.status_code, 201, res.data)
         self.assertCountEqual(kinds(self.emp_user), ["project_assigned", "task_assigned"])

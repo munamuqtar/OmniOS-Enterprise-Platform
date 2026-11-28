@@ -28,7 +28,7 @@ class FinanceTests(TestCase):
         self.client_rec = Client.objects.create(name="Cli", email="c@x.com", branch=self.a)
         self.project = self._project("P1", self.pm)
         self.project2 = self._project("P2", self.pm2)
-        self.emp = Employee.objects.create(employee_number="E1", first_name="Eva", last_name="One",
+        self.emp = Employee.objects.create(work_department="project", employee_number="E1", first_name="Eva", last_name="One",
                                            email="e1@x.com", branch=self.a, hire_date=TODAY)
         self.task1 = Task.objects.create(project=self.project, title="Design", due_date=TODAY)
         self.task2 = Task.objects.create(project=self.project, title="Build", due_date=TODAY)
@@ -214,8 +214,9 @@ class FinanceTests(TestCase):
         other = self.make_invoice(project=str(self.project2.id), timesheet_ids=[str(self.ts_p2.id)])
         pm = api_client(self.pm)
         self.assertEqual([i["id"] for i in pm.get("/api/v1/invoices/").data["results"]], [mine])
-        sales = api_client(make_user("sales1", "sales", [self.a]))
+        sales = api_client(make_user("sales1", "sales_manager", [self.a]))
         self.assertEqual(len(sales.get("/api/v1/invoices/").data["results"]), 2)
+        self.assertEqual(api_client(make_user("seller1", "sales", [self.a])).get("/api/v1/invoices/").status_code, 403)
         self.assertEqual(sales.post("/api/v1/invoices/", self.inv_payload(), format="json").status_code, 403)
         self.assertEqual(sales.get("/api/v1/payments/").status_code, 403)
         self.assertEqual(pm.get("/api/v1/payments/").status_code, 403)

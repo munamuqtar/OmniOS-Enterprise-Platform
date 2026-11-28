@@ -6,6 +6,7 @@ import { usePaginatedList } from "../../hooks/usePaginatedList";
 import { parseApiError } from "../../utils/errors";
 import { formatDate, formatMoney, titleCase } from "../../utils/format";
 import { PAYMENT_ACTIONS } from "../../utils/workflow";
+import { useAuth } from "../../app/providers/auth-context";
 import PageHeader from "../../components/common/PageHeader";
 import ErrorBanner from "../../components/common/ErrorBanner";
 import StatusBadge from "../../components/common/StatusBadge";
@@ -40,6 +41,8 @@ function ReconciliationTiles({ filters }) {
 }
 
 export default function PaymentsPage() {
+  const { hasRole } = useAuth();
+  const canWrite = hasRole("finance");          // Finance-department employees read only
   const qc = useQueryClient();
   const list = usePaginatedList("/payments/");
   const [rejecting, setRejecting] = useState(null);
@@ -62,7 +65,7 @@ export default function PaymentsPage() {
     ) },
     { key: "actions", header: "", render: (r) => (
       <div className="page-actions">
-        {PAYMENT_ACTIONS[r.status].map((verb) => verb === "reject"
+        {canWrite && PAYMENT_ACTIONS[r.status].map((verb) => verb === "reject"
           ? <button key={verb} className="btn btn-danger" onClick={() => { act.reset(); setRejecting(r); }}>Reject</button>
           : <button key={verb} className="btn btn-primary" disabled={act.busy} onClick={() => run(r.id, verb)}>{titleCase(verb)}</button>)}
       </div>
