@@ -6,7 +6,7 @@ import { useApiAction } from "../../hooks/useApiAction";
 import { useBranchOptions } from "../../hooks/useBranchOptions";
 import { useFormState } from "../../hooks/useFormState";
 import { usePaginatedList } from "../../hooks/usePaginatedList";
-import { parseApiError } from "../../utils/errors";
+import { firstError, parseApiError } from "../../utils/errors";
 import { titleCase } from "../../utils/format";
 import PageHeader from "../../components/common/PageHeader";
 import StatusBadge from "../../components/common/StatusBadge";
@@ -43,7 +43,7 @@ function UserForm({ account, onClose }) {
   }
   return (
     <FormDialog title={account ? `Edit ${account.username}` : "New user"} formId="user-form" busy={save.busy}
-                error={save.error?.message} onClose={onClose} submitLabel="Save user">
+                error={save.error && firstError(save.error)} onClose={onClose} submitLabel="Save user">
       <form id="user-form" onSubmit={submit}>
         <TextField form={form} name="username" label="Username" required autoComplete="off" />
         <TextField form={form} name="email" label="Email" type="email" required />

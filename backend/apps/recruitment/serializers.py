@@ -18,11 +18,16 @@ class VacancySerializer(BranchValidationMixin, serializers.ModelSerializer):
 
 class CandidateSerializer(BranchValidationMixin, serializers.ModelSerializer):
     branch_name = serializers.CharField(source="branch.name", read_only=True)
+    has_resume = serializers.SerializerMethodField()
 
     class Meta:
         model = Candidate
         fields = "__all__"
         read_only_fields = ["id", "created_at", "updated_at"]
+        extra_kwargs = {"resume": {"write_only": True}}        # downloaded through /candidates/{id}/resume/
+
+    def get_has_resume(self, obj):
+        return bool(obj.resume)
 class ApplicationSerializer(serializers.ModelSerializer):
     candidate_name = serializers.SerializerMethodField()
     vacancy_title = serializers.CharField(source="vacancy.title", read_only=True)

@@ -44,5 +44,5 @@ def api_500(request):
 handler404 = api_404
 handler500 = api_500
 
-if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+if settings.DEBUG:      # development only, and only the public logos (resumes and receipts go through the API)
+    urlpatterns += static(f"{settings.MEDIA_URL}logos/", document_root=settings.MEDIA_ROOT / "logos")
