@@ -93,6 +93,9 @@ class OpportunitySerializer(BranchValidationMixin, serializers.ModelSerializer):
     expected_revenue = serializers.DecimalField(max_digits=14, decimal_places=2, error_messages={
         "required": "Enter the expected revenue.", "invalid": "Enter a number, for example 2500."})
     branch = serializers.PrimaryKeyRelatedField(queryset=Branch.objects.all(), required=False)
+    priority = serializers.IntegerField(required=False, min_value=0, max_value=5, error_messages={
+        "min_value": "The rating must be between 0 and 5 stars.", "max_value": "The rating must be between 0 and 5 stars.",
+        "invalid": "The rating must be a whole number from 0 to 5."})
     client_name = serializers.CharField(source="client.name", read_only=True)
     lead_name = serializers.CharField(source="lead.name", read_only=True)
     owner_name = serializers.SerializerMethodField()

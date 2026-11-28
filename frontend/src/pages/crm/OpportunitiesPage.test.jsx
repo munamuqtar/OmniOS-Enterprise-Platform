@@ -8,11 +8,12 @@ import { api } from "../../services/api/client";
 import OpportunitiesPage from "./OpportunitiesPage";
 
 vi.mock("../../services/api/client", () => ({
-  api: { get: vi.fn(), post: vi.fn(), put: vi.fn() },
+  api: { get: vi.fn(), post: vi.fn(), put: vi.fn(), patch: vi.fn() },
   unwrap: (res) => res.data,
 }));
 
-const card = { id: "o1", name: "Fleet deal", contact_name: "Ayaan", expected_revenue: "3000", stage: "new", quote_count: 0 };
+const card = { id: "o1", name: "Fleet deal", contact_name: "Ayaan", expected_revenue: "3000", stage: "new", quote_count: 0,
+               priority: 2, next_activity: { type: "call", summary: "Call Ayaan", due_date: "2020-01-01", overdue: true } };
 const board = {
   lost_count: 0,
   columns: [
@@ -90,5 +91,33 @@ describe("Opportunities kanban", () => {
     expect(await screen.findByText(/valid email address/)).toBeInTheDocument();
     expect(screen.getByText("Expected revenue must be greater than 0.")).toBeInTheDocument();
     expect(api.post).not.toHaveBeenCalled();
+  });
+
+  it("rates a card at once with a PATCH, and puts the stars back if it fails", async () => {
+    api.patch.mockResolvedValueOnce({ data: { ...card, priority: 4 } });
+    setup();
+    const stars = await screen.findByRole("radiogroup", { name: "Rating of Fleet deal: 2 of 5 stars" });
+    await userEvent.click(within(stars).getByRole("radio", { name: "4 stars" }));
+    expect(stars).toHaveAccessibleName("Rating of Fleet deal: 4 of 5 stars");
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith("/opportunities/o1/", { priority: 4 }));
+    api.patch.mockRejectedValueOnce({ response: { status: 400, data: { message: "Validation failed",
+      errors: { priority: ["The rating must be between 0 and 5 stars."] } } } });
+    await userEvent.click(within(stars).getByRole("radio", { name: "1 star" }));
+    expect(await screen.findByText("The rating must be between 0 and 5 stars.")).toBeInTheDocument();
+    expect(stars).toHaveAccessibleName("Rating of Fleet deal: 4 of 5 stars");
+  });
+
+  it("filters and sorts the board by stars", async () => {
+    setup();
+    await screen.findByText("Fleet deal");
+    await userEvent.selectOptions(screen.getByLabelText("Stars"), "3");
+    await userEvent.selectOptions(screen.getByLabelText("Sort"), "stars");
+    await waitFor(() => expect(api.get).toHaveBeenLastCalledWith("/opportunities/board/", { params: { min_priority: "3", sort: "stars" } }));
+  });
+
+  it("shows the next planned activity on the card, red when overdue", async () => {
+    setup();
+    const badge = await screen.findByLabelText(/Next activity: Call Ayaan, due .*, overdue/);
+    expect(badge).toHaveClass("overdue");
   });
 });

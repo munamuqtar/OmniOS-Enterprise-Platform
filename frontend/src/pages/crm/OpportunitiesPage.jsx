@@ -18,9 +18,28 @@ import FormDialog from "../../components/modals/FormDialog";
 import SearchBox, { FilterSelect } from "../../components/forms/SearchBox";
 import { LookupField, SelectField, TextAreaField, TextField } from "../../components/forms/fields";
 import ActivitiesPanel from "./ActivitiesPanel";
+import StarRating from "../../components/forms/StarRating";
 import ActivityIcon from "./ActivityIcon";
 
 const BOARD_KEY = ["/opportunities/", "board"];
+const STAR_FILTERS = [1, 2, 3, 4, 5].map((n) => ({ value: String(n), label: `${n}+ star${n > 1 ? "s" : ""}` }));
+const SORTS = [{ value: "stars", label: "Stars, high first" }, { value: "revenue", label: "Expected revenue" }];
+
+/** Saves a rating at once (PATCH), shows it immediately, and puts it back if the server refuses. */
+function useRating(opp) {
+  const qc = useQueryClient();
+  const [rating, setRating] = useState(opp?.priority ?? 0);
+  const save = useApiAction(async (priority) => unwrap(await api.patch(`/opportunities/${opp.id}/`, { priority })),
+                            { onSuccess: () => qc.invalidateQueries({ queryKey: ["/opportunities/"] }) });
+  const change = async (n) => {
+    const before = rating;
+    setRating(n);
+    if (!opp?.id) return;
+    const r = await save.run(n);
+    if (!r.ok) setRating(before);
+  };
+  return { rating, change, error: save.error };
+}
 
 function OpportunityForm({ opp, onClose }) {
   const qc = useQueryClient();
@@ -32,6 +51,7 @@ function OpportunityForm({ opp, onClose }) {
     notes: opp?.notes ?? "",
   });
   const history = useDetail("/opportunities/", opp?.id, "history/");
+  const stars = useRating(opp);
   const save = useApiAction(
     async (body) => unwrap(opp ? await api.put(`/opportunities/${opp.id}/`, body) : await api.post("/opportunities/", body)),
     { onSuccess: () => qc.invalidateQueries({ queryKey: ["/opportunities/"] }) }
@@ -41,7 +61,8 @@ function OpportunityForm({ opp, onClose }) {
     const errors = validateOpportunity(form.values);
     if (Object.keys(errors).length) { form.setErrors(errors); return; }
     const v = form.values;
-    const r = await save.run({ ...v, owner: v.owner || null, branch: v.branch || undefined });
+    const r = await save.run({ ...v, owner: v.owner || null, branch: v.branch || undefined,
+                               ...(opp ? {} : { priority: stars.rating }) });
     if (r.ok) onClose(); else form.setErrors(r.error.fields);
   }
   return (
@@ -49,6 +70,11 @@ function OpportunityForm({ opp, onClose }) {
                 error={save.error?.message} onClose={onClose} submitLabel="Save">
       <form id="opp-form" onSubmit={submit} noValidate>
         <TextField form={form} name="name" label="Opportunity name" required />
+        <div className="field">
+          <span>Rating</span>
+          <StarRating value={stars.rating} onChange={stars.change} label="Rating" size={20} />
+          {stars.error && <small className="error-text" role="alert">{firstError(stars.error)}</small>}
+        </div>
         <div className="form-row">
           <TextField form={form} name="contact_name" label="Contact name" required />
           <TextField form={form} name="contact_phone" label="Contact phone" type="tel" required />
@@ -96,11 +122,14 @@ function NextActivity({ activity: a }) {
 }
 
 function Card({ card, onMove, onOpen, onDragStart, busy }) {
+  const stars = useRating(card);
   return (
     <article className="kanban-card" draggable={!busy} onDragStart={(e) => onDragStart(e, card)}
              aria-label={`${card.name}, ${card.contact_name}, ${formatNumber(card.expected_revenue)}`}>
       <button type="button" className="kanban-card-title" onClick={() => onOpen(card)}>{card.name}</button>
       <span className="muted">{card.contact_name}</span>
+      <StarRating value={stars.rating} onChange={stars.change} label={`Rating of ${card.name}`} size={14} />
+      {stars.error && <small className="error-text" role="alert">{firstError(stars.error)}</small>}
       <div className="kanban-card-foot">
         <strong>{formatNumber(card.expected_revenue)}</strong>
         <select className="input input-sm" aria-label={`Move ${card.name} to stage`} value={card.stage} disabled={busy}
@@ -121,11 +150,14 @@ export default function OpportunitiesPage() {
   const branches = useBranchOptions();
   const [search, setSearch] = useState("");
   const [branch, setBranch] = useState("");
+  const [minStars, setMinStars] = useState("");
+  const [sort, setSort] = useState("");
   const [editing, setEditing] = useState(null);          // null | "new" | opportunity
   const [losing, setLosing] = useState(null);
   const [over, setOver] = useState(null);
   const [dragged, setDragged] = useState(null);
-  const params = { ...(search.trim() ? { search: search.trim() } : {}), ...(branch ? { branch } : {}) };
+  const params = { ...(search.trim() ? { search: search.trim() } : {}), ...(branch ? { branch } : {}),
+                   ...(minStars ? { min_priority: minStars } : {}), ...(sort ? { sort } : {}) };
 
   const board = useQuery({
     queryKey: [...BOARD_KEY, params],
@@ -163,6 +195,8 @@ export default function OpportunitiesPage() {
           <FilterSelect label="Branch" allLabel="All branches" value={branch} onChange={setBranch}
                         options={branches.map((b) => ({ value: b.id, label: b.name }))} />
         )}
+        <FilterSelect label="Stars" allLabel="Any rating" value={minStars} onChange={setMinStars} options={STAR_FILTERS} />
+        <FilterSelect label="Sort" allLabel="Newest first" value={sort} onChange={setSort} options={SORTS} />
         {board.data?.lost_count > 0 && <span className="muted">{board.data.lost_count} lost</span>}
       </div>
       <ErrorBanner message={firstError(move.error)} />
@@ -181,7 +215,7 @@ export default function OpportunitiesPage() {
               </header>
               <div className="kanban-cards">
                 {col.cards.map((card) => (
-                  <Card key={card.id} card={card} busy={move.busy} onMove={requestMove}
+                  <Card key={`${card.id}-${card.priority}`} card={card} busy={move.busy} onMove={requestMove}
                         onOpen={setEditing} onDragStart={onDragStart} />
                 ))}
                 {!col.cards.length && <p className="muted kanban-empty">Drop a card here</p>}

@@ -256,6 +256,16 @@ class Command(BaseCommand):
     def after_phase_a(self, ctx):
         self.seed_hr(ctx)
         self.seed_activities(ctx)
+        self.seed_ratings()
+
+    def seed_ratings(self):
+        """Stars on the kanban cards (saved one by one so the audit log shows them)."""
+        stars = {"Energy monitoring": 5, "Foods ERP": 4, "Clinic booking app": 4, "Port logistics": 5,
+                 "School portal": 3, "Fleet tracking": 3, "Supermarket POS": 2, "Warehouse scanners": 2,
+                 "Telecom billing": 1, "Old bid": 1}
+        for opp in Opportunity.objects.filter(name__in=stars):
+            opp.priority = stars[opp.name]
+            opp.save(update_fields=["priority", "updated_at"])
 
     def seed_activities(self, ctx):
         """Planned follow-ups on the kanban cards: some due today, one overdue, one done."""

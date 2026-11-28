@@ -1,3 +1,4 @@
+from django.core.validators import MaxValueValidator
 from django.db import models
 from apps.organizations.models import TimeStampedModel
 from apps.branches.models import Branch
@@ -99,6 +100,7 @@ class Opportunity(TimeStampedModel):
     owner = models.ForeignKey("accounts.User", null=True, on_delete=models.SET_NULL, related_name="opportunities")
     expected_revenue = models.DecimalField(max_digits=14, decimal_places=2)
     probability = models.PositiveSmallIntegerField(default=10)   # 0-100, set from the stage
+    priority = models.PositiveSmallIntegerField(default=0, validators=[MaxValueValidator(5)])   # stars, 0 to 5
     expected_close_date = models.DateField(null=True, blank=True)
     stage = models.CharField(max_length=14, choices=Stage.choices, default=Stage.NEW)
     lost_reason = models.TextField(blank=True)

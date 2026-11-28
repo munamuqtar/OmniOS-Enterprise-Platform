@@ -257,3 +257,11 @@ a.btn { text-decoration: none; display: inline-block; }
 .activity-item { display: grid; grid-template-columns: auto 1fr auto; gap: .6rem; align-items: center; padding: .5rem .6rem; border: 1px solid var(--border); border-radius: 10px; }
 .activity-item.done { opacity: .65; } .activity-item.done strong { text-decoration: line-through; }
 .activity-item.overdue { border-color: #f5c2c2; background: #fff6f6; } .activity-item.overdue small { color: var(--danger); }
+
+/* ---------- star rating ---------- */
+.stars { display: inline-flex; gap: .05rem; }
+.star { all: unset; cursor: pointer; color: #c5cbd8; line-height: 0; padding: .1rem; border-radius: 4px; }
+.star.on { color: #f5a524; }
+.star:hover, .star:focus-visible { color: #f5a524; }
+.star:focus-visible { outline: 2px solid var(--primary); }
+.stars.disabled .star { cursor: default; }

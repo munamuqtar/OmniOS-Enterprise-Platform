@@ -1,6 +1,7 @@
 import django_filters
 from rest_framework import viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated, BasePermission, SAFE_METHODS
 from apps.core.mixins import BranchScopedMixin
 from apps.core.permissions import HasRole
@@ -116,7 +117,9 @@ class ClientViewSet(BranchScopedMixin, viewsets.ModelViewSet):
 
 
 PLANNED_FIRST = Activity.objects.filter(status="planned").order_by(F("due_date").asc(nulls_last=True), "created_at")
-BOARD_LIMIT = 200      # cards per column; the column totals always count every card
+BOARD_LIMIT = 200
+BOARD_SORTS = {"newest": ("-created_at",), "stars": ("-priority", "-created_at"),
+               "revenue": ("-expected_revenue", "-created_at")}      # cards per column; the column totals always count every card
 
 
 class OpportunityViewSet(BranchScopedMixin, viewsets.ModelViewSet):
@@ -126,9 +129,9 @@ class OpportunityViewSet(BranchScopedMixin, viewsets.ModelViewSet):
                                                              queryset=PLANNED_FIRST)).order_by("-created_at")
     serializer_class = OpportunitySerializer
     permission_classes = SALES
-    http_method_names = ["get", "post", "put", "head", "options"]
+    http_method_names = ["get", "post", "put", "patch", "head", "options"]     # PATCH: the star rating
     search_fields = ["name", "contact_name", "contact_email", "client__name", "lead__name"]
-    filterset_fields = ["stage", "branch", "owner", "client"]
+    filterset_fields = ["stage", "branch", "owner", "client", "priority"]
 
     def perform_create(self, serializer):
         u = self.request.user
@@ -153,6 +156,15 @@ class OpportunityViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     def board(self, request):
         """Kanban data: one column per open stage with its card count and expected revenue."""
         qs = self.filter_queryset(self.get_queryset())
+        raw_min = request.query_params.get("min_priority")
+        if raw_min not in (None, ""):
+            if raw_min not in {str(n) for n in range(6)}:
+                raise ValidationError({"min_priority": ["Use a number of stars from 0 to 5."]})
+            qs = qs.filter(priority__gte=int(raw_min))
+        sort = request.query_params.get("sort") or "newest"
+        if sort not in BOARD_SORTS:
+            raise ValidationError({"sort": [f"Sort by one of: {', '.join(BOARD_SORTS)}."]})
+        qs = qs.order_by(*BOARD_SORTS[sort])
         totals = {r["stage"]: r for r in qs.order_by().values("stage").annotate(n=Count("id"), t=Sum("expected_revenue"))}
         columns = []
         for stage in services.OPEN_STAGES:
