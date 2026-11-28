@@ -7,7 +7,7 @@ import { useApiAction } from "../../hooks/useApiAction";
 import { useDetail } from "../../hooks/useDetail";
 import { useFormState } from "../../hooks/useFormState";
 import { usePaginatedList } from "../../hooks/usePaginatedList";
-import { parseApiError } from "../../utils/errors";
+import { firstError, parseApiError } from "../../utils/errors";
 import { formatDate, formatMoney, titleCase } from "../../utils/format";
 import { PROJECT_NEXT } from "../../utils/workflow";
 import PageHeader from "../../components/common/PageHeader";
@@ -38,6 +38,7 @@ export default function ProjectDetailPage() {
   const refresh = () => qc.invalidateQueries({ queryKey: ["/projects/"] });
   const move = useApiAction(async (status) => unwrap(await api.post(`/projects/${id}/status/`, { status })), { onSuccess: refresh });
   const addMember = useApiAction(async (body) => unwrap(await api.post(`/projects/${id}/members/`, body)), { onSuccess: refresh });
+  const takeOver = useApiAction(async () => unwrap(await api.post(`/projects/${id}/take-over/`)), { onSuccess: refresh });
   const removeMember = useApiAction(async (employee) => unwrap(await api.post(`/projects/${id}/members/remove/`, { employee })), { onSuccess: refresh });
 
   if (project.isLoading) return <Spinner />;
@@ -67,6 +68,7 @@ export default function ProjectDetailPage() {
         actions={
           <>
             <Link className="btn btn-ghost" to="/projects">Back</Link>
+            {canManage && !closed && !p.manager && <button className="btn btn-primary" disabled={takeOver.busy} onClick={() => takeOver.run()}>Take over</button>}
             {canManage && !closed && <button className="btn btn-ghost" onClick={() => setDialog("edit")}>Edit</button>}
             {canManage && PROJECT_NEXT[p.status].map((s) => (
               <button key={s} className={`btn ${s === "cancelled" ? "btn-danger" : "btn-primary"}`} disabled={move.busy}
@@ -74,12 +76,18 @@ export default function ProjectDetailPage() {
             ))}
           </>
         } />
-      <ErrorBanner message={move.error?.message} />
+      <ErrorBanner message={firstError(move.error || takeOver.error)} />
+      {!p.manager && !closed && <div className="banner info">Handed over from a confirmed quotation. A project manager of the branch takes it over before work starts.</div>}
 
       <div className="section-grid">
         <section className="card">
           <h3>Details</h3>
-          <InfoGrid items={[["Manager", p.manager_name], ["Start", formatDate(p.start_date)],
+          <InfoGrid items={[["Manager", p.manager_name ?? "Not assigned yet"],
+            ["Sales order", p.sales_order ? (hasRole("sales", "finance", "project_manager")
+              ? <Link key="so" to={`/sales/orders/${p.sales_order.id}`}>{p.sales_order.order_number} ({p.sales_order.quote_number})</Link>
+              : p.sales_order.order_number) : null],
+            ["Finance", p.sales_order?.finance_status ? <StatusBadge key="fs" status={p.sales_order.finance_status} /> : null],
+            ["Start", formatDate(p.start_date)],
             ["End", formatDate(p.end_date)], ["Budget", p.budget ? formatMoney(p.budget) : null], ["Description", p.description || null]]} />
           <h3 className="space-top">Progress</h3>
           <ProgressBar value={p.progress} />

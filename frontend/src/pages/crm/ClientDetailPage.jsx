@@ -5,7 +5,7 @@ import { api, unwrap } from "../../services/api/client";
 import { useAuth } from "../../app/providers/auth-context";
 import { useDetail } from "../../hooks/useDetail";
 import { parseApiError } from "../../utils/errors";
-import { formatDate, formatDateTime, formatMoney } from "../../utils/format";
+import { formatDate, formatDateTime, formatMoney, formatNumber } from "../../utils/format";
 import PageHeader from "../../components/common/PageHeader";
 import InfoGrid from "../../components/common/InfoGrid";
 import StatusBadge from "../../components/common/StatusBadge";
@@ -13,6 +13,7 @@ import ErrorBanner from "../../components/common/ErrorBanner";
 import EmptyState from "../../components/common/EmptyState";
 import { Spinner } from "../../components/common/Spinner";
 import ClientFormModal from "./ClientFormModal";
+import { QUOTE_STATUS_LABEL } from "../../utils/workflow";
 
 function ClientQuotes({ clientId }) {
   const q = useQuery({
@@ -26,7 +27,7 @@ function ClientQuotes({ clientId }) {
         <ul className="activity">
           {q.data.map((x) => (
             <li key={x.id}>
-              <Link to={`/sales/quotations/${x.id}`}>{x.quote_number}</Link> <StatusBadge status={x.status} /> {formatMoney(x.total, x.currency)}
+              <Link to={`/sales/quotations/${x.id}`}>{x.quote_number}</Link> <StatusBadge status={x.status} label={QUOTE_STATUS_LABEL[x.status]} /> {formatMoney(x.total, x.currency)}
               <small className="muted">Valid until {formatDate(x.valid_until)}</small>
             </li>
           ))}
@@ -53,9 +54,9 @@ export default function ClientDetailPage() {
       <PageHeader title={<>{c.name} <StatusBadge status={c.status} /></>} subtitle={c.company_name || "No company"}
         actions={
           <>
-            <Link className="btn btn-ghost" to="/crm/clients">Back</Link>
+            <Link className="btn btn-ghost" to="/sales/customers">Back</Link>
             {canWrite && <button className="btn btn-ghost" onClick={() => setEditing(true)}>Edit</button>}
-            {canWrite && <Link className="btn btn-primary" to={`/sales/quotations/new?client=${c.id}&name=${encodeURIComponent(c.name)}`}>New quotation</Link>}
+            {canWrite && <Link className="btn btn-primary" to={`/sales/quotations/new?client=${c.id}&name=${encodeURIComponent(c.name)}&email=${encodeURIComponent(c.email)}`}>New quotation</Link>}
           </>
         } />
       <div className="section-grid">
@@ -66,7 +67,23 @@ export default function ClientDetailPage() {
         </section>
         {hasRole("sales", "finance") && <ClientQuotes clientId={id} />}
         <section className="card">
-          <h3>History</h3>
+          <h3>Opportunities</h3>
+          {history.data?.opportunities?.length ? (
+            <ul className="activity">
+              {history.data.opportunities.map((o) => (
+                <li key={o.id}>
+                  <strong>{o.name}</strong> <StatusBadge status={o.stage} /> {formatNumber(o.expected_revenue)}
+                  {o.stage === "approved" && canWrite && (
+                    <> · <Link to={`/sales/quotations/new?client=${c.id}&name=${encodeURIComponent(c.name)}&email=${encodeURIComponent(c.email)}&opportunity=${o.id}`}>Quote it</Link></>
+                  )}
+                  <small className="muted">{formatDate(o.created_at)}</small>
+                </li>
+              ))}
+            </ul>
+          ) : <EmptyState title="No opportunities" />}
+        </section>
+        <section className="card">
+          <h3>Lead history</h3>
           {history.data?.source_lead ? (
             <>
               <p className="muted">Converted from a lead.</p>

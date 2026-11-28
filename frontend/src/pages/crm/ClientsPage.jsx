@@ -19,7 +19,7 @@ export default function ClientsPage() {
   const canWrite = hasRole("sales");
 
   const columns = [
-    { key: "name", header: "Client" },
+    { key: "name", header: "Customer" },
     { key: "company_name", header: "Company" },
     { key: "contact_person", header: "Contact" },
     { key: "email", header: "Email" },
@@ -30,8 +30,8 @@ export default function ClientsPage() {
 
   return (
     <>
-      <PageHeader title="Clients" subtitle="Customers and their history"
-                  actions={canWrite && <button className="btn btn-primary" onClick={() => setCreating(true)}>New client</button>} />
+      <PageHeader title="Customers" subtitle="Created from approved opportunities, converted leads, or directly"
+                  actions={canWrite && <button className="btn btn-primary" onClick={() => setCreating(true)}>New customer</button>} />
       <div className="filters">
         <SearchBox value={list.searchInput} onChange={list.setSearchInput} placeholder="Search name, company, email…" />
         <FilterSelect label="Status" allLabel="All statuses" value={list.filters.status ?? ""}
@@ -45,11 +45,11 @@ export default function ClientsPage() {
       </div>
       <DataTable columns={columns} rows={list.rows} loading={list.isLoading}
                  error={list.error && parseApiError(list.error).message} onRetry={list.refetch}
-                 onRowClick={(r) => navigate(`/crm/clients/${r.id}`)}
-                 emptyTitle="No clients found" emptyHint="Clients appear here when leads are converted or created directly."
+                 onRowClick={(r) => navigate(`/sales/customers/${r.id}`)}
+                 emptyTitle="No customers found" emptyHint="Customers appear here when an opportunity is approved or a lead is converted."
                  pagination={{ page: list.page, pageSize: list.pageSize, count: list.count, onPage: list.setPage }} />
       {creating && <ClientFormModal onClose={() => setCreating(false)}
-                                    onSaved={(c) => { setCreating(false); navigate(`/crm/clients/${c.id}`); }} />}
+                                    onSaved={(c) => { setCreating(false); navigate(`/sales/customers/${c.id}`); }} />}
     </>
   );
 }

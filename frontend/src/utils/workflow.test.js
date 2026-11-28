@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { PAYMENT_ACTIONS, PROJECT_NEXT, RECRUIT_NEXT, groupHoursByTask, taskMoves } from "./workflow";
+import { OPP_STAGES, validateOpportunity } from "./workflow";
 
 describe("task moves", () => {
   it("lets an employee start work and send it to review", () => {
@@ -44,5 +45,16 @@ describe("recruitment stages", () => {
     ["applied", "screening", "interview", "evaluation", "offered"].forEach((s) => expect(RECRUIT_NEXT[s]).toContain("rejected"));
     expect(RECRUIT_NEXT.hired).toEqual([]);
     expect(RECRUIT_NEXT.rejected).toEqual([]);
+  });
+});
+
+describe("opportunity kanban", () => {
+  const ok = { name: "Deal", contact_name: "Hodan", contact_email: "h@x.com", contact_phone: "+252 61 555 0101", expected_revenue: "100" };
+  it("has the four columns in order", () => expect(OPP_STAGES).toEqual(["new", "qualified", "proposition", "approved"]));
+  it("accepts a complete opportunity", () => expect(validateOpportunity(ok)).toEqual({}));
+  it("explains every invalid field", () => {
+    const e = validateOpportunity({ ...ok, contact_email: "nope", contact_phone: " ", expected_revenue: "0", contact_name: "" });
+    expect(Object.keys(e).sort()).toEqual(["contact_email", "contact_name", "contact_phone", "expected_revenue"]);
+    expect(e.expected_revenue).toMatch(/greater than 0/);
   });
 });

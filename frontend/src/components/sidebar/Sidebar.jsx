@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { Activity, ChevronDown, FolderKanban, Layers, LayoutDashboard, Settings, Target, TrendingUp, Users, Wallet } from "lucide-react";
-import { SCREENS, screenFor } from "../../app/screens";
+import { SCREENS, inNav, screenFor } from "../../app/screens";
 import { useAuth } from "../../app/providers/auth-context";
 import { displayName, initials, titleCase } from "../../utils/format";
 import Logo from "../common/Logo";
@@ -17,7 +17,7 @@ export default function Sidebar({ open, onNavigate }) {
   const [toggled, setToggled] = useState({});            // groups the user opened or closed by hand
   const activeGroup = screenFor(pathname)?.group;
 
-  const visible = SCREENS.filter((s) => !s.roles || hasRole(...s.roles));
+  const visible = SCREENS.filter((s) => inNav(s, hasRole));
   const topLevel = visible.filter((s) => !s.group);
   const groups = [];
   visible.filter((s) => s.group).forEach((s) => {

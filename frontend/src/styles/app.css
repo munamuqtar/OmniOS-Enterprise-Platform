@@ -215,3 +215,20 @@ td .page-actions { flex-wrap: nowrap; }
 }
 
 a.btn { text-decoration: none; display: inline-block; }
+/* ---------- kanban (CRM opportunities) ---------- */
+.kanban { display: grid; grid-template-columns: repeat(4, minmax(230px, 1fr)); gap: .9rem; overflow-x: auto; padding-bottom: .5rem; }
+.kanban-col { background: #e9eef8; border: 2px dashed transparent; border-radius: 16px; padding: .7rem; min-height: 320px; display: flex; flex-direction: column; gap: .6rem; transition: border-color .12s, background .12s; }
+.kanban-col.drop-over { border-color: var(--primary); background: #dde9fb; }
+.kanban-col-head { display: flex; justify-content: space-between; align-items: center; padding: 0 .2rem; }
+.kanban-cards { display: flex; flex-direction: column; gap: .55rem; }
+.kanban-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: .7rem .8rem; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: .25rem; cursor: grab; }
+.kanban-card:active { cursor: grabbing; }
+.kanban-card-title { all: unset; font-weight: 600; cursor: pointer; color: var(--text); }
+.kanban-card-title:hover { color: var(--primary); } .kanban-card-title:focus-visible { outline: 2px solid var(--primary); border-radius: 4px; }
+.kanban-card-foot { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+.kanban-empty { text-align: center; padding: 1.5rem 0; font-size: .85rem; }
+.input.input-sm { width: auto; padding: .25rem .4rem; font-size: .8rem; }
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+.items-head.taxed, .items-row.taxed { grid-template-columns: minmax(160px, 3fr) 80px 110px 110px 150px 120px auto; min-width: 900px; }
+.kanban-col, .kanban-card { -webkit-user-select: none; user-select: none; }
+@media (max-width: 720px) { .form-row { grid-template-columns: 1fr; } }
