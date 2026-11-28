@@ -9,10 +9,10 @@ AUDITED = {
     "recruitment.JobVacancy": "recruitment", "recruitment.Candidate": "recruitment",
     "recruitment.RecruitmentApplication": "recruitment",
     "crm.Lead": "crm", "crm.Client": "crm", "crm.Opportunity": "crm",
-    "sales.Quote": "sales",
+    "sales.Quote": "sales", "sales.Tax": "sales", "sales.SalesOrder": "sales",
     "projects.Project": "projects", "projects.ProjectMember": "projects", "projects.Task": "projects",
     "timesheets.Timesheet": "timesheets",
-    "finance.Invoice": "finance", "finance.Payment": "finance",
+    "finance.Invoice": "finance", "finance.Payment": "finance", "finance.FinanceOrder": "finance",
 }
 LOG_DELETE = {"accounts.UserRole", "accounts.UserBranch", "projects.ProjectMember"}
 

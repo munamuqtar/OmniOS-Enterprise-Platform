@@ -5,14 +5,13 @@ from apps.core.mixins import BranchScopedMixin
 from apps.core.permissions import HasRole
 from apps.core.responses import ok
 from .models import Client, Lead
-from . import services
-from apps.notifications import events      # adjust to wherever `events` actually lives
+from apps.notifications import events
 from .serializers import (ClientSerializer, LeadSerializer, QualifySerializer, UnqualifySerializer,
                           StatusSerializer, ConvertSerializer, ActivitySerializer, HistorySerializer)
 from . import services
 from django.db.models import Sum, Count
 from .models import Opportunity
-from .serializers import OpportunitySerializer, OppStageSerializer
+from .serializers import OpportunitySerializer, OppStageSerializer, OppHistorySerializer
 
 SALES = [IsAuthenticated, HasRole.of("sales")]   # Super Admin always passes
 
@@ -106,18 +105,25 @@ class ClientViewSet(BranchScopedMixin, viewsets.ModelViewSet):
         """Client history. Quotes/projects/invoices are added to this in later phases."""
         client = self.get_object()
         lead = getattr(client, "source_lead", None)
+        opps = client.opportunities.order_by("-created_at")
         return ok({"client": ClientSerializer(client, context={"request": request}).data,
+                   "opportunities": [{"id": o.id, "name": o.name, "stage": o.stage,
+                                      "expected_revenue": o.expected_revenue, "created_at": o.created_at} for o in opps],
                    "source_lead": str(lead.id) if lead else None,
                    "lead_history": HistorySerializer(lead.history.all(), many=True).data if lead else []})
 
 
 
+BOARD_LIMIT = 200      # cards per column; the column totals always count every card
+
+
 class OpportunityViewSet(BranchScopedMixin, viewsets.ModelViewSet):
-    queryset = Opportunity.objects.select_related("lead", "client", "owner", "branch").order_by("-created_at")
+    queryset = Opportunity.objects.select_related("lead", "client", "owner", "branch") \
+                                  .annotate(n_quotes=Count("quotes")).order_by("-created_at")
     serializer_class = OpportunitySerializer
     permission_classes = SALES
     http_method_names = ["get", "post", "put", "head", "options"]
-    search_fields = ["name", "client__name", "lead__name"]
+    search_fields = ["name", "contact_name", "contact_email", "client__name", "lead__name"]
     filterset_fields = ["stage", "branch", "owner", "client"]
 
     def perform_create(self, serializer):
@@ -126,16 +132,37 @@ class OpportunityViewSet(BranchScopedMixin, viewsets.ModelViewSet):
 
     @action(detail=True, methods=["post"])
     def stage(self, request, pk=None):
+        """The kanban transition: validated, recorded in the history and the audit log."""
         s = OppStageSerializer(data=request.data)
         s.is_valid(raise_exception=True)
         opp = services.change_opp_stage(self.get_object(), s.validated_data["stage"],
                                         request.user, s.validated_data["reason"])
+        opp = self.get_queryset().get(pk=opp.pk)
         return ok(OpportunitySerializer(opp, context={"request": request}).data, "Stage updated")
+
+    @action(detail=True, methods=["get"])
+    def history(self, request, pk=None):
+        rows = self.get_object().history.select_related("changed_by").order_by("created_at")
+        return ok(OppHistorySerializer(rows, many=True).data)
+
+    @action(detail=False, methods=["get"])
+    def board(self, request):
+        """Kanban data: one column per open stage with its card count and expected revenue."""
+        qs = self.filter_queryset(self.get_queryset())
+        totals = {r["stage"]: r for r in qs.order_by().values("stage").annotate(n=Count("id"), t=Sum("expected_revenue"))}
+        columns = []
+        for stage in services.OPEN_STAGES:
+            cards = qs.filter(stage=stage)[:BOARD_LIMIT]
+            columns.append({"stage": stage, "label": services.STAGE_LABEL[stage],
+                            "count": totals.get(stage, {}).get("n", 0),
+                            "expected_revenue": totals.get(stage, {}).get("t") or 0,
+                            "cards": OpportunitySerializer(cards, many=True, context={"request": request}).data})
+        return ok({"columns": columns, "lost_count": totals.get("lost", {}).get("n", 0)})
 
     @action(detail=False, methods=["get"])
     def pipeline(self, request):
-        """Sales pipeline: count and value per stage (branch-scoped)."""
+        """Sales pipeline: count and expected revenue per stage (branch-scoped)."""
         qs = self.filter_queryset(self.get_queryset()).order_by()
-        rows = {r["stage"]: r for r in qs.values("stage").annotate(n=Count("id"), total=Sum("value"))}
+        rows = {r["stage"]: r for r in qs.values("stage").annotate(n=Count("id"), total=Sum("expected_revenue"))}
         return ok([{"stage": s, "count": rows.get(s, {}).get("n", 0),
                     "value": rows.get(s, {}).get("total") or 0} for s, _ in Opportunity.Stage.choices])

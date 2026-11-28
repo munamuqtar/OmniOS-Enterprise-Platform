@@ -2,6 +2,7 @@ import datetime
 from django.db.models import Count, Q
 from rest_framework import viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import BasePermission, SAFE_METHODS
 from apps.core.mixins import BranchScopedMixin
 from apps.core.responses import ok
@@ -27,7 +28,8 @@ class ProjectPermission(BasePermission):
         return request.method in SAFE_METHODS and bool(u.role_codes & {"sales", "finance", "employee"})
 
 class ProjectViewSet(BranchScopedMixin, viewsets.ModelViewSet):
-    queryset = Project.objects.select_related("client", "branch", "manager").annotate(
+    queryset = Project.objects.select_related("client", "branch", "manager", "sales_order__quote",
+                                              "sales_order__finance_order").annotate(
         task_count=Count("tasks", distinct=True),
         completed_count=Count("tasks", filter=Q(tasks__status="completed"), distinct=True),
     ).order_by("-created_at")
@@ -55,6 +57,23 @@ class ProjectViewSet(BranchScopedMixin, viewsets.ModelViewSet):
             events.project_manager_assigned(project, self.request.user)
 
  
+
+    @action(detail=False, methods=["get"])
+    def handovers(self, request):
+        """Projects created from confirmed quotations. ?unassigned=1 shows the ones waiting for a PM."""
+        if not is_manager(request.user):
+            raise PermissionDenied("Only project managers see the hand-over list.")
+        qs = self.filter_queryset(self.get_queryset()).filter(sales_order__isnull=False)
+        if request.query_params.get("unassigned"):
+            qs = qs.filter(manager__isnull=True)
+        return ok(ProjectSerializer(qs[:100], many=True, context={"request": request}).data)
+
+    @action(detail=True, methods=["post"], url_path="take-over")
+    def take_over(self, request, pk=None):
+        project = services.take_over(self.get_object(), request.user)
+        events.project_manager_assigned(project, request.user)
+        project = self.get_queryset().get(pk=project.pk)
+        return ok(ProjectSerializer(project, context={"request": request}).data, "You are now the project manager")
 
     @action(detail=True, methods=["post"], url_path="status")
     def set_status(self, request, pk=None):

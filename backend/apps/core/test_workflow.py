@@ -53,7 +53,10 @@ class WorkflowTests(TestCase):
         self.assertEqual(lead["status"], "new")
         self.assertEqual(wrapped(s.post(f"/api/v1/leads/{lid}/qualify/", QUAL, format="json"))["status"], "qualified")
 
-        # 3. Quotation and approval (a seller cannot approve their own quote)
+        # 3. The lead becomes a customer, then the quotation is approved (a seller cannot approve their own)
+        converted = wrapped(s.post(f"/api/v1/leads/{lid}/convert/", {"address": "Mogadishu"}, format="json"), 201)
+        cid = converted["client"]["id"]
+        self.assertEqual(converted["lead"]["status"], "converted")
         quote = wrapped(s.post("/api/v1/quotes/", {"lead": lid, "branch": str(self.a.id), "valid_until": FUTURE,
                         "tax_rate": "10", "items": [{"description": "ERP rollout", "quantity": "100",
                         "unit_price": "50"}]}, format="json"), 201)
@@ -63,27 +66,23 @@ class WorkflowTests(TestCase):
         self.assertEqual(s.post(f"/api/v1/quotes/{qid}/approve/").status_code, 403)
         self.assertEqual(wrapped(m.post(f"/api/v1/quotes/{qid}/approve/"))["status"], "approved")
 
-        # 4. Client conversion
-        converted = wrapped(s.post(f"/api/v1/leads/{lid}/convert/", {"address": "Mogadishu"}, format="json"), 201)
-        cid = converted["client"]["id"]
-        self.assertEqual(converted["lead"]["status"], "converted")
-
-        # Opportunity walked to Won
+        # 4. Opportunity walked to Approved
         opp = plain(s.post("/api/v1/opportunities/", {"name": "ERP deal", "client": cid, "branch": str(self.a.id),
-                    "value": "5500", "probability": 10, "expected_close_date": FUTURE}, format="json"), 201)
-        for stage in ("qualification", "proposal", "negotiation", "won"):
+                    "contact_name": "Sahan", "contact_email": "sahan@foods.test", "contact_phone": "+252 61 000",
+                    "expected_revenue": "5500"}, format="json"), 201)
+        for stage in ("qualified", "proposition", "approved"):
             wrapped(s.post(f"/api/v1/opportunities/{opp['id']}/stage/", {"stage": stage}, format="json"))
 
-        # 5. Approved quote becomes a project; PM staffs it and creates a task
-        project = wrapped(s.post(f"/api/v1/quotes/{qid}/convert/", {"name": "ERP Rollout", "manager": str(self.pm.id),
-                          "start_date": TODAY_ISO, "end_date": FUTURE}, format="json"), 201)["project"]
-        pid = project["id"]
-        self.assertEqual((project["status"], Decimal(project["budget"])), ("draft", Decimal("5500.00")))
+        # 5. Confirmation handed the quote over as a project; the PM takes it over, staffs it, creates a task
+        handovers = wrapped(p.get("/api/v1/projects/handovers/?unassigned=1"))
+        self.assertEqual(len(handovers), 1)
+        pid = handovers[0]["id"]
+        project = wrapped(p.post(f"/api/v1/projects/{pid}/take-over/"))
+        self.assertEqual((project["status"], Decimal(project["budget"])), ("planned", Decimal("5500.00")))
         self.assertEqual(str(project["client"]), str(cid))
         wrapped(p.post(f"/api/v1/projects/{pid}/members/", {"employee": str(self.emp.id), "role": "Dev"},
                        format="json"), 201)
-        for status in ("planned", "active"):
-            wrapped(p.post(f"/api/v1/projects/{pid}/status/", {"status": status}, format="json"))
+        wrapped(p.post(f"/api/v1/projects/{pid}/status/", {"status": "active"}, format="json"))
         task = plain(p.post("/api/v1/tasks/", {"project": pid, "title": "Build", "due_date": FUTURE,
                      "assigned_employee": str(self.emp.id)}, format="json"), 201)
         tid = task["id"]
@@ -91,7 +90,6 @@ class WorkflowTests(TestCase):
             wrapped(e.post(f"/api/v1/tasks/{tid}/status/", {"status": status}, format="json"))
         self.assertEqual(e.post(f"/api/v1/tasks/{tid}/status/", {"status": "completed"}, format="json").status_code, 403)
         self.assertEqual(wrapped(p.post(f"/api/v1/tasks/{tid}/status/", {"status": "completed"}, format="json"))["status"], "completed")
-
         # 6. Timesheet submitted by the employee and approved by the project manager
         ts = plain(e.post("/api/v1/timesheets/", {"project": pid, "task": tid, "work_date": TODAY_ISO,
                    "hours": "8", "description": "Built it"}, format="json"), 201)
@@ -126,14 +124,14 @@ class WorkflowTests(TestCase):
         self.assertEqual((ex["total_clients"], ex["total_leads"], ex["active_projects"], ex["total_invoices"]), (1, 1, 1, 1))
         self.assertEqual(wrapped(f.get("/api/v1/dashboard/finance/"))["kpis"]["paid_invoices"], 1)
         self.assertEqual(wrapped(f.get("/api/v1/dashboard/finance/"))["reconciliation_status"]["reconciled"], 2)
-        self.assertEqual(wrapped(s.get("/api/v1/dashboard/sales/"))["kpis"]["won_opportunities"], 1)
+        self.assertEqual(wrapped(s.get("/api/v1/dashboard/sales/"))["kpis"]["approved_opportunities"], 1)
         pk = wrapped(p.get("/api/v1/dashboard/projects/"))["kpis"]
         self.assertEqual((pk["approved_timesheets"], Decimal(str(pk["approved_hours"]))), (1, Decimal("8")))
 
         # Notifications reached the right people
         self.assertIn("quote_submitted", kinds(self.manager))
         self.assertIn("quote_approved", kinds(self.seller))
-        self.assertTrue({"project_assigned", "timesheet_submitted"} <= kinds(self.pm))
+        self.assertTrue({"project_handover", "timesheet_submitted"} <= kinds(self.pm))
         self.assertTrue({"project_assigned", "task_assigned", "timesheet_approved"} <= kinds(self.emp_user))
 
         # Audit trail captured the money movements
@@ -146,3 +144,79 @@ class WorkflowTests(TestCase):
         self.assertEqual(sales_b.get(f"/api/v1/leads/{lid}/").status_code, 404)
         self.assertEqual(fin_b.get(f"/api/v1/invoices/{iid}/").status_code, 404)
         self.assertEqual(wrapped(fin_b.get("/api/v1/dashboard/finance/"))["kpis"]["total_invoices"], 0)
+
+    def test_opportunity_to_order_invoice_and_payment(self):
+        """Phase A: kanban -> customer -> quotation with taxes -> confirmation hand-over -> invoice -> payment."""
+        from apps.crm.models import Client
+        from apps.finance.models import FinanceOrder
+        from apps.projects.models import Project
+        from apps.sales.models import SalesOrder
+        s, m, p, f, root = self.s, self.m, self.p, self.f, self.root
+
+        # Super Admin sets up a tax for the branch
+        vat = plain(root.post("/api/v1/taxes/", {"name": "VAT", "rate": "5", "branch": str(self.a.id)}, format="json"), 201)
+
+        # 1. Sales creates an opportunity and drags it across the board
+        opp = plain(s.post("/api/v1/opportunities/", {"name": "Fleet tracking", "contact_name": "Ayaan Warsame",
+                    "contact_email": "ayaan@fleet.test", "contact_phone": "+252 61 444 0000",
+                    "expected_revenue": "3000"}, format="json"), 201)
+        for stage in ("qualified", "proposition", "approved"):
+            moved = wrapped(s.post(f"/api/v1/opportunities/{opp['id']}/stage/", {"stage": stage}, format="json"))
+        cid = moved["client"]
+        customers = plain(s.get("/api/v1/clients/"))["results"]
+        self.assertEqual([c["email"] for c in customers], ["ayaan@fleet.test"])
+
+        # 2. Quotation with two lines and a tax, submitted and confirmed by the branch manager
+        quote = wrapped(s.post("/api/v1/quotes/", {"client": cid, "opportunity": opp["id"], "branch": str(self.a.id),
+                        "valid_until": FUTURE, "items": [
+                            {"description": "Tracker setup", "quantity": "10", "unit": "hours", "unit_price": "100", "tax": vat["id"]},
+                            {"description": "Platform", "quantity": "2", "unit": "months", "unit_price": "250"}]},
+                        format="json"), 201)
+        self.assertEqual((Decimal(quote["subtotal"]), Decimal(quote["tax"]), Decimal(quote["total"])),
+                         (Decimal("1500.00"), Decimal("50.00"), Decimal("1550.00")))
+        self.assertEqual(quote["customer_email"], "ayaan@fleet.test")
+        wrapped(s.post(f"/api/v1/quotes/{quote['id']}/submit/"))
+        self.assertEqual(s.post(f"/api/v1/opportunities/{opp['id']}/stage/", {"stage": "proposition"},
+                                format="json").status_code, 400)          # quoted: must stay Approved
+        self.assertEqual(wrapped(m.post(f"/api/v1/quotes/{quote['id']}/approve/"))["status"], "approved")
+
+        # order, project and finance record exist exactly once
+        self.assertEqual((SalesOrder.objects.count(), Project.objects.count(), FinanceOrder.objects.count()), (1, 1, 1))
+        order = plain(s.get("/api/v1/sales-orders/"))["results"][0]
+        self.assertEqual((str(order["quote"]), Decimal(order["total"]), len(order["lines"])), (quote["id"], Decimal("1550.00"), 2))
+        self.assertEqual(s.post("/api/v1/sales-orders/", {}, format="json").status_code, 405)    # read only
+        self.assertEqual(len(wrapped(p.get("/api/v1/projects/handovers/"))), 1)
+        fo = plain(f.get("/api/v1/finance-orders/?status=to_invoice"))["results"]
+        self.assertEqual(len(fo), 1)
+        self.assertEqual(s.post(f"/api/v1/finance-orders/{fo[0]['id']}/create-invoice/").status_code, 403)
+
+        # 3. Finance creates the invoice from the order, issues it, records and reconciles the payment
+        inv = wrapped(f.post(f"/api/v1/finance-orders/{fo[0]['id']}/create-invoice/", {"due_date": FUTURE},
+                             format="json"), 201)
+        self.assertEqual((inv["invoice_source"], Decimal(inv["total"]), len(inv["items"])), ("order", Decimal("1550.00"), 2))
+        self.assertEqual(plain(f.get(f"/api/v1/finance-orders/{fo[0]['id']}/"))["status"], "invoiced")
+        self.assertEqual(plain(s.get(f"/api/v1/sales-orders/{order['id']}/"))["status"], "invoiced")
+        self.assertEqual(f.post(f"/api/v1/finance-orders/{fo[0]['id']}/create-invoice/").status_code, 400)  # only once
+        wrapped(f.post(f"/api/v1/invoices/{inv['id']}/issue/"))
+        pay = wrapped(f.post("/api/v1/payments/", {"invoice": inv["id"], "amount": "1550", "method": "bank_transfer",
+                      "reference": "BT-77", "payment_date": TODAY_ISO}, format="json"), 201)
+        wrapped(f.post(f"/api/v1/payments/{pay['id']}/reconcile/"))
+        final = plain(f.get(f"/api/v1/invoices/{inv['id']}/"))
+        self.assertEqual((final["status"], Decimal(final["balance"])), ("paid", Decimal("0.00")))
+
+        # dashboards, notifications, audit
+        k = wrapped(f.get("/api/v1/dashboard/finance/"))["kpis"]
+        self.assertEqual(k["orders_to_invoice"], 0)
+        self.assertEqual(wrapped(s.get("/api/v1/dashboard/sales/"))["kpis"]["confirmed_orders"], 1)
+        self.assertIn("project_handover", kinds(self.pm))
+        self.assertIn("order_to_invoice", kinds(self.fin))
+        self.assertTrue(AuditLog.objects.filter(record_type="salesorder", action="create").exists())
+        self.assertTrue(AuditLog.objects.filter(record_type="financeorder", action="status_change").exists())
+
+        # branch isolation
+        sales_b = api_client(make_user("sales_b", "sales", [self.b]))
+        self.assertEqual(sales_b.get(f"/api/v1/clients/{cid}/").status_code, 404)
+        self.assertEqual(sales_b.get(f"/api/v1/opportunities/{opp['id']}/").status_code, 404)
+        self.assertEqual(plain(sales_b.get("/api/v1/taxes/"))["count"], 0)
+        self.assertEqual(plain(sales_b.get("/api/v1/sales-orders/"))["count"], 0)
+        self.assertEqual(Client.objects.count(), 1)

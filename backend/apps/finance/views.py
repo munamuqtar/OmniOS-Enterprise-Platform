@@ -8,8 +8,9 @@ from rest_framework.permissions import BasePermission, SAFE_METHODS
 from apps.core.mixins import BranchScopedMixin
 from apps.core.responses import ok
 from apps.timesheets.models import Timesheet
-from .models import Invoice, Payment
-from .serializers import (InvoiceSerializer, CancelSerializer, InvoiceHistorySerializer, PaymentSerializer)
+from .models import FinanceOrder, Invoice, Payment
+from .serializers import (InvoiceSerializer, CancelSerializer, InvoiceHistorySerializer, PaymentSerializer,
+                          FinanceOrderSerializer, InvoiceFromOrderSerializer)
 from . import services
 
 def is_finance(u):
@@ -36,7 +37,7 @@ class InvoiceViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     permission_classes = [InvoicePermission]
     http_method_names = ["get", "post", "put", "head", "options"]
     search_fields = ["invoice_number", "client__name", "project__name", "project__project_code"]
-    filterset_fields = ["status", "branch", "client", "project", "currency"]
+    filterset_fields = ["status", "branch", "client", "project", "currency", "invoice_source", "order"]
 
     def initial(self, request, *args, **kwargs):
         super().initial(request, *args, **kwargs)
@@ -149,3 +150,19 @@ class PaymentViewSet(BranchScopedMixin, viewsets.ModelViewSet):
         """Reconciliation status: how many payments and how much money sit in each status."""
         qs = self.filter_queryset(self.get_queryset()).order_by()
         return ok(list(qs.values("status", "invoice__currency").annotate(count=Count("id"), total=Sum("amount"))))
+
+class FinanceOrderViewSet(BranchScopedMixin, viewsets.ReadOnlyModelViewSet):
+    """Orders handed over from Sales. Finance turns each one into an invoice."""
+    queryset = FinanceOrder.objects.select_related("client", "branch", "project", "sales_order__quote") \
+                                   .prefetch_related("sales_order__lines", "invoices").order_by("-created_at")
+    serializer_class = FinanceOrderSerializer
+    permission_classes = [FinanceOnly]
+    search_fields = ["number", "client__name", "sales_order__order_number", "project__project_code"]
+    filterset_fields = ["status", "branch", "client", "currency"]
+
+    @action(detail=True, methods=["post"], url_path="create-invoice")
+    def create_invoice(self, request, pk=None):
+        s = InvoiceFromOrderSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        inv = services.create_invoice_from_order(self.get_object(), request.user, **s.validated_data)
+        return ok(InvoiceSerializer(inv, context={"request": request}).data, "Invoice created from the order", status=201)

@@ -1,7 +1,9 @@
+import re
 from rest_framework import serializers
+from apps.branches.models import Branch
 from apps.core.serializers import BranchValidationMixin
 from .models import Client, Lead, LeadActivity, LeadStatusHistory
-from .models import Opportunity
+from .models import Opportunity, OpportunityStageHistory
 
 class ClientSerializer(BranchValidationMixin, serializers.ModelSerializer):
     branch_name = serializers.CharField(source="branch.name", read_only=True)
@@ -76,18 +78,55 @@ class HistorySerializer(serializers.ModelSerializer):
 
 
 
+PHONE_RE = re.compile(r"^\+?[0-9][0-9 ()\-]{5,24}$")
+
+
 class OpportunitySerializer(BranchValidationMixin, serializers.ModelSerializer):
+    contact_name = serializers.CharField(max_length=200, error_messages={
+        "blank": "Enter the contact name.", "required": "Enter the contact name."})
+    contact_email = serializers.EmailField(error_messages={
+        "blank": "Enter the contact email.", "required": "Enter the contact email.",
+        "invalid": "Enter a valid email address, for example name@company.com."})
+    contact_phone = serializers.CharField(max_length=30, error_messages={
+        "blank": "Enter the contact phone.", "required": "Enter the contact phone."})
+    expected_revenue = serializers.DecimalField(max_digits=14, decimal_places=2, error_messages={
+        "required": "Enter the expected revenue.", "invalid": "Enter a number, for example 2500."})
+    branch = serializers.PrimaryKeyRelatedField(queryset=Branch.objects.all(), required=False)
     client_name = serializers.CharField(source="client.name", read_only=True)
     lead_name = serializers.CharField(source="lead.name", read_only=True)
+    owner_name = serializers.SerializerMethodField()
+    branch_name = serializers.CharField(source="branch.name", read_only=True)
+    quote_count = serializers.SerializerMethodField()
 
     class Meta:
         model = Opportunity
         fields = "__all__"
-        read_only_fields = ["id", "stage", "lost_reason", "created_by", "created_at", "updated_at"]
+        read_only_fields = ["id", "stage", "probability", "lost_reason", "approved_at",
+                            "created_by", "created_at", "updated_at"]
 
-    def validate_value(self, v):
-        if v < 0:
-            raise serializers.ValidationError("Value cannot be negative.")
+    def get_owner_name(self, obj):
+        o = obj.owner
+        return (f"{o.first_name} {o.last_name}".strip() or o.username) if o else None
+
+    def get_quote_count(self, obj):
+        return getattr(obj, "n_quotes", None) if hasattr(obj, "n_quotes") else obj.quotes.count()
+
+    def validate_contact_name(self, v):
+        if not v.strip():
+            raise serializers.ValidationError("Enter the contact name.")
+        return v.strip()
+
+    def validate_contact_phone(self, v):
+        v = v.strip()
+        if not v:
+            raise serializers.ValidationError("Enter the contact phone.")
+        if not PHONE_RE.match(v):
+            raise serializers.ValidationError("Enter a valid phone number: digits, spaces, dashes and an optional leading +.")
+        return v
+
+    def validate_expected_revenue(self, v):
+        if v <= 0:
+            raise serializers.ValidationError("Expected revenue must be greater than 0.")
         return v
 
     def validate_probability(self, p):
@@ -96,18 +135,40 @@ class OpportunitySerializer(BranchValidationMixin, serializers.ModelSerializer):
         return p
 
     def validate(self, attrs):
+        user = self.context["request"].user
+        if "branch" not in attrs and not self.instance:
+            ids = user.branch_ids()
+            if len(ids) != 1:
+                raise serializers.ValidationError({"branch": ["Select a branch."]})
+            attrs["branch"] = Branch.objects.get(pk=ids[0])     # defaults to the user's branch
+        branch = attrs.get("branch", getattr(self.instance, "branch", None))
         lead = attrs.get("lead", getattr(self.instance, "lead", None))
         client = attrs.get("client", getattr(self.instance, "client", None))
-        branch = attrs.get("branch", getattr(self.instance, "branch", None))
-        if not lead and not client:
-            raise serializers.ValidationError("An opportunity needs a lead or a client.")
-        for obj in (lead, client):
-            if obj and branch and obj.branch_id != branch.id:
-                raise serializers.ValidationError("Lead/client must belong to the same branch.")
-        if self.instance and self.instance.stage in ("won", "lost"):
-            raise serializers.ValidationError("Closed opportunities cannot be edited.")
+        for obj, field in ((lead, "lead"), (client, "client")):
+            if obj and obj.branch_id != branch.id:
+                raise serializers.ValidationError({field: ["Must belong to the same branch as the opportunity."]})
+        owner = attrs.get("owner")
+        if owner is not None:
+            if "sales" not in owner.role_codes:
+                raise serializers.ValidationError({"owner": ["The owner must be a Sales user."]})
+            if branch.id not in owner.branch_ids():
+                raise serializers.ValidationError({"owner": ["The owner has no access to this branch."]})
+        if self.instance:
+            if self.instance.stage == "lost":
+                raise serializers.ValidationError("Lost opportunities cannot be edited.")
+            if self.instance.stage == "approved" and "branch" in attrs and attrs["branch"].id != self.instance.branch_id:
+                raise serializers.ValidationError({"branch": ["An approved opportunity cannot move to another branch."]})
         return attrs
+
 
 class OppStageSerializer(serializers.Serializer):
     stage = serializers.ChoiceField(choices=Opportunity.Stage.choices)
     reason = serializers.CharField(required=False, allow_blank=True, default="")
+
+
+class OppHistorySerializer(serializers.ModelSerializer):
+    changed_by_name = serializers.CharField(source="changed_by.username", read_only=True, default=None)
+
+    class Meta:
+        model = OpportunityStageHistory
+        fields = ["from_stage", "to_stage", "reason", "changed_by", "changed_by_name", "created_at"]

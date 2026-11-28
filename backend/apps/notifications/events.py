@@ -7,6 +7,9 @@ def _super_admins():
 def _finance_users(branch_id):
     return User.objects.filter(is_active=True, roles__code="finance", branches__id=branch_id).distinct()
 
+def _role_users(role, branch_id):
+    return User.objects.filter(is_active=True, roles__code=role, branches__id=branch_id).distinct()
+
 def lead_assigned(lead, actor):
     notify([lead.owner], "lead_assigned", "New lead assigned to you",
            f"Lead '{lead.name}' was assigned to you.", actor, lead, lead.branch_id)
@@ -56,3 +59,11 @@ def payment_recorded(payment, actor):
     notify([inv.created_by, *_finance_users(inv.branch_id)], "payment_recorded",
            f"Payment {payment.payment_number} recorded",
            f"{payment.amount} {inv.currency} on invoice {inv.invoice_number}.", actor, payment, inv.branch_id)
+
+def order_handed_over(order, project, finance_order, actor):
+    notify(_role_users("project_manager", order.branch_id), "project_handover",
+           f"New project to take over: {project.project_code}",
+           f"Quotation {order.quote.quote_number} was confirmed for {order.client.name}. "
+           f"Take over project {project.name} from the hand-over list.", actor, project, order.branch_id)
+    notify(_finance_users(order.branch_id), "order_to_invoice", f"Order {finance_order.number} is ready to invoice",
+           f"Total {order.total} {order.currency} for {order.client.name}.", actor, finance_order, order.branch_id)
