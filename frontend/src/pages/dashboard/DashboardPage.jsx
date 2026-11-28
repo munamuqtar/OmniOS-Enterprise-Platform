@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Clock, FolderKanban, ListChecks } from "lucide-react";
+import { Banknote, CalendarCheck, Clock, ListChecks, Plane, Receipt } from "lucide-react";
 import { api, unwrap } from "../../services/api/client";
 import { useAuth } from "../../app/providers/auth-context";
 import { useBranchOptions } from "../../hooks/useBranchOptions";
@@ -49,10 +49,15 @@ function DashboardView({ endpoint, branch }) {
 }
 
 function EmployeeHome({ user }) {
+  const q = useQuery({ queryKey: ["dashboard", "/dashboard/me/"], refetchInterval: 60000,
+                       queryFn: async () => unwrap(await api.get("/dashboard/me/")) });
   const links = [
-    ["/tasks", ListChecks, "My tasks", "Update progress on your assigned work"],
-    ["/timesheets", Clock, "My timesheets", "Log hours and track approvals"],
-    ["/projects", FolderKanban, "My projects", "See the projects you belong to"],
+    ["/me/attendance", CalendarCheck, "My attendance", q.data?.checked_in_since ? "You are checked in" : "Check in or out"],
+    ["/my/tasks", ListChecks, "My tasks", "Update progress on your assigned work"],
+    ["/my/timesheets", Clock, "My timesheets", "Log hours and track approvals"],
+    ["/me/time-off", Plane, "My time off", "Request leave and see your balance"],
+    ["/me/expenses", Receipt, "My expenses", "Claim and follow reimbursements"],
+    ["/me/payslips", Banknote, "My payslips", "Monthly pay, once confirmed"],
   ];
   return (
     <>
@@ -63,9 +68,16 @@ function EmployeeHome({ user }) {
           <p className="muted">Your work at a glance.</p>
         </div>
       </section>
+      {q.isLoading ? <KpiSkeleton /> : q.error ? <ErrorBanner message={parseApiError(q.error).message} onRetry={q.refetch} /> : (
+        <div className="kpi-grid">
+          {Object.entries(q.data.kpis).map(([k, v], i) => (
+            <KpiCard key={k} name={k} index={i} label={titleCase(k)} value={v == null ? "No limit" : formatKpi(v)} />
+          ))}
+        </div>
+      )}
       <div className="kpi-grid">
         {links.map(([to, Icon, title, text], i) => (
-          <Link key={to} to={to} className={`kpi-card link-card tone-${i}`}>
+          <Link key={to} to={to} className={`kpi-card link-card tone-${i % 4}`}>
             <span className="kpi-icon"><Icon size={22} /></span>
             <div className="kpi-body"><strong className="small">{title}</strong><span>{text}</span></div>
           </Link>

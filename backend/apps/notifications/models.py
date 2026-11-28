@@ -16,6 +16,13 @@ class Notification(TimeStampedModel):
         PAYMENT_RECORDED = "payment_recorded", "Payment recorded"
         PROJECT_HANDOVER = "project_handover", "Project hand-over"
         ORDER_TO_INVOICE = "order_to_invoice", "Order ready to invoice"
+        TIME_OFF_REQUESTED = "time_off_requested", "Time off requested"
+        TIME_OFF_DECIDED = "time_off_decided", "Time off decided"
+        EXPENSE_SUBMITTED = "expense_submitted", "Expense submitted"
+        EXPENSE_DECIDED = "expense_decided", "Expense decided"
+        EXPENSE_REIMBURSED = "expense_reimbursed", "Expense reimbursed"
+        PAYSLIP_CONFIRMED = "payslip_confirmed", "Payslip confirmed"
+        PAYSLIP_PAID = "payslip_paid", "Payslip paid"
 
     recipient = models.ForeignKey("accounts.User", on_delete=models.CASCADE, related_name="notifications")
     kind = models.CharField(max_length=24, choices=Kind.choices)

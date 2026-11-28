@@ -28,7 +28,11 @@ The original path (lead → qualification → client → quotation → project a
 |---|---|
 | F01 Company and branches | Organization with logo, branches, branch managers, status |
 | F02 User provisioning | Users, roles, branch access, activate and deactivate, password rules |
-| F03 Employee directory | Employees, departments, positions, linked login accounts |
+| F03 Employees with a login | HR creates the employee and the Employee login in one step (username, initial password shown once), working hours (start, end, hours per day, working days) and salary; HR resets passwords and activates or deactivates logins |
+| F03b Attendance | Check in and out (one open record), worked hours from the server, late and early flags from the working hours, suppressed on approved leave; HR list with filters and a monthly summary |
+| F03c Time off | Annual, Sick, Unpaid, Other; working days counted, no overlaps, yearly balance per type; HR or the branch manager approves or rejects with a reason |
+| F03d Expenses | Date, category, amount, currency, description, optional receipt (PDF or image, 2 MB) and optional project; the project's PM or HR approves, Finance reimburses |
+| F03e Payroll | Payslip per employee per month: base salary, allowances, deductions, unpaid-leave deduction, net pay on the server; HR confirms, Finance pays (simulated); employees see My payslips |
 | F04 Recruitment | Vacancies, candidates with resumes, a seven-stage pipeline, interviews, notes |
 | F05 Customers and leads | Leads, activities, qualification, atomic conversion to a customer with duplicate checks; Sales > Customers with linked opportunities and quotations |
 | F06 Opportunities (CRM kanban) | Drag-and-drop board New, Qualified, Proposition, Approved (Lost is an action with a reason); contact details, expected revenue, column counts and totals; every move validated, recorded in the stage history and the audit log; Approved creates or reuses the customer |
@@ -38,7 +42,7 @@ The original path (lead → qualification → client → quotation → project a
 | F08 Projects and tasks | Members, status workflow, task assignment, progress, reports |
 | F09 Timesheets | Daily limits, submit, review, reject with reason, correct and resubmit |
 | F10 Invoices and payments | Invoices from a finance order or from approved timesheets (never billed twice), partial payments, reconciliation |
-| F11 Dashboards | Executive, HR, Sales (pipeline value by stage, confirmed orders), Projects and Finance (orders to invoice, outstanding balance), live from the database |
+| F11 Dashboards | Executive, HR (headcount, present today, pending time off and expenses), personal (hours this week, open tasks, leave balance), Sales (pipeline value by stage, confirmed orders), Projects and Finance (orders to invoice, outstanding balance), live from the database |
 | F12 Notifications and audit | In-app notifications and an immutable audit log with before and after values |
 
 ## 2. Technology
@@ -141,6 +145,7 @@ cd frontend && npm install && npm run dev
 | `NUM_PROXIES` | Proxies in front of Django (1 behind Nginx). Used by the login rate limit. |
 | `SECURE_SSL_REDIRECT` | Redirect HTTP to HTTPS in production. |
 | `ADMIN_USERNAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Reserved for the `create_admin` command, which is not part of this submission. Use `seed_demo`. |
+| `TIME_ZONE` | Local time zone for attendance (late and early flags). Defaults to `Africa/Mogadishu`. |
 | `VITE_API_URL` (frontend) | API base URL. `/api/v1` in Docker, `http://localhost:8000/api/v1` in development. |
 
 Secrets are never stored in the source code: `.env` is git-ignored, and `.env.example` shows the shape.
@@ -167,7 +172,7 @@ Demo logins (password for all: `OmniOS#Demo2026`):
 | `sales_hargeisa` | Sales | Hargeisa (shows branch isolation) |
 | `sales_nairobi` | Sales | Nairobi (shows branch isolation) |
 
-The demo data fills every screen: opportunities in every kanban column (and one lost), quotations in every status, three confirmed quotations with their orders (one waiting in Finance > Orders and in the PM hand-over list, one invoiced and partly paid), taxes for all three branches, and the timesheet-based project and invoices.
+The demo data fills every screen: two weeks of attendance with late and early days, time off and expenses in every status, last month's payslips confirmed and mostly paid with an unpaid-leave deduction, this month's drafts, opportunities in every kanban column (and one lost), quotations in every status, three confirmed quotations with their orders (one waiting in Finance > Orders and in the PM hand-over list, one invoiced and partly paid), taxes for all three branches, and the timesheet-based project and invoices.
 
 ## 8. API documentation and authentication
 
@@ -182,7 +187,12 @@ Roles are permission templates. The backend checks role and branch on every requ
 | Area | Super Admin | HR | Sales | Finance | Project Manager | Employee |
 |---|---|---|---|---|---|---|
 | Organization, branches, users | Yes | – | – | – | – | – |
-| Employee directory | Yes | Manage | Read | Read | Read | Own |
+| Employees and logins | Yes | Manage (own branches; Employee-role logins only) | Read | Read | Read | Own profile |
+| Salary fields | Yes | Yes | – | Yes | – | Own |
+| Attendance | Yes | All in branch, summary | Own | Own | Own | Own (check in/out) |
+| Time off | Yes | Approve (not own) | Own (branch manager approves) | Own | Own | Own |
+| Expenses | Yes | Approve non-project | Own | Reimburse | Approve own projects' | Own |
+| Payroll | Yes | Generate, edit, confirm | Own | Pay (simulated) | Own | Own (confirmed and paid) |
 | Recruitment | Yes | Yes | – | – | – | – |
 | Leads, opportunities (kanban) | Yes | – | Yes | – | – | – |
 | Customers | Yes | – | Manage | Read | Read | – |
@@ -212,16 +222,16 @@ Roles are permission templates. The backend checks role and branch on every requ
 | Transport and headers | HTTPS redirect, HSTS, CSP, X-Frame-Options, nosniff (Nginx and Django). The public demo gets HTTPS from Cloudflare; a server uses Let's Encrypt |
 | Audit trail | Immutable log of changes with previous and new values, user, branch and IP |
 | Secrets | Environment variables only, nothing in the repository |
-| Uploads | Resume type and size limits, logo type and size limits, upload size caps in Django and Nginx |
+| Uploads | Resume, receipt and logo type and size limits, upload size caps in Django and Nginx. Only logos are served publicly; resumes and receipts are downloaded through the API after a role and branch check, and any other `/media/` path returns 404 |
 | SQL injection | ORM only, no raw SQL |
 
 ## 11. Testing
 
 ```bash
-cd backend && source venv/bin/activate && python manage.py test apps     # 162 backend tests
-cd frontend && npm test                                                   # 70 frontend tests
+cd backend && source venv/bin/activate && python manage.py test apps     # 188 backend tests
+cd frontend && npm test                                                   # 75 frontend tests
 ```
-Backend tests cover authentication, a permission matrix for every endpoint and role, branch isolation, lead qualification and conversion, quotation approval, project and task rules, timesheet review, invoice and payment rules, validation, audit, notifications, dashboards, two end-to-end tests that run the whole workflow through the API (lead to payment via timesheets, and kanban opportunity to confirmed quotation, order, project, finance order, invoice and reconciled payment), a data-migration test for the new opportunity stages, and a test that `seed_demo` builds consistent data. Frontend tests cover login, role-based navigation (the exact menu of each role), the kanban board (drag and drop, stage menu, lost reason, server errors), route guards, forms and validation errors, loading and empty states, pagination and approval dialogs.
+Backend tests cover authentication, a permission matrix for every endpoint and role, branch isolation, lead qualification and conversion, quotation approval, project and task rules, timesheet review, invoice and payment rules, validation, audit, notifications, dashboards, two end-to-end tests that run the whole workflow through the API (lead to payment via timesheets, and kanban opportunity to confirmed quotation, order, project, finance order, invoice and reconciled payment), a data-migration test for the new opportunity stages, the HR rules (login created with the employee, attendance flags, time-off overlaps and balances, expense approval routing and protected receipts, payroll with unpaid leave, and acceptance scenario 5 end to end), and a test that `seed_demo` builds consistent data. Frontend tests cover login, role-based navigation (the exact menu of each role), the kanban board (drag and drop, stage menu, lost reason, server errors), route guards, forms and validation errors, loading and empty states, pagination and approval dialogs.
 
 ## 12. Branding and interface
 
@@ -240,6 +250,11 @@ The interface follows the OmniTeckno identity: the official logo on the login pa
 - The finance order shows the sales order's lines (it does not keep its own copy). Cancelling an order invoice puts the order back to To invoice.
 - A timesheet invoice covers one project at one hourly rate, with lines grouped per task. Amounts in different currencies are reported separately and never converted. Draft invoices are recreated rather than edited in the screens.
 - Employees log time against tasks assigned to them.
+- Attendance has a 5-minute grace period before an employee counts as late. The working day has one start and end time (no split shifts) and one schedule for the whole week. Check-in uses the server clock in `TIME_ZONE`.
+- Leave balances are per calendar year with fixed entitlements (Annual 21, Sick 10, Other 5 days; Unpaid has no limit and is deducted from pay). There is no carry-over, accrual or public-holiday calendar. Half days are not supported.
+- Payroll is a simulation: one monthly salary per employee, a daily rate of salary divided by that month's working days for unpaid leave, no taxes or social security, and "paid" moves no money. A payslip is recalculated when it is confirmed, so leave approved after the draft is included.
+- HR can reset the password of, and deactivate, only logins that have the Employee role alone, in its own branches. Other logins (HR, Sales, Finance, PM) are managed by a Super Admin.
+- A branch manager decides on time off from the Time off page (reachable at /hr/time-off); it is not in the Sales sidebar.
 - A hired candidate is not turned into an employee automatically. An interview time is set when the application moves to that stage and cannot be changed afterwards.
 - Organization and branch settings are managed through the company and branch screens; there is no separate global system-settings page. There is no self-service password reset (a Super Admin resets passwords). Notifications are in-app only and refresh every 60 seconds.
 - Tokens are kept in browser storage, which would be exposed by an XSS flaw. A strict Content-Security-Policy reduces that risk.

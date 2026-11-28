@@ -232,3 +232,16 @@ a.btn { text-decoration: none; display: inline-block; }
 .items-head.taxed, .items-row.taxed { grid-template-columns: minmax(160px, 3fr) 80px 110px 110px 150px 120px auto; min-width: 900px; }
 .kanban-col, .kanban-card { -webkit-user-select: none; user-select: none; }
 @media (max-width: 720px) { .form-row { grid-template-columns: 1fr; } }
+
+/* ---------- HR self-service ---------- */
+.attendance-now { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.attendance-now > div { display: flex; flex-direction: column; gap: .2rem; } .attendance-now strong { font-size: 1.2rem; }
+.btn-lg { padding: .8rem 1.4rem; font-size: 1rem; display: inline-flex; align-items: center; gap: .5rem; }
+.inline-field { display: inline-flex; align-items: center; gap: .4rem; font-size: .85rem; color: var(--muted); }
+.filter-lookup { min-width: 240px; } .filter-lookup .field { margin: 0; }
+.block { display: block; } .unread-row strong::before { content: "● "; color: var(--primary); }
+.space-top { margin-top: 1.25rem; }
+.credentials { background: #f6f8fc; border: 1px dashed var(--border); border-radius: 10px; padding: .8rem 1rem; font-family: ui-monospace, monospace; }
+.weekday-picker { display: flex; gap: .35rem; flex-wrap: wrap; }
+.fieldset { border: 1px solid var(--border); border-radius: 12px; padding: .6rem .9rem .3rem; margin: 0 0 .9rem; }
+.fieldset legend { font-size: .8rem; font-weight: 600; color: var(--muted); padding: 0 .3rem; }

@@ -3,6 +3,160 @@ info:
   title: OmniOS API
   version: 1.0.0
 paths:
+  /api/v1/attendance/:
+    get:
+      operationId: attendance_list
+      description: HR (and Super Admin) see the records of their branches. Everyone
+        else sees their own.
+      parameters:
+      - in: query
+        name: branch
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: employee
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: is_late
+        schema:
+          type: boolean
+      - in: query
+        name: left_early
+        schema:
+          type: boolean
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - attendance
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAttendanceList'
+          description: ''
+  /api/v1/attendance/{id}/:
+    get:
+      operationId: attendance_retrieve
+      description: HR (and Super Admin) see the records of their branches. Everyone
+        else sees their own.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this attendance.
+        required: true
+      tags:
+      - attendance
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Attendance'
+          description: ''
+  /api/v1/attendance/check-in/:
+    post:
+      operationId: attendance_check_in_create
+      description: HR (and Super Admin) see the records of their branches. Everyone
+        else sees their own.
+      tags:
+      - attendance
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Attendance'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Attendance'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Attendance'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Attendance'
+          description: ''
+  /api/v1/attendance/check-out/:
+    post:
+      operationId: attendance_check_out_create
+      description: HR (and Super Admin) see the records of their branches. Everyone
+        else sees their own.
+      tags:
+      - attendance
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Attendance'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Attendance'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Attendance'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Attendance'
+          description: ''
+  /api/v1/attendance/summary/:
+    get:
+      operationId: attendance_summary_retrieve
+      description: Monthly summary per employee (HR). ?month=YYYY-MM, optional ?branch=
+        and ?employee=.
+      tags:
+      - attendance
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Attendance'
+          description: ''
+  /api/v1/attendance/today/:
+    get:
+      operationId: attendance_today_retrieve
+      description: 'My attendance: the open record (if any) and today''s records.'
+      tags:
+      - attendance
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Attendance'
+          description: ''
   /api/v1/audit-logs/:
     get:
       operationId: audit_logs_list
@@ -556,6 +710,15 @@ paths:
       responses:
         '200':
           description: No response body
+  /api/v1/dashboard/me/:
+    get:
+      operationId: dashboard_me_retrieve
+      description: Personal dashboard for anyone with an employee profile.
+      tags:
+      - dashboard
+      responses:
+        '200':
+          description: No response body
   /api/v1/dashboard/projects/:
     get:
       operationId: dashboard_projects_retrieve
@@ -805,6 +968,397 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Employee'
+          description: ''
+  /api/v1/employees/{id}/account/:
+    post:
+      operationId: employees_account_create
+      description: Filters every queryset by the user's assigned branches. Super Admin
+        sees all.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this employee.
+        required: true
+      tags:
+      - employees
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Employee'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Employee'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Employee'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Employee'
+          description: ''
+  /api/v1/employees/{id}/reset-password/:
+    post:
+      operationId: employees_reset_password_create
+      description: Filters every queryset by the user's assigned branches. Super Admin
+        sees all.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this employee.
+        required: true
+      tags:
+      - employees
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Employee'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Employee'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Employee'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Employee'
+          description: ''
+  /api/v1/employees/me/:
+    get:
+      operationId: employees_me_retrieve
+      description: 'My profile: my employee record, leave balance and approved time
+        off.'
+      tags:
+      - employees
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Employee'
+          description: ''
+  /api/v1/expenses/:
+    get:
+      operationId: expenses_list
+      description: HR (and Super Admin) see the records of their branches. Everyone
+        else sees their own.
+      parameters:
+      - in: query
+        name: category
+        schema:
+          type: string
+          enum:
+          - accommodation
+          - meals
+          - other
+          - supplies
+          - transport
+          - travel
+        description: |-
+          * `travel` - Travel
+          * `transport` - Local transport
+          * `meals` - Meals
+          * `accommodation` - Accommodation
+          * `supplies` - Supplies
+          * `other` - Other
+      - in: query
+        name: employee
+        schema:
+          type: string
+          format: uuid
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - in: query
+        name: project
+        schema:
+          type: string
+          format: uuid
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - approved
+          - draft
+          - reimbursed
+          - rejected
+          - submitted
+        description: |-
+          * `draft` - Draft
+          * `submitted` - Submitted
+          * `approved` - Approved
+          * `rejected` - Rejected
+          * `reimbursed` - Reimbursed
+      tags:
+      - expenses
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedExpenseList'
+          description: ''
+    post:
+      operationId: expenses_create
+      description: HR (and Super Admin) see the records of their branches. Everyone
+        else sees their own.
+      tags:
+      - expenses
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Expense'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Expense'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Expense'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Expense'
+          description: ''
+  /api/v1/expenses/{id}/:
+    get:
+      operationId: expenses_retrieve
+      description: HR (and Super Admin) see the records of their branches. Everyone
+        else sees their own.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this expense.
+        required: true
+      tags:
+      - expenses
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Expense'
+          description: ''
+    put:
+      operationId: expenses_update
+      description: HR (and Super Admin) see the records of their branches. Everyone
+        else sees their own.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this expense.
+        required: true
+      tags:
+      - expenses
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Expense'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Expense'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Expense'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Expense'
+          description: ''
+  /api/v1/expenses/{id}/approve/:
+    post:
+      operationId: expenses_approve_create
+      description: HR (and Super Admin) see the records of their branches. Everyone
+        else sees their own.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this expense.
+        required: true
+      tags:
+      - expenses
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Expense'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Expense'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Expense'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Expense'
+          description: ''
+  /api/v1/expenses/{id}/receipt/:
+    get:
+      operationId: expenses_receipt_retrieve
+      description: The receipt file, for people who may see the expense. Receipts
+        are never public under /media/.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this expense.
+        required: true
+      tags:
+      - expenses
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Expense'
+          description: ''
+  /api/v1/expenses/{id}/reimburse/:
+    post:
+      operationId: expenses_reimburse_create
+      description: HR (and Super Admin) see the records of their branches. Everyone
+        else sees their own.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this expense.
+        required: true
+      tags:
+      - expenses
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Expense'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Expense'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Expense'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Expense'
+          description: ''
+  /api/v1/expenses/{id}/reject/:
+    post:
+      operationId: expenses_reject_create
+      description: HR (and Super Admin) see the records of their branches. Everyone
+        else sees their own.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this expense.
+        required: true
+      tags:
+      - expenses
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Expense'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Expense'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Expense'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Expense'
+          description: ''
+  /api/v1/expenses/{id}/submit/:
+    post:
+      operationId: expenses_submit_create
+      description: HR (and Super Admin) see the records of their branches. Everyone
+        else sees their own.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this expense.
+        required: true
+      tags:
+      - expenses
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Expense'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Expense'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Expense'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Expense'
           description: ''
   /api/v1/finance-orders/:
     get:
@@ -2231,6 +2785,234 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Payment'
+          description: ''
+  /api/v1/payslips/:
+    get:
+      operationId: payslips_list
+      description: HR (and Super Admin) see the records of their branches. Everyone
+        else sees their own.
+      parameters:
+      - in: query
+        name: branch
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: employee
+        schema:
+          type: string
+          format: uuid
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - in: query
+        name: period
+        schema:
+          type: string
+          format: date
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - confirmed
+          - draft
+          - paid
+        description: |-
+          * `draft` - Draft
+          * `confirmed` - Confirmed
+          * `paid` - Paid
+      tags:
+      - payslips
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPayslipList'
+          description: ''
+    post:
+      operationId: payslips_create
+      description: HR (and Super Admin) see the records of their branches. Everyone
+        else sees their own.
+      tags:
+      - payslips
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Payslip'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Payslip'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Payslip'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payslip'
+          description: ''
+  /api/v1/payslips/{id}/:
+    get:
+      operationId: payslips_retrieve
+      description: HR (and Super Admin) see the records of their branches. Everyone
+        else sees their own.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this payslip.
+        required: true
+      tags:
+      - payslips
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payslip'
+          description: ''
+    put:
+      operationId: payslips_update
+      description: HR (and Super Admin) see the records of their branches. Everyone
+        else sees their own.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this payslip.
+        required: true
+      tags:
+      - payslips
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Payslip'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Payslip'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Payslip'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payslip'
+          description: ''
+  /api/v1/payslips/{id}/confirm/:
+    post:
+      operationId: payslips_confirm_create
+      description: HR (and Super Admin) see the records of their branches. Everyone
+        else sees their own.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this payslip.
+        required: true
+      tags:
+      - payslips
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Payslip'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Payslip'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Payslip'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payslip'
+          description: ''
+  /api/v1/payslips/{id}/pay/:
+    post:
+      operationId: payslips_pay_create
+      description: HR (and Super Admin) see the records of their branches. Everyone
+        else sees their own.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this payslip.
+        required: true
+      tags:
+      - payslips
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Payslip'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Payslip'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Payslip'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payslip'
+          description: ''
+  /api/v1/payslips/generate/:
+    post:
+      operationId: payslips_generate_create
+      description: Draft payslips for every active employee of the HR user's branches
+        (or ?branch) for one month.
+      tags:
+      - payslips
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Payslip'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Payslip'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Payslip'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payslip'
           description: ''
   /api/v1/permissions/:
     get:
@@ -3790,6 +4572,228 @@ paths:
               schema:
                 $ref: '#/components/schemas/Tax'
           description: ''
+  /api/v1/time-off/:
+    get:
+      operationId: time_off_list
+      description: HR (and Super Admin) see the records of their branches. Everyone
+        else sees their own.
+      parameters:
+      - in: query
+        name: employee
+        schema:
+          type: string
+          format: uuid
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - approved
+          - cancelled
+          - pending
+          - rejected
+        description: |-
+          * `pending` - Pending
+          * `approved` - Approved
+          * `rejected` - Rejected
+          * `cancelled` - Cancelled
+      - in: query
+        name: type
+        schema:
+          type: string
+          enum:
+          - annual
+          - other
+          - sick
+          - unpaid
+        description: |-
+          * `annual` - Annual
+          * `sick` - Sick
+          * `unpaid` - Unpaid
+          * `other` - Other
+      tags:
+      - time-off
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedTimeOffList'
+          description: ''
+    post:
+      operationId: time_off_create
+      description: HR (and Super Admin) see the records of their branches. Everyone
+        else sees their own.
+      tags:
+      - time-off
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TimeOff'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TimeOff'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TimeOff'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimeOff'
+          description: ''
+  /api/v1/time-off/{id}/:
+    get:
+      operationId: time_off_retrieve
+      description: HR (and Super Admin) see the records of their branches. Everyone
+        else sees their own.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this time off request.
+        required: true
+      tags:
+      - time-off
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimeOff'
+          description: ''
+  /api/v1/time-off/{id}/approve/:
+    post:
+      operationId: time_off_approve_create
+      description: HR (and Super Admin) see the records of their branches. Everyone
+        else sees their own.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this time off request.
+        required: true
+      tags:
+      - time-off
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TimeOff'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TimeOff'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TimeOff'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimeOff'
+          description: ''
+  /api/v1/time-off/{id}/cancel/:
+    post:
+      operationId: time_off_cancel_create
+      description: HR (and Super Admin) see the records of their branches. Everyone
+        else sees their own.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this time off request.
+        required: true
+      tags:
+      - time-off
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TimeOff'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TimeOff'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TimeOff'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimeOff'
+          description: ''
+  /api/v1/time-off/{id}/reject/:
+    post:
+      operationId: time_off_reject_create
+      description: HR (and Super Admin) see the records of their branches. Everyone
+        else sees their own.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this time off request.
+        required: true
+      tags:
+      - time-off
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TimeOff'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TimeOff'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TimeOff'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimeOff'
+          description: ''
+  /api/v1/time-off/balance/:
+    get:
+      operationId: time_off_balance_retrieve
+      description: 'Leave balance per type: mine, or ?employee= for HR.'
+      tags:
+      - time-off
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimeOff'
+          description: ''
   /api/v1/timesheets/:
     get:
       operationId: timesheets_list
@@ -4421,6 +5425,71 @@ components:
         * `offered` - Offered
         * `hired` - Hired
         * `rejected` - Rejected
+    Attendance:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        employee:
+          type: string
+          format: uuid
+          readOnly: true
+        employee_number:
+          type: string
+          readOnly: true
+        employee_name:
+          type: string
+          readOnly: true
+        branch_name:
+          type: string
+          readOnly: true
+        date:
+          type: string
+          format: date
+          readOnly: true
+        check_in:
+          type: string
+          format: date-time
+          readOnly: true
+        check_out:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        worked_hours:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          readOnly: true
+        is_late:
+          type: boolean
+          readOnly: true
+        left_early:
+          type: boolean
+          readOnly: true
+        on_leave:
+          type: boolean
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - branch_name
+      - check_in
+      - check_out
+      - created_at
+      - date
+      - employee
+      - employee_name
+      - employee_number
+      - id
+      - is_late
+      - left_early
+      - on_leave
+      - worked_hours
     AuditLog:
       type: object
       properties:
@@ -4591,6 +5660,22 @@ components:
       - id
       - last_name
       - updated_at
+    CategoryEnum:
+      enum:
+      - travel
+      - transport
+      - meals
+      - accommodation
+      - supplies
+      - other
+      type: string
+      description: |-
+        * `travel` - Travel
+        * `transport` - Local transport
+        * `meals` - Meals
+        * `accommodation` - Accommodation
+        * `supplies` - Supplies
+        * `other` - Other
     Client:
       type: object
       properties:
@@ -4712,6 +5797,19 @@ components:
         user_name:
           type: string
           readOnly: true
+        account_active:
+          type: string
+          readOnly: true
+        full_name:
+          type: string
+          writeOnly: true
+        username:
+          type: string
+          writeOnly: true
+          maxLength: 150
+        password:
+          type: string
+          writeOnly: true
         created_at:
           type: string
           format: date-time
@@ -4746,6 +5844,24 @@ components:
           format: date
         status:
           $ref: '#/components/schemas/EmployeeStatusEnum'
+        salary:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        salary_currency:
+          type: string
+          maxLength: 3
+        work_start:
+          type: string
+          format: time
+        work_end:
+          type: string
+          format: time
+        hours_per_day:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,2}(?:\.\d{0,2})?$
+        working_days: {}
         user:
           type: string
           format: uuid
@@ -4758,15 +5874,14 @@ components:
           type: string
           format: uuid
       required:
+      - account_active
       - branch
       - branch_name
       - created_at
       - department_name
       - email
-      - first_name
       - hire_date
       - id
-      - last_name
       - updated_at
       - user_name
     EmployeeStatusEnum:
@@ -4781,6 +5896,135 @@ components:
         * `on_leave` - On Leave
         * `suspended` - Suspended
         * `terminated` - Terminated
+    Expense:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        employee:
+          type: string
+          format: uuid
+          readOnly: true
+        employee_name:
+          type: string
+          readOnly: true
+        date:
+          type: string
+          format: date
+        category:
+          $ref: '#/components/schemas/CategoryEnum'
+        category_label:
+          type: string
+          readOnly: true
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        currency:
+          type: string
+          maxLength: 3
+        description:
+          type: string
+          maxLength: 255
+        receipt:
+          type: string
+          format: uri
+          nullable: true
+          writeOnly: true
+          pattern: (?:pdf|png|jpg|jpeg|webp)$
+        has_receipt:
+          type: string
+          readOnly: true
+        project:
+          type: string
+          format: uuid
+          nullable: true
+        project_code:
+          type: string
+          readOnly: true
+        project_name:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/ExpenseStatusEnum'
+          readOnly: true
+        submitted_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        decided_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        decided_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        reject_reason:
+          type: string
+          readOnly: true
+        reimbursed_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        reimbursed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        reimbursement_reference:
+          type: string
+          readOnly: true
+        can_decide:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - amount
+      - can_decide
+      - category
+      - category_label
+      - created_at
+      - date
+      - decided_at
+      - decided_by
+      - description
+      - employee
+      - employee_name
+      - has_receipt
+      - id
+      - project_code
+      - project_name
+      - reimbursed_at
+      - reimbursed_by
+      - reimbursement_reference
+      - reject_reason
+      - status
+      - submitted_at
+    ExpenseStatusEnum:
+      enum:
+      - draft
+      - submitted
+      - approved
+      - rejected
+      - reimbursed
+      type: string
+      description: |-
+        * `draft` - Draft
+        * `submitted` - Submitted
+        * `approved` - Approved
+        * `rejected` - Rejected
+        * `reimbursed` - Reimbursed
     FinanceOrder:
       type: object
       properties:
@@ -5138,6 +6382,13 @@ components:
       - payment_recorded
       - project_handover
       - order_to_invoice
+      - time_off_requested
+      - time_off_decided
+      - expense_submitted
+      - expense_decided
+      - expense_reimbursed
+      - payslip_confirmed
+      - payslip_paid
       type: string
       description: |-
         * `lead_assigned` - New lead assignment
@@ -5153,6 +6404,13 @@ components:
         * `payment_recorded` - Payment recorded
         * `project_handover` - Project hand-over
         * `order_to_invoice` - Order ready to invoice
+        * `time_off_requested` - Time off requested
+        * `time_off_decided` - Time off decided
+        * `expense_submitted` - Expense submitted
+        * `expense_decided` - Expense decided
+        * `expense_reimbursed` - Expense reimbursed
+        * `payslip_confirmed` - Payslip confirmed
+        * `payslip_paid` - Payslip paid
     Lead:
       type: object
       properties:
@@ -5557,6 +6815,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Application'
+    PaginatedAttendanceList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Attendance'
     PaginatedAuditLogList:
       type: object
       required:
@@ -5695,6 +6976,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Employee'
+    PaginatedExpenseList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Expense'
     PaginatedFinanceOrderList:
       type: object
       required:
@@ -5856,6 +7160,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Payment'
+    PaginatedPayslipList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Payslip'
     PaginatedPermissionList:
       type: object
       required:
@@ -6017,6 +7344,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Tax'
+    PaginatedTimeOffList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/TimeOff'
     PaginatedTimesheetList:
       type: object
       required:
@@ -6192,6 +7542,125 @@ components:
         * `confirmed` - Confirmed
         * `reconciled` - Reconciled
         * `rejected` - Rejected
+    Payslip:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        employee:
+          type: string
+          format: uuid
+        employee_number:
+          type: string
+          readOnly: true
+        employee_name:
+          type: string
+          readOnly: true
+        branch_name:
+          type: string
+          readOnly: true
+        period:
+          type: string
+          format: date
+        currency:
+          type: string
+          readOnly: true
+        base_salary:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+        allowances:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        deductions:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        working_days:
+          type: integer
+          readOnly: true
+        unpaid_leave_days:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,1})?$
+          readOnly: true
+        unpaid_leave_deduction:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+        net_pay:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/PayslipStatusEnum'
+          readOnly: true
+        notes:
+          type: string
+        confirmed_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        confirmed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        paid_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        paid_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        payment_reference:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - base_salary
+      - branch_name
+      - confirmed_at
+      - confirmed_by
+      - created_at
+      - currency
+      - employee
+      - employee_name
+      - employee_number
+      - id
+      - net_pay
+      - paid_at
+      - paid_by
+      - payment_reference
+      - period
+      - status
+      - unpaid_leave_days
+      - unpaid_leave_deduction
+      - working_days
+    PayslipStatusEnum:
+      enum:
+      - draft
+      - confirmed
+      - paid
+      type: string
+      description: |-
+        * `draft` - Draft
+        * `confirmed` - Confirmed
+        * `paid` - Paid
     Permission:
       type: object
       properties:
@@ -6839,6 +8308,90 @@ components:
       - name
       - rate
       - updated_at
+    TimeOff:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        employee:
+          type: string
+          format: uuid
+          readOnly: true
+        employee_name:
+          type: string
+          readOnly: true
+        type:
+          $ref: '#/components/schemas/TypeEnum'
+        type_label:
+          type: string
+          readOnly: true
+        start_date:
+          type: string
+          format: date
+        end_date:
+          type: string
+          format: date
+        days:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,1})?$
+          readOnly: true
+        reason:
+          type: string
+        status:
+          allOf:
+          - $ref: '#/components/schemas/TimeOffStatusEnum'
+          readOnly: true
+        decided_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        decided_by_name:
+          type: string
+          readOnly: true
+        decided_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        decision_reason:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - days
+      - decided_at
+      - decided_by
+      - decided_by_name
+      - decision_reason
+      - employee
+      - employee_name
+      - end_date
+      - id
+      - reason
+      - start_date
+      - status
+      - type
+      - type_label
+    TimeOffStatusEnum:
+      enum:
+      - pending
+      - approved
+      - rejected
+      - cancelled
+      type: string
+      description: |-
+        * `pending` - Pending
+        * `approved` - Approved
+        * `rejected` - Rejected
+        * `cancelled` - Cancelled
     Timesheet:
       type: object
       properties:
@@ -6969,6 +8522,18 @@ components:
       required:
       - access
       - refresh
+    TypeEnum:
+      enum:
+      - annual
+      - sick
+      - unpaid
+      - other
+      type: string
+      description: |-
+        * `annual` - Annual
+        * `sick` - Sick
+        * `unpaid` - Unpaid
+        * `other` - Other
     UnitEnum:
       enum:
       - hours

@@ -22,6 +22,11 @@ READ = {
     V + "permissions/": ADMIN,
     V + "employees/": ALL,
     V + "departments/": ALL,
+    V + "attendance/": ALL,                   # everyone sees their own records; HR sees the branch
+    V + "attendance/summary/": {"super_admin", "hr"},
+    V + "time-off/": ALL,
+    V + "expenses/": ALL,
+    V + "payslips/": ALL,
     V + "vacancies/": {"super_admin", "hr"},
     V + "candidates/": {"super_admin", "hr"},
     V + "recruitment-applications/": {"super_admin", "hr"},
@@ -57,6 +62,10 @@ WRITE = {
     V + "roles/": ADMIN,
     V + "employees/": {"super_admin", "hr"},
     V + "departments/": {"super_admin", "hr"},
+    V + "time-off/": ALL,                     # validation first; a request needs an employee profile
+    V + "expenses/": ALL,
+    V + "payslips/": {"super_admin", "hr"},
+    V + "payslips/generate/": {"super_admin", "hr"},
     V + "vacancies/": {"super_admin", "hr"},
     V + "candidates/": {"super_admin", "hr"},
     V + "recruitment-applications/": {"super_admin", "hr"},

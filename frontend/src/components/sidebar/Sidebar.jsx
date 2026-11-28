@@ -17,7 +17,7 @@ export default function Sidebar({ open, onNavigate }) {
   const [toggled, setToggled] = useState({});            // groups the user opened or closed by hand
   const activeGroup = screenFor(pathname)?.group;
 
-  const visible = SCREENS.filter((s) => inNav(s, hasRole));
+  const visible = SCREENS.filter((s) => inNav(s, hasRole, user));
   const topLevel = visible.filter((s) => !s.group);
   const groups = [];
   visible.filter((s) => s.group).forEach((s) => {
@@ -33,13 +33,16 @@ export default function Sidebar({ open, onNavigate }) {
     <aside className={`sidebar ${open ? "open" : ""}`} aria-label="Main navigation">
       <div className="sidebar-brand"><Logo className="sidebar-logo" height={40} /></div>
       <nav>
-        {topLevel.map((s) => (
-          <NavLink key={s.path} to={s.path} onClick={onNavigate}
-                   className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>
-            <LayoutDashboard size={18} aria-hidden="true" />
-            <span>{s.label}</span>
-          </NavLink>
-        ))}
+        {topLevel.map((s) => {
+          const Icon = s.icon ?? LayoutDashboard;
+          return (
+            <NavLink key={s.path} to={s.path} onClick={onNavigate}
+                     className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>
+              <Icon size={18} aria-hidden="true" />
+              <span>{s.label}</span>
+            </NavLink>
+          );
+        })}
         {groups.map((g) => {
           const GroupIcon = GROUP_ICONS[g.name] ?? Layers;
           const expanded = isOpen(g.name);

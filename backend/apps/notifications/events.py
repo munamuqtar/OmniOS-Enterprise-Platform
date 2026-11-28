@@ -67,3 +67,61 @@ def order_handed_over(order, project, finance_order, actor):
            f"Take over project {project.name} from the hand-over list.", actor, project, order.branch_id)
     notify(_finance_users(order.branch_id), "order_to_invoice", f"Order {finance_order.number} is ready to invoice",
            f"Total {order.total} {order.currency} for {order.client.name}.", actor, finance_order, order.branch_id)
+
+
+# ---- HR ----
+
+def _hr_users(branch_id):
+    return _role_users("hr", branch_id)
+
+
+def time_off_requested(req, actor):
+    emp = req.employee
+    notify([*_hr_users(emp.branch_id), emp.branch.manager], "time_off_requested",
+           f"Time off request from {emp.first_name} {emp.last_name}",
+           f"{req.get_type_display()} leave, {req.start_date} to {req.end_date} ({req.days} day(s)).", actor, req, emp.branch_id)
+
+
+def time_off_decided(req, actor):
+    verb = "approved" if req.status == "approved" else "rejected"
+    msg = f"{req.get_type_display()} leave from {req.start_date} to {req.end_date} was {verb}."
+    if req.decision_reason:
+        msg += f" {req.decision_reason}"
+    notify([req.employee.user], "time_off_decided", f"Time off {verb}", msg, actor, req, req.employee.branch_id)
+
+
+def expense_submitted(exp, actor):
+    emp = exp.employee
+    who = [exp.project.manager] if exp.project_id else list(_hr_users(emp.branch_id))
+    notify(who, "expense_submitted", f"Expense to approve: {exp.amount} {exp.currency}",
+           f"{emp.first_name} {emp.last_name}: {exp.description}", actor, exp, emp.branch_id)
+
+
+def expense_decided(exp, actor):
+    emp = exp.employee
+    verb = "approved" if exp.status == "approved" else "rejected"
+    msg = f"{exp.description} ({exp.amount} {exp.currency}) was {verb}."
+    if exp.reject_reason:
+        msg += f" Reason: {exp.reject_reason}"
+    notify([emp.user], "expense_decided", f"Expense {verb}", msg, actor, exp, emp.branch_id)
+    if exp.status == "approved":
+        notify(_finance_users(emp.branch_id), "expense_decided", "Expense ready to reimburse",
+               f"{emp.first_name} {emp.last_name}: {exp.amount} {exp.currency}.", actor, exp, emp.branch_id)
+
+
+def expense_reimbursed(exp, actor):
+    notify([exp.employee.user], "expense_reimbursed", "Expense reimbursed",
+           f"{exp.amount} {exp.currency} for {exp.description}, reference {exp.reimbursement_reference}.",
+           actor, exp, exp.employee.branch_id)
+
+
+def payslip_confirmed(slip, actor):
+    emp = slip.employee
+    notify(_finance_users(emp.branch_id), "payslip_confirmed", f"Payslip ready to pay: {emp.first_name} {emp.last_name}",
+           f"{slip.period:%B %Y}, net {slip.net_pay} {slip.currency}.", actor, slip, emp.branch_id)
+
+
+def payslip_paid(slip, actor):
+    notify([slip.employee.user], "payslip_paid", f"Your payslip for {slip.period:%B %Y} was paid",
+           f"Net pay {slip.net_pay} {slip.currency}, reference {slip.payment_reference}.", actor, slip,
+           slip.employee.branch_id)

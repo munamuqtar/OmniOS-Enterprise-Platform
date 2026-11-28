@@ -5,7 +5,8 @@ from .services import snapshot, record
 AUDITED = {
     "organizations.Organization": "organizations", "branches.Branch": "branches",
     "accounts.User": "accounts", "accounts.UserRole": "accounts", "accounts.UserBranch": "accounts",
-    "hr.Department": "hr", "hr.Employee": "hr",
+    "hr.Department": "hr", "hr.Employee": "hr", "hr.Attendance": "hr", "hr.TimeOffRequest": "hr",
+    "hr.Expense": "hr", "hr.Payslip": "hr",
     "recruitment.JobVacancy": "recruitment", "recruitment.Candidate": "recruitment",
     "recruitment.RecruitmentApplication": "recruitment",
     "crm.Lead": "crm", "crm.Client": "crm", "crm.Opportunity": "crm",
