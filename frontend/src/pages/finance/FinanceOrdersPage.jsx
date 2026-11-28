@@ -7,6 +7,7 @@ import { useBranchOptions } from "../../hooks/useBranchOptions";
 import { useFormState } from "../../hooks/useFormState";
 import { usePaginatedList } from "../../hooks/usePaginatedList";
 import { firstError, parseApiError } from "../../utils/errors";
+import { useAuth } from "../../app/providers/auth-context";
 import { formatDate, formatMoney, todayIso } from "../../utils/format";
 import PageHeader from "../../components/common/PageHeader";
 import StatusBadge from "../../components/common/StatusBadge";
@@ -50,6 +51,8 @@ export default function FinanceOrdersPage() {
   const branches = useBranchOptions();
   const navigate = useNavigate();
   const [invoicing, setInvoicing] = useState(null);
+  const { hasRole } = useAuth();
+  const canInvoice = hasRole("finance");          // Finance-department employees read only
   const columns = [
     { key: "number", header: "Order" },
     { key: "client_name", header: "Customer" },
@@ -58,7 +61,7 @@ export default function FinanceOrdersPage() {
     { key: "created_at", header: "Received", render: (r) => formatDate(r.created_at) },
     { key: "total", header: "Total", render: (r) => formatMoney(r.total, r.currency) },
     { key: "status", header: "Status", render: (r) => <StatusBadge status={r.status} /> },
-    { key: "actions", header: "", render: (r) => r.status === "to_invoice" ? (
+    { key: "actions", header: "", render: (r) => r.status === "to_invoice" ? (canInvoice &&
       <button className="btn btn-primary" onClick={(e) => { e.stopPropagation(); setInvoicing(r); }}>Create invoice</button>
     ) : r.invoice && (
       <button className="btn btn-ghost" onClick={(e) => { e.stopPropagation(); navigate(`/finance/invoices/${r.invoice.id}`); }}>{r.invoice.invoice_number}</button>
