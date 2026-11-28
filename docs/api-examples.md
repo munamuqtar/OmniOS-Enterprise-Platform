@@ -9,10 +9,10 @@ API=https://localhost/api/v1
 login() { curl -sk "$API/auth/login/" -H 'Content-Type: application/json' \
             -d "{\"username\":\"$1\",\"password\":\"OmniOS#Demo2026\"}" | python3 -c 'import sys,json;print(json.load(sys.stdin)["data"]["access"])'; }
 SALES=$(login sales); MANAGER=$(login sales_manager); FIN=$(login finance); PM=$(login pm); HR=$(login hr)
+sleep 60; ADMIN=$(login admin)     # the login limit is 5 attempts per minute per visitor
 H() { echo "Authorization: Bearer $1"; }
 ```
 
-The login endpoint allows 5 attempts per minute per visitor.
 
 ## CRM kanban
 
@@ -69,6 +69,7 @@ curl -sk "$API/quotes/" -H "$(H $SALES)" -H 'Content-Type: application/json' -d 
   "items": [{"description": "Courier tracking app", "quantity": "1", "unit": "pieces", "unit_price": "2400"}]}'
 #  A duplicate in the branch answers 400 with errors.new_customer.email (or .name) and errors.existing_customer {id, name, email}
 
+curl -sk "$API/quotes/?salesperson=$SALES_USER_ID" -H "$(H $MANAGER)"   # the Sales Manager filters the team's quotations
 curl -sk -X POST "$API/quotes/$QUOTE/submit/"  -H "$(H $SALES)"      # Waiting approval
 curl -sk -X POST "$API/quotes/$QUOTE/approve/" -H "$(H $MANAGER)"    # Confirmed: order, project, finance order
 
@@ -90,12 +91,28 @@ curl -sk -X POST "$API/payments/$PAYMENT/reconcile/" -H "$(H $FIN)"
 
 The timesheet path still works: `GET /invoices/billable/?project=…` then `POST /invoices/` with `timesheet_ids` and `hourly_rate`.
 
+## Users and roles
+
+```bash
+# Super Admin: any of the six roles. An Employee needs a department and one branch.
+curl -sk "$API/users/" -H "$(H $ADMIN)" -H 'Content-Type: application/json' -d '{
+  "username": "sm_new", "email": "sm.new@horizon.test", "password": "Sm!Initial2026x",
+  "role_codes": ["sales_manager"], "branch_ids": ["'$BRANCH'"]}'
+curl -sk "$API/users/" -H "$(H $ADMIN)" -H 'Content-Type: application/json' -d '{
+  "username": "sagal", "email": "sagal@horizon.test", "password": "Sagal!Initial2026",
+  "role_codes": ["employee"], "work_department": "sales", "branch_ids": ["'$BRANCH'"]}'
+# HR asking for another role answers 403 with a field error:
+#   {"success": false, "message": "You are not allowed to do this.", "errors": {"role_codes": ["HR can only create users with the Employee role."]}}
+curl -sk "$API/auth/me/" -H "$(H $SALES)"      # "roles": ["employee"], "work_department": "sales", "access": ["employee", "sales"]
+curl -sk "$API/employees/?work_department=project&status=active" -H "$(H $HR)"
+```
+
 ## HR: employee with a login
 
 ```bash
 curl -sk "$API/employees/" -H "$(H $HR)" -H 'Content-Type: application/json' -d '{
   "full_name": "Hawa Ali", "email": "hawa@horizon.test", "phone": "+252 61 7", "branch": "'$BRANCH'",
-  "hire_date": "2026-01-05", "position": "Analyst", "salary": "1800",
+  "hire_date": "2026-01-05", "position": "Analyst", "salary": "1800", "work_department": "finance",
   "work_start": "08:00", "work_end": "16:00", "hours_per_day": "8", "working_days": [0,1,2,3,4],
   "username": "hawa", "password": "Hawa!Initial2026"}'
 # A duplicate username, an email already used by a login, or a weak password answers 400 with

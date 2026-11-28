@@ -8,7 +8,9 @@ from apps.branches.models import Branch
 from apps.core.testing import make_user, api_client
 from apps.organizations.models import Organization
 
-ROLES = ["super_admin", "hr", "sales_manager", "sales", "finance", "project_manager", "employee"]
+# "sales", "project_employee" and "finance_employee" are Employees of those departments (see core.testing).
+ROLES = ["super_admin", "hr", "sales_manager", "sales", "finance", "project_manager", "employee", "project_employee",
+         "finance_employee"]
 ALL = set(ROLES)
 ADMIN = {"super_admin"}
 V = "/api/v1/"
@@ -36,15 +38,15 @@ READ = {
     V + "quotes/": {"super_admin", "sales", "sales_manager", "finance"},
     V + "taxes/": {"super_admin", "sales", "sales_manager"},
     V + "sales-orders/": {"super_admin", "sales", "sales_manager", "finance", "project_manager"},
-    V + "finance-orders/": {"super_admin", "finance"},
+    V + "finance-orders/": {"super_admin", "finance", "finance_employee"},
     V + "projects/handovers/": {"super_admin", "project_manager"},
     V + "opportunities/board/": {"super_admin", "sales", "sales_manager"},
     V + "activities/": {"super_admin", "sales", "sales_manager"},
-    V + "projects/": {"super_admin", "project_manager", "sales", "sales_manager", "finance", "employee"},
-    V + "tasks/": {"super_admin", "project_manager", "sales", "sales_manager", "employee"},
-    V + "timesheets/": {"super_admin", "hr", "finance", "project_manager", "employee", "sales"},
-    V + "invoices/": {"super_admin", "finance", "sales_manager", "project_manager"},
-    V + "payments/": {"super_admin", "finance"},
+    V + "projects/": {"super_admin", "project_manager", "sales", "sales_manager", "finance", "employee", "project_employee", "finance_employee"},
+    V + "tasks/": {"super_admin", "project_manager", "sales", "sales_manager", "employee", "project_employee", "finance_employee"},
+    V + "timesheets/": {"super_admin", "hr", "finance", "project_manager", "employee", "sales", "project_employee", "finance_employee"},
+    V + "invoices/": {"super_admin", "finance", "sales_manager", "project_manager", "finance_employee"},
+    V + "payments/": {"super_admin", "finance", "finance_employee"},
     V + "audit-logs/": {"super_admin", "hr", "finance", "project_manager"},
     V + "notifications/": ALL,
     V + "auth/me/": ALL,
@@ -52,7 +54,7 @@ READ = {
     V + "dashboard/hr/": {"super_admin", "hr"},
     V + "dashboard/sales/": {"super_admin", "sales", "sales_manager"},
     V + "dashboard/projects/": {"super_admin", "project_manager"},
-    V + "dashboard/finance/": {"super_admin", "finance"},
+    V + "dashboard/finance/": {"super_admin", "finance", "finance_employee"},
 }
 
 # Roles allowed to CREATE records. Everyone else must get 403.
@@ -78,7 +80,7 @@ WRITE = {
     V + "activities/": {"super_admin", "sales", "sales_manager"},
     V + "projects/": {"super_admin", "project_manager"},
     V + "tasks/": {"super_admin", "project_manager"},
-    V + "timesheets/": {"super_admin", "employee", "project_manager", "sales"},
+    V + "timesheets/": {"super_admin", "employee", "project_manager", "sales", "project_employee", "finance_employee"},
     V + "invoices/": {"super_admin", "finance"},
     V + "payments/": {"super_admin", "finance"},
 }

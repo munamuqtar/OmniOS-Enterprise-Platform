@@ -47,12 +47,15 @@ import PayrollPage from "../pages/hr/PayrollPage";
 // roles: who may open the route (null = any signed-in user, [] = Super Admin only, ["hr"] = HR and Super Admin).
 // navRoles: who sees it in the sidebar, when that is narrower than who may open it from a link.
 // exactRoles: sidebar only for users who really hold one of these roles (Super Admin does not see "My ..." pages).
+// departments: sidebar only for employees of these departments (sales, finance, project, hr, other).
+// The roles also accept the work areas from the server: "sales" (Sales Manager and Sales employees),
+// "project_team" and "finance_team" (Project and Finance employees).
 const MINE = ["employee"];
 export const SCREENS = [
   { label: "Dashboard", path: "/dashboard", group: "", roles: null, element: <DashboardPage /> },
   { label: "My profile", path: "/me/profile", group: "", roles: null, exactRoles: MINE, icon: User, element: <MyProfilePage /> },
-  { label: "My tasks", path: "/my/tasks", group: "", roles: ["employee"], exactRoles: MINE, icon: ListChecks, element: <TasksPage /> },
-  { label: "My timesheets", path: "/my/timesheets", group: "", roles: ["employee"], exactRoles: MINE, icon: Clock, element: <TimesheetsPage /> },
+  { label: "My tasks", path: "/my/tasks", group: "", roles: ["employee"], exactRoles: MINE, departments: ["project"], icon: ListChecks, element: <TasksPage /> },
+  { label: "My timesheets", path: "/my/timesheets", group: "", roles: ["employee"], exactRoles: MINE, departments: ["project"], icon: Clock, element: <TimesheetsPage /> },
   { label: "My attendance", path: "/me/attendance", group: "", roles: null, exactRoles: MINE, icon: CalendarCheck, element: <MyAttendancePage /> },
   { label: "My time off", path: "/me/time-off", group: "", roles: null, exactRoles: MINE, icon: Plane, element: <MyTimeOffPage /> },
   { label: "My expenses", path: "/me/expenses", group: "", roles: null, exactRoles: MINE, icon: Receipt, element: <MyExpensesPage /> },
@@ -78,9 +81,9 @@ export const SCREENS = [
   { label: "Tasks", path: "/tasks", group: "Projects", roles: ["project_manager", "sales", "employee"], navRoles: ["project_manager"], element: <TasksPage /> },
   { label: "Timesheets", path: "/timesheets", group: "Projects", roles: ["employee", "project_manager", "hr", "finance"], navRoles: ["project_manager"], element: <TimesheetsPage /> },
 
-  { label: "Orders", path: "/finance/orders", group: "Finance", roles: ["finance"], element: <FinanceOrdersPage /> },
-  { label: "Invoices", path: "/finance/invoices", group: "Finance", roles: ["finance", "sales", "project_manager"], navRoles: ["finance"], element: <InvoicesPage /> },
-  { label: "Payments", path: "/finance/payments", group: "Finance", roles: ["finance"], element: <PaymentsPage /> },
+  { label: "Orders", path: "/finance/orders", group: "Finance", roles: ["finance", "finance_team"], element: <FinanceOrdersPage /> },
+  { label: "Invoices", path: "/finance/invoices", group: "Finance", roles: ["finance", "finance_team", "sales_manager", "project_manager"], navRoles: ["finance", "finance_team"], element: <InvoicesPage /> },
+  { label: "Payments", path: "/finance/payments", group: "Finance", roles: ["finance", "finance_team"], element: <PaymentsPage /> },
   { label: "Expenses", path: "/finance/expenses", group: "Finance", roles: ["finance"], element: <ExpensesPage mode="finance" /> },
   { label: "Payroll", path: "/finance/payroll", group: "Finance", roles: ["finance"], element: <PayrollPage mode="finance" /> },
 
@@ -103,7 +106,7 @@ export const EXTRA_ROUTES = [
   { path: "/sales/quotations/:id", roles: ["sales", "finance"], element: <QuoteDetailPage /> },
   { path: "/projects/:id", roles: ["project_manager", "sales", "finance", "employee"], element: <ProjectDetailPage /> },
   { path: "/finance/invoices/new", roles: ["finance"], element: <InvoiceFormPage /> },
-  { path: "/finance/invoices/:id", roles: ["finance", "sales", "project_manager"], element: <InvoiceDetailPage /> },
+  { path: "/finance/invoices/:id", roles: ["finance", "finance_team", "sales_manager", "project_manager"], element: <InvoiceDetailPage /> },
   { path: "/hr/employees/:id", roles: null, element: <EmployeeDetailPage /> },
   { path: "/hr/recruitment/applications/:id", roles: ["hr"], element: <ApplicationDetailPage /> },
   { path: "/hr/recruitment/candidates/:id", roles: ["hr"], element: <CandidateDetailPage /> },
@@ -111,6 +114,7 @@ export const EXTRA_ROUTES = [
 
 /** Sidebar visibility: exactRoles, else navRoles, else the route roles. Super Admin passes navRoles and roles. */
 export const inNav = (s, hasRole, user) => {
+  if (s.departments && !s.departments.includes(user?.work_department)) return false;
   if (s.exactRoles) return s.exactRoles.some((r) => user?.roles?.includes(r));
   return s.navRoles ? hasRole(...s.navRoles) : !s.roles || hasRole(...s.roles);
 };

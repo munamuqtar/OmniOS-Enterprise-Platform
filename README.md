@@ -18,7 +18,7 @@ A multi-branch enterprise management platform, built for the OmniTeckno Individu
 
 ## 1. What the system does
 
-Six roles (Super Admin, HR, Sales, Finance, Project Manager, Employee) work through one connected workflow:
+Six roles (Super Admin, HR, Sales Manager, Finance, Project Manager, Employee) work through one connected workflow. Every Employee belongs to a department (Sales, Finance, Project, HR or Other), and the department decides which work they do:
 
 **Opportunity (kanban) → approved → customer → quotation with branch taxes → manager confirmation → sales order + project hand-over + finance order → invoice → payment reconciliation**
 
@@ -159,19 +159,22 @@ python manage.py seed_demo                                    # fictional data a
 ```
 `seed_demo` builds its data through the same service functions as the API, so history, totals and statuses are consistent. It refuses to run when `DEBUG=False` unless you pass `--force`. Use it on demo systems only.
 
-Demo logins (password for all: `OmniOS#Demo2026`):
+Demo logins (password for all: `OmniOS#Demo2026`). Every branch has a Sales Manager, a Project Manager, Finance, HR and employees in the Sales, Finance and Project departments; Mogadishu has the most.
 
-| Username | Role | Branch |
+| Username | Role (department) | Branch |
 |---|---|---|
 | `admin` | Super Admin | all |
 | `hr` | HR | Mogadishu |
-| `sales` | Sales | Mogadishu |
-| `sales_manager` | Sales and branch manager (confirms quotations) | Mogadishu |
+| `sales_manager` | Sales Manager (confirms the team's quotations; branch manager for time off) | Mogadishu |
+| `sales`, `sales2` | Employee (Sales) | Mogadishu |
 | `finance` | Finance | Mogadishu |
+| `finance_clerk` | Employee (Finance, read only) | Mogadishu |
 | `pm` | Project Manager | Mogadishu |
-| `employee` | Employee | Mogadishu |
-| `sales_hargeisa` | Sales | Hargeisa (shows branch isolation) |
-| `sales_nairobi` | Sales | Nairobi (shows branch isolation) |
+| `employee` | Employee (Project) | Mogadishu |
+| `hr_hargeisa`, `sm_hargeisa`, `finance_hargeisa`, `pm_hargeisa` | HR, Sales Manager, Finance, Project Manager | Hargeisa |
+| `sales_hargeisa`, `clerk_hargeisa`, `dev_hargeisa` | Employees (Sales, Finance, Project) | Hargeisa |
+| `hr_nairobi`, `sm_nairobi`, `finance_nairobi`, `pm_nairobi` | HR, Sales Manager, Finance, Project Manager | Nairobi |
+| `sales_nairobi`, `clerk_nairobi`, `dev_nairobi` | Employees (Sales, Finance, Project) | Nairobi |
 
 The demo data fills every screen: two weeks of attendance with late and early days, time off and expenses in every status, activities on the kanban cards (some due today, one overdue, one done), star ratings, a quotation whose customer was created in the form, last month's payslips confirmed and mostly paid with an unpaid-leave deduction, this month's drafts, opportunities in every kanban column (and one lost), quotations in every status, three confirmed quotations with their orders (one waiting in Finance > Orders and in the PM hand-over list, one invoiced and partly paid), taxes for all three branches, and the timesheet-based project and invoices.
 
@@ -183,32 +186,36 @@ The demo data fills every screen: two weeks of attendance with late and early da
 
 ## 9. Roles and permissions
 
-Roles are permission templates. The backend checks role and branch on every request, and the screens only mirror those rules.
+There are six roles: **Super Admin, HR, Sales Manager, Finance, Project Manager and Employee**. Only a Super Admin creates users with the first five (Settings > Users). Employees are created by a Super Admin or by HR (HR creates the employee together with the login and gives them a department); HR cannot create any other role (403 with a field error). Every Employee has a department, which decides their work:
 
-| Area | Super Admin | HR | Sales | Finance | Project Manager | Employee |
-|---|---|---|---|---|---|---|
-| Organization, branches, users | Yes | – | – | – | – | – |
-| Employees and logins | Yes | Manage (own branches; Employee-role logins only) | Read | Read | Read | Own profile |
-| Salary fields | Yes | Yes | – | Yes | – | Own |
-| Attendance | Yes | All in branch, summary | Own | Own | Own | Own (check in/out) |
-| Time off | Yes | Approve (not own) | Own (branch manager approves) | Own | Own | Own |
-| Expenses | Yes | Approve non-project | Own | Reimburse | Approve own projects' | Own |
-| Payroll | Yes | Generate, edit, confirm | Own | Pay (simulated) | Own | Own (confirmed and paid) |
-| Recruitment | Yes | Yes | – | – | – | – |
-| Leads, opportunities (kanban), activities, stars | Yes | – | Yes | – | – | – |
-| Customers | Yes | – | Manage | Read | Read | – |
-| Taxes | Manage, all branches | – | Read active, own branch | – | – | – |
-| Quotations | Yes | – | Manage | Read | – | – |
-| Quotation confirmation | Yes | – | Branch manager | – | – | – |
-| Sales orders | Read | – | Read | Read | Read | – |
-| Finance orders, create invoice | Yes | – | – | Manage | – | – |
-| Projects | Yes | – | Read | Read | Manage | Assigned |
-| Project hand-overs, take over | Yes | – | – | – | Own branches | – |
-| Tasks | Yes | – | Read | – | Manage | Assigned (status) |
-| Timesheets | Yes | Read | – | Approved only | Review | Own |
-| Invoices | Yes | – | Read | Manage | Own projects | – |
-| Payments | Yes | – | – | Manage | – | – |
-| Audit logs | Yes | HR modules | – | Finance module | Project modules | – |
+- **Sales employees** work in CRM and Sales on **their own** opportunities (with activities and stars) and quotations; every quotation records its salesperson. The **Sales Manager** manages the Sales department of the branch: he sees the whole branch and confirms (or rejects with a reason) the employees' quotations. Nobody confirms their own; a Sales Manager's own quotations are confirmed by a Super Admin.
+- **Project employees** get tasks from the **Project Manager** of the branch (assignee, start, due date, estimated hours) and see only their own tasks and timesheets.
+- **Finance employees** read the branch's finance orders, invoices and payments; only the **Finance** role creates invoices, records and reconciles payments, reimburses expenses and pays payslips.
+
+The backend enforces all of this on every request (permission classes and querysets, by role, department and branch); the screens only mirror it.
+
+| Area | Super Admin | HR | Sales Manager | Sales employee | Finance | Finance employee | Project Manager | Project employee |
+|---|---|---|---|---|---|---|---|---|
+| Organization, branches, taxes | Yes | – | Taxes: read active, own branch | Taxes: read active, own branch | – | – | – | – |
+| Users with staff roles | Create, edit | – | – | – | – | – | – | – |
+| Employees and their logins | Yes | Create and manage, own branches (Employee role only) | Read | Own profile | Read | Own profile | Read | Own profile |
+| Salary fields | Yes | Yes | – | Own | Yes | Own | – | Own |
+| Attendance, time off, expenses, payslips (own) | Yes | All in branch | Own | Own | Own | Own | Own | Own |
+| Time-off decisions | Yes | Yes (not own) | As branch manager | – | – | – | – | – |
+| Expense approval / reimbursement | Yes | Approve non-project | – | – | Reimburse | – | Approve own projects' | – |
+| Payroll | Yes | Generate, edit, confirm | – | – | Pay (simulated) | – | – | – |
+| Recruitment | Yes | Yes | – | – | – | – | – | – |
+| Leads | Yes | – | Yes | Yes | – | – | – | – |
+| Opportunities, activities, stars | Yes | – | Whole branch | Own | – | – | – | – |
+| Customers | Yes | – | Manage | Manage | Read | – | Read | – |
+| Quotations | Yes | – | Whole branch | Own (salesperson) | Read | – | – | – |
+| Quotation confirmation | Yes (also a Sales Manager's own) | – | Employees' quotations of the branch | – | – | – | – | – |
+| Sales orders | Read | – | Whole branch | Own | Read | – | Read | – |
+| Finance orders, invoices, payments | Yes | – | Invoices: read | – | Manage | Read | Invoices of own projects | – |
+| Projects, hand-overs, tasks | Yes | – | Read | – | Projects: read | – | Manage the branch | Own tasks (status) |
+| Timesheets | Yes | Read | – | Own | Approved only | Own | Review | Own |
+| Dashboards | All | HR (headcount by department) | Sales: team pipeline, quotations to confirm | Sales: own figures | Finance | Finance (read) | Projects: tasks by employee, overdue | My work |
+| Audit logs | Yes | HR modules | – | – | Finance module | – | Project modules | – |
 
 ## 10. Security controls
 
@@ -229,10 +236,10 @@ Roles are permission templates. The backend checks role and branch on every requ
 ## 11. Testing
 
 ```bash
-cd backend && source venv/bin/activate && python manage.py test apps     # 222 backend tests
-cd frontend && npm test                                                   # 97 frontend tests
+cd backend && source venv/bin/activate && python manage.py test apps     # 255 backend tests
+cd frontend && npm test                                                   # 106 frontend tests
 ```
-Backend tests cover authentication, a permission matrix for every endpoint and role, branch isolation, lead qualification and conversion, quotation approval, project and task rules, timesheet review, invoice and payment rules, validation, audit, notifications, dashboards, two end-to-end tests that run the whole workflow through the API (lead to payment via timesheets, and kanban opportunity to confirmed quotation, order, project, finance order, invoice and reconciled payment), a data-migration test for the new opportunity stages, opportunity activities (permissions, branch isolation, validation, audit), the star rating (0 to 5, audit, board sort and filter), quotations with a new customer (success, rollback on invalid lines or a failure inside the transaction, duplicates), the HR rules (login created with the employee, attendance flags, time-off overlaps and balances, expense approval routing and protected receipts, payroll with unpaid leave, and acceptance scenario 5 end to end), and a test that `seed_demo` builds consistent data. Frontend tests cover login, role-based navigation (the exact menu of each role), the kanban board (drag and drop, stage menu, lost reason, server errors, stars, next activity), the star control (mouse and keyboard), the activities panel, the quotation customer combobox (search, create new, duplicate offer), route guards, forms and validation errors, loading and empty states, pagination and approval dialogs.
+Backend tests cover authentication, a permission matrix for every endpoint and every role and department (Sales Manager, Sales, Finance and Project employees), the Sales-role migration, who may create which role, branch isolation, lead qualification and conversion, quotation approval, project and task rules, timesheet review, invoice and payment rules, validation, audit, notifications, dashboards, two end-to-end tests that run the whole workflow through the API (lead to payment via timesheets, and kanban opportunity to confirmed quotation, order, project, finance order, invoice and reconciled payment), a data-migration test for the new opportunity stages, opportunity activities (permissions, branch isolation, validation, audit), the star rating (0 to 5, audit, board sort and filter), quotations with a new customer (success, rollback on invalid lines or a failure inside the transaction, duplicates), the HR rules (login created with the employee, attendance flags, time-off overlaps and balances, expense approval routing and protected receipts, payroll with unpaid leave, and acceptance scenario 5 end to end), and a test that `seed_demo` builds consistent data. Frontend tests cover login, role- and department-based navigation (the exact menu of each), the Users form and the department selector, the kanban board (drag and drop, stage menu, lost reason, server errors, stars, next activity), the star control (mouse and keyboard), the activities panel, the quotation customer combobox (search, create new, duplicate offer), route guards, forms and validation errors, loading and empty states, pagination and approval dialogs.
 
 ## 12. Branding and interface
 
@@ -257,7 +264,10 @@ The interface follows the OmniTeckno identity: the official logo on the login pa
 - Leave balances are per calendar year with fixed entitlements (Annual 21, Sick 10, Other 5 days; Unpaid has no limit and is deducted from pay). There is no carry-over, accrual or public-holiday calendar. Half days are not supported.
 - Payroll is a simulation: one monthly salary per employee, a daily rate of salary divided by that month's working days for unpaid leave, no taxes or social security, and "paid" moves no money. A payslip is recalculated when it is confirmed, so leave approved after the draft is included.
 - HR can reset the password of, and deactivate, only logins that have the Employee role alone, in its own branches. Other logins (HR, Sales, Finance, PM) are managed by a Super Admin.
-- A branch manager decides on time off from the Time off page (reachable at /hr/time-off); it is not in the Sales sidebar.
+- A branch manager decides on time off from the Time off page (reachable at /hr/time-off); it is not in the Sales sidebar. The branch manager (Branch.manager) is used only for time off; quotations are confirmed by any Sales Manager of the branch.
+- Each user has one role. The Employee role cannot be combined with other roles, and an Employee belongs to exactly one branch and one department. The department field is separate from the older organizational unit (Engineering, HR, ...), which is now shown as "Org. unit".
+- Finance-department employees are read only: they do not create invoices, record payments, reimburse expenses or pay payslips, and they do not see other people's payslips or expenses.
+- New tasks need a start date, a due date and estimated hours; tasks created before this change may have no estimate.
 - A hired candidate is not turned into an employee automatically. An interview time is set when the application moves to that stage and cannot be changed afterwards.
 - Organization and branch settings are managed through the company and branch screens; there is no separate global system-settings page. There is no self-service password reset (a Super Admin resets passwords, and HR resets Employee logins). A Super Admin cannot deactivate themselves or remove their own Super Admin role. Notifications are in-app only and refresh every 60 seconds.
 - Tokens are kept in browser storage, which would be exposed by an XSS flaw. A strict Content-Security-Policy reduces that risk.

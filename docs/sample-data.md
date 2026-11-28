@@ -8,21 +8,24 @@ docker compose run --rm backend python manage.py seed_demo --force
 
 ## Company, branches and logins
 
-Horizon Group Ltd with three branches: **Mogadishu** (MOG, branch manager `sales_manager`), **Hargeisa** (HGA) and **Nairobi** (NBO). Every login uses the password `OmniOS#Demo2026`.
+Horizon Group Ltd with three branches: **Mogadishu** (MOG), **Hargeisa** (HGA) and **Nairobi** (NBO). Each has a Sales Manager (also its branch manager for time off), a Project Manager, Finance, HR and employees in the Sales, Finance and Project departments; Mogadishu has the most people. Every login uses the password `OmniOS#Demo2026`.
 
-| Username | Role | Branch | Use it to see |
+| Username | Role (department) | Branch | Use it to see |
 |---|---|---|---|
-| `admin` | Super Admin | all | Everything, Settings > Taxes, all three branches |
-| `hr` | HR | Mogadishu | Employees, Attendance, Time off, Expenses, Payroll, Recruitment |
-| `sales` | Sales | Mogadishu | The kanban, quotations, orders, customers |
-| `sales_manager` | Sales, branch manager | Mogadishu | Confirming quotations; deciding time off |
+| `admin` | Super Admin | all | Everything, Settings > Users and Taxes, all three branches; confirms Sales Managers' own quotations |
+| `hr` | HR | Mogadishu | Employees (filter by department), Attendance, Time off, Expenses, Payroll, Recruitment |
+| `sales_manager` | Sales Manager | Mogadishu | The team's pipeline and quotations, confirming them; time off as branch manager |
+| `sales`, `sales2` | Employee (Sales) | Mogadishu | Own opportunities, activities and quotations |
 | `finance` | Finance | Mogadishu | Orders to invoice, invoices, payments, reimbursements, paying payslips |
-| `pm` | Project Manager | Mogadishu | Hand-overs, projects, tasks, timesheet review, project expenses |
-| `employee` | Employee | Mogadishu | The self-service menu |
-| `sales_hargeisa` | Sales | Hargeisa | Branch isolation: none of Mogadishu's data |
-| `sales_nairobi` | Sales | Nairobi | Branch isolation |
+| `finance_clerk` | Employee (Finance) | Mogadishu | The same finance screens, read only |
+| `pm` | Project Manager | Mogadishu | Hand-overs, projects, task assignment, timesheet review, project expenses |
+| `employee` | Employee (Project) | Mogadishu | My tasks (with dates and estimated hours), timesheets and the self-service menu |
+| `hr_hargeisa`, `sm_hargeisa`, `finance_hargeisa`, `pm_hargeisa` | HR, Sales Manager, Finance, PM | Hargeisa | Branch isolation; `sm_hargeisa` confirmed the Hargeisa quotation and `pm_hargeisa` runs its project |
+| `sales_hargeisa`, `clerk_hargeisa`, `dev_hargeisa` | Employees (Sales, Finance, Project) | Hargeisa | Department menus in another branch |
+| `hr_nairobi`, `sm_nairobi`, `finance_nairobi`, `pm_nairobi` | HR, Sales Manager, Finance, PM | Nairobi | Branch isolation |
+| `sales_nairobi`, `clerk_nairobi`, `dev_nairobi` | Employees (Sales, Finance, Project) | Nairobi | Department menus in another branch |
 
-Each of these users also has an employee profile (with a salary and working hours), plus one developer without a login (`Deeq Abdi`, a six-day week).
+Each of these users also has an employee record (department, salary and working hours), plus one Project developer without a login (`Deeq Abdi`, a six-day week).
 
 ## Taxes
 
