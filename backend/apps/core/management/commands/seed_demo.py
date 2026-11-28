@@ -3,6 +3,7 @@ from decimal import Decimal
 from django.conf import settings
 from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
+from django.db import transaction
 from django.utils import timezone
 from apps.access_control.models import Role
 from apps.accounts.models import User, UserRole, UserBranch
@@ -10,6 +11,7 @@ from apps.branches.models import Branch
 from apps.crm import services as crm
 from apps.crm.models import Lead, Opportunity
 from apps.finance import services as fin
+from apps.finance.models import FinanceOrder
 from apps.hr.models import Department, Employee
 from apps.organizations.models import Organization
 from apps.projects import services as proj
@@ -17,13 +19,17 @@ from apps.projects.models import Project, Task
 from apps.recruitment import services as rec
 from apps.recruitment.models import Candidate, JobVacancy, RecruitmentApplication
 from apps.sales import services as sales
+from apps.sales.models import Quote, Tax
 from apps.timesheets import services as tsv
 from apps.timesheets.models import Timesheet
 
 TODAY = datetime.date.today()
+D = Decimal
+
 
 def d(n):
     return TODAY + datetime.timedelta(days=n)
+
 
 class Command(BaseCommand):
     help = "Create fictional demo data and one login per role (development and demo servers only)"
@@ -39,102 +45,170 @@ class Command(BaseCommand):
             self.stdout.write("Demo data already exists. Use a fresh database to seed again.")
             return
         call_command("seed_roles")
-        pw = opts["password"]
+        with transaction.atomic():
+            users = self.seed(opts["password"])
+        self.stdout.write(self.style.SUCCESS("Demo data created."))
+        self.stdout.write(f"\nPassword for every account: {opts['password']}\n")
+        for u in users:
+            roles = ", ".join(sorted(u.role_codes))
+            branches = ", ".join(b.name for b in u.branches.all()) or "all"
+            self.stdout.write(f"  {u.username:<16} {roles:<28} {branches}")
 
-        org = Organization.objects.create(name="Horizon Group Ltd", company_code="HZN",
-                                          email="info@horizon.example", phone="+000 111 2222",
-                                          address="1 Example Street, Sample City")
-        hq = Branch.objects.create(organization=org, name="Head Office", branch_code="HQ", email="hq@horizon.example")
-        east = Branch.objects.create(organization=org, name="East Branch", branch_code="EAST", email="east@horizon.example")
+    # ------------------------------------------------------------------ helpers
 
-        def mk(username, role, branches, first, last):
-            u = User.objects.create_user(username=username, email=f"{username}@omnios.test", password=pw,
-                                         first_name=first, last_name=last)
-            UserRole.objects.create(user=u, role=Role.objects.get(code=role))
-            for b in branches:
-                UserBranch.objects.create(user=u, branch=b)
-            return u
+    def mk(self, username, role, branches, first, last):
+        u = User.objects.create_user(username=username, email=f"{username}@omnios.test", password=self.pw,
+                                     first_name=first, last_name=last)
+        UserRole.objects.create(user=u, role=Role.objects.get(code=role))
+        for b in branches:
+            UserBranch.objects.create(user=u, branch=b)
+        return u
 
-        admin = mk("admin", "super_admin", [], "Amina", "Admin")
-        hr = mk("hr", "hr", [hq], "Hodan", "Hassan")
-        seller = mk("sales", "sales", [hq], "Samir", "Sales")
-        manager = mk("sales_manager", "sales", [hq], "Mariam", "Manager")
-        finance = mk("finance", "finance", [hq], "Farah", "Finance")
-        pm = mk("pm", "project_manager", [hq], "Pavel", "Project")
-        employee = mk("employee", "employee", [hq], "Eman", "Employee")
-        sales_east = mk("sales_east", "sales", [east], "Ebo", "East")
-        hq.manager = manager
-        hq.save()
+    def opportunity(self, name, contact, email, phone, revenue, branch, owner, to_stage="new", lost=""):
+        opp = Opportunity.objects.create(name=name, contact_name=contact, contact_email=email, contact_phone=phone,
+                                         expected_revenue=D(revenue), branch=branch, owner=owner, created_by=owner)
+        for stage in crm.OPEN_STAGES[1:crm.OPEN_STAGES.index(to_stage) + 1] if to_stage != "lost" else []:
+            opp = crm.change_opp_stage(opp, stage, owner)
+        if to_stage == "lost":
+            opp = crm.change_opp_stage(opp, "lost", owner, lost)
+        return opp
+
+    def quote(self, seller, branch, client, lines, opportunity=None, valid=30):
+        items = [{"description": t, "quantity": D(q), "unit": u, "unit_price": D(p), "tax": tax}
+                 for t, q, u, p, tax in lines]
+        return sales.create_quote(seller, items, client=client, branch=branch, opportunity=opportunity,
+                                  valid_until=d(valid), currency="USD", payment_terms="30 days")
+
+    # ------------------------------------------------------------------ data
+
+    def seed(self, pw):
+        self.pw = pw
+        org = Organization.objects.create(name="Horizon Group Ltd", company_code="HZN", email="info@horizon.example",
+                                          phone="+252 61 000 0000", address="Maka Al Mukarama Road, Mogadishu")
+        mog = Branch.objects.create(organization=org, name="Mogadishu", branch_code="MOG", email="mogadishu@horizon.example",
+                                    phone="+252 61 000 0001", address="Maka Al Mukarama Road, Mogadishu")
+        hga = Branch.objects.create(organization=org, name="Hargeisa", branch_code="HGA", email="hargeisa@horizon.example",
+                                    phone="+252 63 000 0001", address="Independence Avenue, Hargeisa")
+        nbo = Branch.objects.create(organization=org, name="Nairobi", branch_code="NBO", email="nairobi@horizon.example",
+                                    phone="+254 20 000 0001", address="Westlands, Nairobi")
+
+        admin = self.mk("admin", "super_admin", [], "Amina", "Admin")
+        hr = self.mk("hr", "hr", [mog], "Hodan", "Hassan")
+        seller = self.mk("sales", "sales", [mog], "Samir", "Sales")
+        manager = self.mk("sales_manager", "sales", [mog], "Mariam", "Manager")
+        finance = self.mk("finance", "finance", [mog], "Farah", "Finance")
+        pm = self.mk("pm", "project_manager", [mog], "Pavel", "Project")
+        employee = self.mk("employee", "employee", [mog], "Eman", "Employee")
+        sales_hga = self.mk("sales_hargeisa", "sales", [hga], "Hamza", "Hargeisa")
+        sales_nbo = self.mk("sales_nairobi", "sales", [nbo], "Njeri", "Nairobi")
+        mog.manager = manager
+        mog.save()
+
+        # ---- taxes per branch (Super Admin) ----
+        vat_mog = Tax.objects.create(name="VAT", rate=D("5"), branch=mog)
+        svc_mog = Tax.objects.create(name="Service tax", rate=D("10"), branch=mog)
+        Tax.objects.create(name="Old levy", rate=D("2"), branch=mog, active=False)
+        vat_hga = Tax.objects.create(name="Sales tax", rate=D("5"), branch=hga)
+        vat_nbo = Tax.objects.create(name="VAT", rate=D("16"), branch=nbo)
 
         # ---- HR ----
         eng = Department.objects.create(organization=org, name="Engineering", code="ENG")
         hrd = Department.objects.create(organization=org, name="Human Resources", code="HR")
-        Department.objects.create(organization=org, name="Sales", code="SAL")
-        Department.objects.create(organization=org, name="Finance", code="FIN")
-        staff = [(hr, hrd, "HR Officer"), (seller, None, "Account Executive"), (manager, None, "Sales Manager"),
-                 (finance, None, "Accountant"), (pm, eng, "Project Manager"), (employee, eng, "Developer")]
+        sal = Department.objects.create(organization=org, name="Sales", code="SAL")
+        fnd = Department.objects.create(organization=org, name="Finance", code="FIN")
+        staff = [(hr, hrd, "HR Officer", mog), (seller, sal, "Account Executive", mog), (manager, sal, "Sales Manager", mog),
+                 (finance, fnd, "Accountant", mog), (pm, eng, "Project Manager", mog), (employee, eng, "Developer", mog),
+                 (sales_hga, sal, "Account Executive", hga), (sales_nbo, sal, "Account Executive", nbo)]
         emps = {}
-        for i, (u, dept, position) in enumerate(staff, start=1):
+        for i, (u, dept, position, branch) in enumerate(staff, start=1):
             emps[u.username] = Employee.objects.create(
                 employee_number=f"EMP-{i:03d}", first_name=u.first_name, last_name=u.last_name, email=u.email,
-                department=dept, branch=hq, position=position, hire_date=d(-400 + i * 10), user=u)
-        dev2 = Employee.objects.create(employee_number="EMP-007", first_name="Dev", last_name="Two",
-                                       email="dev2@omnios.test", department=eng, branch=hq, position="Developer", hire_date=d(-200))
-        Employee.objects.create(employee_number="EMP-008", first_name="Eli", last_name="East",
-                                email="eli@omnios.test", branch=east, position="Clerk", hire_date=d(-100))
+                phone=f"+252 61 555 01{i:02d}", department=dept, branch=branch, position=position,
+                hire_date=d(-400 + i * 10), user=u)
+        dev2 = Employee.objects.create(employee_number="EMP-009", first_name="Deeq", last_name="Abdi", email="deeq@omnios.test",
+                                       department=eng, branch=mog, position="Developer", hire_date=d(-200))
+        self.emps, self.dev2 = emps, dev2
 
-        vacancy = JobVacancy.objects.create(title="Backend Developer", department=eng, branch=hq, status="open",
+        vacancy = JobVacancy.objects.create(title="Backend Developer", department=eng, branch=mog, status="open",
                                             description="Django and PostgreSQL", openings=2, created_by=hr)
-        stages = [("Ayaan", "Ali", ["screening", "interview"]), ("Bilal", "Bare", ["screening"]), ("Cadey", "Cumar", [])]
-        for first, last, path in stages:
-            cand = Candidate.objects.create(first_name=first, last_name=last, email=f"{first.lower()}@cand.test", branch=hq, source="Website")
-            app = RecruitmentApplication.objects.create(candidate=cand, vacancy=vacancy, branch=hq)
+        for first, last, path in (("Ayaan", "Ali", ["screening", "interview"]), ("Bilal", "Bare", ["screening"]), ("Cadey", "Cumar", [])):
+            cand = Candidate.objects.create(first_name=first, last_name=last, email=f"{first.lower()}@cand.test", branch=mog, source="Website")
+            app = RecruitmentApplication.objects.create(candidate=cand, vacancy=vacancy, branch=mog)
             for stage in path:
                 extra = {"interview_at": timezone.now() + datetime.timedelta(days=3)} if stage == "interview" else {}
                 rec.change_stage(app, stage, hr, **extra)
 
-        # ---- CRM ----
-        def lead(name, company, owner=seller, branch=hq):
+        # ---- CRM: leads ----
+        def lead(name, company, owner=seller, branch=mog):
             return Lead.objects.create(name=name, company_name=company, email=f"{name.lower().replace(' ', '.')}@lead.test",
-                                       phone="+000 555 0100", source="Website", branch=branch, owner=owner, created_by=owner)
+                                       phone="+252 61 555 0100", source="Website", branch=branch, owner=owner, created_by=owner)
         lead("Nur Omar", "Nur Trading")
         crm.change_status(lead("Bashir Jama", "Bashir Logistics"), "contacted", seller)
         crm.mark_unqualified(lead("Oday Said", "Oday Imports"), seller, "Budget too low")
-        lead("Ebo Guled", "East Traders", owner=sales_east, branch=east)
-        qual = {"business_requirement": "Business system", "budget": Decimal("12000"),
-                "customer_interest": "high", "expected_timeline": "2 months"}
-        clients = []
-        for name, company in (("Sahan Yusuf", "Sahan Foods"), ("Dalmar Nur", "Dalmar Energy")):
-            ld = lead(name, company)
-            crm.qualify(ld, seller, qual)
-            clients.append(crm.convert_to_client(ld, seller, address="12 Market Road")[1])
-        client_a, client_b = clients
-        for name, client, stage, value in (("Foods ERP", client_a, "proposal", "8000"), ("Energy portal", client_b, "negotiation", "20000"),
-                                           ("Pilot", client_a, "won", "1500"), ("Old bid", client_b, "lost", "700")):
-            Opportunity.objects.create(name=name, client=client, branch=hq, owner=seller, created_by=seller, value=Decimal(value),
-                                       probability={"proposal": 50, "negotiation": 75, "won": 100, "lost": 0}[stage],
-                                       expected_close_date=d(30), stage=stage)
+        lead("Hibo Warsame", "Berbera Ports", owner=sales_hga, branch=hga)
+        lead("Wanjiru Kamau", "Kilimani Foods", owner=sales_nbo, branch=nbo)
 
-        # ---- Quotations (draft, pending approval, approved then converted to a project) ----
-        def quote(client, items):
-            return sales.create_quote(seller, [{"description": t, "quantity": Decimal(q), "unit_price": Decimal(p)} for t, q, p in items],
-                                      client=client, branch=hq, valid_until=d(30), currency="USD", tax_rate=Decimal("5"))
-        quote(client_a, [("Discovery workshop", "2", "800")])
-        pending = quote(client_b, [("Portal build", "1", "9000")])
-        sales.submit(pending, seller)
-        approved = quote(client_a, [("ERP rollout", "100", "50"), ("Training", "10", "120")])
-        sales.submit(approved, seller)
-        sales.approve(approved, manager)
-        _, project = sales.convert_to_project(approved, seller, pm, "ERP Rollout", d(-30), d(60))
+        # ---- CRM: the kanban, every column filled ----
+        op = self.opportunity
+        op("Warehouse scanners", "Nur Omar", "nur@nurtrading.test", "+252 61 555 0201", "4200", mog, seller)
+        op("HR system pilot", "Asha Noor", "asha@daryeel.test", "+252 61 555 0202", "2600", mog, manager)
+        op("Clinic booking app", "Dr. Faisal Yusuf", "faisal@shifa.test", "+252 61 555 0203", "9800", mog, seller, "qualified")
+        op("School portal", "Ilhan Ahmed", "ilhan@hiil.test", "+252 61 555 0204", "7400", mog, seller, "proposition")
+        op("Old bid", "Omar Ali", "omar@oldbid.test", "+252 61 555 0205", "700", mog, seller, "lost", "Chose a cheaper local vendor")
+        foods = op("Foods ERP", "Sahan Yusuf", "sahan@sahanfoods.test", "+252 61 555 0206", "6000", mog, seller, "approved")
+        energy = op("Energy monitoring", "Dalmar Nur", "dalmar@dalmarenergy.test", "+252 61 555 0207", "12000", mog, seller, "approved")
+        fleet = op("Fleet tracking", "Ayaan Warsame", "ayaan@fleet.test", "+252 61 555 0208", "3000", mog, seller, "approved")
+        op("Port logistics", "Hibo Warsame", "hibo@berbera.test", "+252 63 555 0301", "15000", hga, sales_hga, "qualified")
+        hga_opp = op("Telecom billing", "Khadar Jama", "khadar@somtel.test", "+252 63 555 0302", "5200", hga, sales_hga, "approved")
+        op("Supermarket POS", "Wanjiru Kamau", "wanjiru@kilimani.test", "+254 20 555 0401", "8800", nbo, sales_nbo, "proposition")
+        op("Matatu fleet app", "Otieno Ouma", "otieno@matatu.test", "+254 20 555 0402", "3900", nbo, sales_nbo)
 
-        # ---- Projects, tasks, timesheets ----
-        for u in (employee,):
-            proj.add_member(project, emps[u.username], "Developer")
+        # ---- Quotations in every state ----
+        q = self.quote
+        q(seller, mog, fleet.client, [("Tracker installation", "10", "hours", "120", vat_mog),
+                                      ("Platform licence", "3", "months", "250", None)], fleet)                       # draft
+        pending = q(seller, mog, energy.client, [("Monitoring sensors", "40", "pieces", "85", vat_mog),
+                                                 ("Installation", "5", "days", "400", svc_mog)], energy)
+        sales.submit(pending, seller)                                                                           # waiting approval
+        rejected = q(seller, mog, energy.client, [("Consulting", "8", "days", "600", svc_mog)], energy)
+        sales.submit(rejected, seller)
+        sales.reject(rejected, manager, "Day rate is above the agreed framework; use 520.")
+        expired = q(seller, mog, fleet.client, [("Feasibility study", "1", "pieces", "900", None)], fleet, valid=1)
+        Quote.objects.filter(pk=expired.pk).update(valid_until=d(-3))
+        sales.mark_expired()                                                                                    # expired
+
+        # confirmed (1): the ERP project, handed over and worked on with timesheets
+        erp = q(seller, mog, foods.client, [("ERP rollout", "100", "hours", "50", vat_mog),
+                                            ("Training", "10", "hours", "120", svc_mog)], foods)
+        sales.submit(erp, seller)
+        sales.approve(erp, manager)
+        # confirmed (2): invoiced from the order, partly paid
+        portal = q(seller, mog, energy.client, [("Customer portal", "1", "pieces", "4500", vat_mog),
+                                                ("Hosting", "12", "months", "60", None)], energy)
+        sales.submit(portal, seller)
+        sales.approve(portal, manager)
+        # confirmed (3): waiting in Finance > Orders and in the PM hand-over list
+        fleet_q = q(seller, mog, fleet.client, [("Fleet tracking rollout", "20", "hours", "110", vat_mog)], fleet)
+        sales.submit(fleet_q, seller)
+        sales.approve(fleet_q, manager)
+        # Hargeisa: a quotation approved by the Super Admin (that branch has no branch manager)
+        hq = q(sales_hga, hga, hga_opp.client, [("Billing integration", "15", "days", "300", vat_hga)], hga_opp)
+        sales.submit(hq, sales_hga)
+        sales.approve(hq, admin)
+        nbo_client = op("Matatu payments", "Achieng Odhiambo", "achieng@pay.test", "+254 20 555 0403", "2100",
+                        nbo, sales_nbo, "approved").client
+        q(sales_nbo, nbo, nbo_client, [("Payments module", "1", "pieces", "2100", vat_nbo)])
+
+        # ---- Projects: PM takes over the ERP and portal hand-overs; the fleet one waits ----
+        erp.refresh_from_db()
+        portal.refresh_from_db()
+        project = proj.take_over(erp.converted_project, pm)
+        proj.take_over(portal.converted_project, pm)
+        proj.add_member(project, emps["employee"], "Developer")
         proj.add_member(project, dev2, "Developer")
-        project = proj.change_project_status(project, "planned", pm)
         project = proj.change_project_status(project, "active", pm)
-        Project.objects.create(project_code=proj.next_project_code(), name="Mobile App", client=client_b, branch=hq,
-                               manager=pm, start_date=d(10), end_date=d(120), status="planned", created_by=pm)
+        Project.objects.create(project_code=proj.next_project_code(), name="Mobile App", client=foods.client, branch=mog,
+                               manager=pm, start_date=d(10), end_date=d(120), status="draft", created_by=pm)
         mine = emps["employee"]
         tasks = [Task.objects.create(project=project, title=t, assigned_employee=a, start_date=d(-25), due_date=due,
                                      priority=pri, created_by=pm)
@@ -144,31 +218,37 @@ class Command(BaseCommand):
         for status in ("in_progress", "review", "completed"):
             proj.change_task_status(tasks[2], status, pm)
         for status in ("in_progress", "review"):
-            proj.change_task_status(tasks[3], status, dev2.user or pm)
+            proj.change_task_status(tasks[3], status, pm)
+        self.project, self.tasks = project, tasks
 
         sheets = [Timesheet.objects.create(employee=mine, project=project, task=tasks[2 if i < 4 else 1],
-                                           work_date=d(-i), hours=Decimal("8"), description=f"Work day {i}")
+                                           work_date=d(-i), hours=D("8"), description=f"Work day {i}")
                   for i in range(1, 8)]
         for ts in sheets[:5]:
             tsv.submit(ts, employee)
             tsv.approve(ts, pm)
-        tsv.submit(sheets[5], employee)           # waiting for review
-        #                                           sheets[6] stays a draft
+        tsv.submit(sheets[5], employee)           # waiting for review; sheets[6] stays a draft
 
-        # ---- Finance ----
-        inv1 = fin.create_invoice(finance, [sheets[0].id, sheets[1].id, sheets[2].id], Decimal("60.00"), project=project,
-                                  due_date=d(20), currency="USD", tax_rate=Decimal("5"), notes="Phase 1 delivery")
+        # ---- Finance: the timesheet path and the order path ----
+        inv1 = fin.create_invoice(finance, [sheets[0].id, sheets[1].id, sheets[2].id], D("60.00"), project=project,
+                                  due_date=d(20), currency="USD", tax_rate=D("5"), notes="Extra hours, phase 1")
         fin.issue(inv1, finance)
-        paid = fin.record_payment(finance, inv1, Decimal("400"), "bank_transfer", "BT-1001", d(-1))
+        paid = fin.record_payment(finance, inv1, D("400"), "bank_transfer", "BT-1001", d(-1))
         fin.reconcile_payment(paid, finance)
-        fin.record_payment(finance, inv1, Decimal("100"), "mobile_money", "MM-77", d(0), initial_status="pending")
-        inv2 = fin.create_invoice(finance, [sheets[3].id, sheets[4].id], Decimal("60.00"), project=project,
+        fin.record_payment(finance, inv1, D("100"), "mobile_money", "MM-77", d(0), initial_status="pending")
+        inv2 = fin.create_invoice(finance, [sheets[3].id, sheets[4].id], D("60.00"), project=project,
                                   issue_date=d(-45), due_date=d(-15), currency="USD", notes="Overdue example")
         fin.issue(inv2, finance)
         fin.mark_overdue()
 
-        self.stdout.write(self.style.SUCCESS("Demo data created."))
-        self.stdout.write(f"\nPassword for every account: {pw}\n")
-        for u in (admin, hr, seller, manager, finance, pm, employee, sales_east):
-            roles = ", ".join(sorted(u.role_codes))
-            self.stdout.write(f"  {u.username:<14} {roles}")
+        portal_fo = FinanceOrder.objects.get(sales_order__quote=portal)
+        inv3 = fin.create_invoice_from_order(portal_fo, finance, due_date=d(25), notes="Customer portal, as ordered")
+        fin.issue(inv3, finance)
+        p3 = fin.record_payment(finance, inv3, D("2000"), "bank_transfer", "BT-2040", d(-2))
+        fin.reconcile_payment(p3, finance)
+
+        self.after_phase_a(locals())
+        return [admin, hr, seller, manager, finance, pm, employee, sales_hga, sales_nbo]
+
+    def after_phase_a(self, ctx):
+        """Extension point for later modules."""

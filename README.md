@@ -4,17 +4,25 @@ A multi-branch enterprise management platform, built for the OmniTeckno Individu
 
 
 
-## Deployment status
+## Live demo and deployment status
 
-- **Target environment:** a Linux server running Docker Compose with PostgreSQL, Django REST Framework behind Gunicorn, and Nginx serving the React build over HTTPS.
-- **This submission runs:** _fill in honestly, for example "on a Linux VPS at https://..." or "from the developer's Linux (WSL2 Ubuntu) environment with Docker Compose, reachable through a temporary HTTPS tunnel at https://..."_.
-- The same files deploy to any Ubuntu VPS with the commands in [docs/deployment.md](docs/deployment.md).
+| | |
+|---|---|
+| **Live URL** | _paste the https://....trycloudflare.com link here when the tunnel is running_ |
+| **Video walkthrough** | _paste the video link here_ |
+| **Repository** | _paste the GitHub link here_ |
+
+- **How this submission runs:** the full stack (PostgreSQL, Django REST Framework behind Gunicorn, Nginx serving the React build) runs with Docker Compose in the developer's Linux environment (WSL2 Ubuntu). It is made reachable from the internet through a free Cloudflare Tunnel, which provides the public HTTPS address. The developer has no rented server and no domain, so the address is temporary and is only online while the machine and the tunnel are running. It is not a permanent VPS deployment.
+- **Without the tunnel:** the same stack runs at https://localhost (self-signed certificate, accept the browser warning), or in development mode at http://localhost:5173.
+- **On a real server:** the same files deploy to any Ubuntu VPS. Pointing a domain at it and running the certbot step gives a trusted Let's Encrypt certificate. The commands are in [docs/deployment.md](docs/deployment.md).
 
 ## 1. What the system does
 
 Six roles (Super Admin, HR, Sales, Finance, Project Manager, Employee) work through one connected workflow:
 
-**Lead → qualification → quotation → manager approval → client conversion → project and tasks → timesheets → invoice → payment reconciliation**
+**Opportunity (kanban) → approved → customer → quotation with branch taxes → manager confirmation → sales order + project hand-over + finance order → invoice → payment reconciliation**
+
+The original path (lead → qualification → client → quotation → project and tasks → timesheets → invoice from approved hours) still works alongside it.
 
 | Feature | What it covers |
 |---|---|
@@ -22,13 +30,15 @@ Six roles (Super Admin, HR, Sales, Finance, Project Manager, Employee) work thro
 | F02 User provisioning | Users, roles, branch access, activate and deactivate, password rules |
 | F03 Employee directory | Employees, departments, positions, linked login accounts |
 | F04 Recruitment | Vacancies, candidates with resumes, a seven-stage pipeline, interviews, notes |
-| F05 Clients and leads | Leads, activities, qualification, atomic conversion to a client with duplicate checks |
-| F06 Opportunities | Pipeline stages with probabilities and lost reasons |
-| F07 Quotations | Line items, server-side totals, approval and rejection with reasons, revisions, conversion to a project |
+| F05 Customers and leads | Leads, activities, qualification, atomic conversion to a customer with duplicate checks; Sales > Customers with linked opportunities and quotations |
+| F06 Opportunities (CRM kanban) | Drag-and-drop board New, Qualified, Proposition, Approved (Lost is an action with a reason); contact details, expected revenue, column counts and totals; every move validated, recorded in the stage history and the audit log; Approved creates or reuses the customer |
+| F07 Quotations | Customer, expiration date, lines with unit and branch tax, server-side totals (untaxed, tax, total); Draft, Waiting approval, Confirmed, Rejected with reason, Expired; the branch manager or Super Admin confirms, never their own |
+| F07b Sales orders and hand-over | Confirming a quotation creates, in one transaction and exactly once, the sales order, a planned project for the PMs to take over, and a finance order "To invoice"; branch PMs and Finance are notified |
+| F07c Taxes per branch | Super Admin manages taxes for every branch; Sales picks active taxes of its own branch; lines keep the tax name and rate used |
 | F08 Projects and tasks | Members, status workflow, task assignment, progress, reports |
 | F09 Timesheets | Daily limits, submit, review, reject with reason, correct and resubmit |
-| F10 Invoices and payments | Invoices built from approved work (never billed twice), partial payments, reconciliation |
-| F11 Dashboards | Executive, HR, Sales, Projects and Finance, live from the database |
+| F10 Invoices and payments | Invoices from a finance order or from approved timesheets (never billed twice), partial payments, reconciliation |
+| F11 Dashboards | Executive, HR, Sales (pipeline value by stage, confirmed orders), Projects and Finance (orders to invoice, outstanding balance), live from the database |
 | F12 Notifications and audit | In-app notifications and an immutable audit log with before and after values |
 
 ## 2. Technology
@@ -38,7 +48,7 @@ Six roles (Super Admin, HR, Sales, Finance, Project Manager, Employee) work thro
 | Frontend | React, React Router, TanStack Query, Axios, Vite, Vitest |
 | Backend | Python, Django, Django REST Framework, SimpleJWT, drf-spectacular |
 | Database | PostgreSQL 16 |
-| Serving | Gunicorn, Nginx (HTTPS), Docker Compose |
+| Serving | Gunicorn, Nginx (TLS), Docker Compose, Cloudflare Tunnel for the public demo link |
 
 ## 3. Architecture
 
@@ -54,11 +64,13 @@ Every API request passes through the same layers: JWT authentication, a role per
 
 ```mermaid
 flowchart LR
-  L[Lead] --> Q[Qualification] --> QU[Quotation] --> AP{"Manager approval"}
+  O["Opportunity<br/>kanban"] -->|Approved| C[Customer] --> QU["Quotation<br/>lines and taxes"] --> AP{"Branch manager"}
   AP -->|rejected| QU
-  AP -->|approved| C[Client] --> PR["Project and tasks"] --> TS[Timesheets] --> TA{"PM review"}
-  TA -->|rejected| TS
-  TA -->|approved| IN[Invoice] --> PA[Payment] --> RE[Reconciliation]
+  AP -->|confirmed| SO["Sales order"]
+  SO --> PR["Project hand-over<br/>PM takes over"]
+  SO --> FO["Finance order<br/>To invoice"] --> IN[Invoice]
+  PR --> TS[Timesheets] -->|approved hours| IN
+  IN --> PA[Payment] --> RE[Reconciliation]
 ```
 
 The database design, with an entity diagram per module and a full column reference, is in [docs/database.md](docs/database.md).
@@ -95,7 +107,7 @@ openssl req -x509 -nodes -newkey rsa:2048 -days 30 -subj "/CN=localhost" \
 docker compose up --build -d
 docker compose run --rm backend python manage.py seed_demo --force      # demo data and logins
 ```
-Open https://localhost and accept the warning for the self-signed certificate. The full guide, including a real HTTPS certificate, is in [docs/deployment.md](docs/deployment.md).
+Open https://localhost and accept the warning for the self-signed certificate (a local certificate only; it is not needed when you share the app through the tunnel). To share it publicly without a domain or server, see Option C in [docs/deployment.md](docs/deployment.md), which also covers a real Let's Encrypt certificate for a server with a domain.
 
 ## 5. Local development
 
@@ -128,7 +140,7 @@ cd frontend && npm install && npm run dev
 | `CSRF_TRUSTED_ORIGINS` | Origins trusted for the Django admin over HTTPS. |
 | `NUM_PROXIES` | Proxies in front of Django (1 behind Nginx). Used by the login rate limit. |
 | `SECURE_SSL_REDIRECT` | Redirect HTTP to HTTPS in production. |
-| `ADMIN_USERNAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Optional: create the first Super Admin when the container starts. |
+| `ADMIN_USERNAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Reserved for the `create_admin` command, which is not part of this submission. Use `seed_demo`. |
 | `VITE_API_URL` (frontend) | API base URL. `/api/v1` in Docker, `http://localhost:8000/api/v1` in development. |
 
 Secrets are never stored in the source code: `.env` is git-ignored, and `.env.example` shows the shape.
@@ -137,7 +149,6 @@ Secrets are never stored in the source code: `.env` is git-ignored, and `.env.ex
 
 ```bash
 python manage.py seed_roles                                   # the six official roles (safe to repeat)
-python manage.py create_admin --username admin --email admin@example.com --password '...'
 python manage.py seed_demo                                    # fictional data and one login per role
 ```
 `seed_demo` builds its data through the same service functions as the API, so history, totals and statuses are consistent. It refuses to run when `DEBUG=False` unless you pass `--force`. Use it on demo systems only.
@@ -147,13 +158,16 @@ Demo logins (password for all: `OmniOS#Demo2026`):
 | Username | Role | Branch |
 |---|---|---|
 | `admin` | Super Admin | all |
-| `hr` | HR | Head Office |
-| `sales` | Sales | Head Office |
-| `sales_manager` | Sales and branch manager (approves quotations) | Head Office |
-| `finance` | Finance | Head Office |
-| `pm` | Project Manager | Head Office |
-| `employee` | Employee | Head Office |
-| `sales_east` | Sales | East Branch (shows branch isolation) |
+| `hr` | HR | Mogadishu |
+| `sales` | Sales | Mogadishu |
+| `sales_manager` | Sales and branch manager (confirms quotations) | Mogadishu |
+| `finance` | Finance | Mogadishu |
+| `pm` | Project Manager | Mogadishu |
+| `employee` | Employee | Mogadishu |
+| `sales_hargeisa` | Sales | Hargeisa (shows branch isolation) |
+| `sales_nairobi` | Sales | Nairobi (shows branch isolation) |
+
+The demo data fills every screen: opportunities in every kanban column (and one lost), quotations in every status, three confirmed quotations with their orders (one waiting in Finance > Orders and in the PM hand-over list, one invoiced and partly paid), taxes for all three branches, and the timesheet-based project and invoices.
 
 ## 8. API documentation and authentication
 
@@ -170,11 +184,15 @@ Roles are permission templates. The backend checks role and branch on every requ
 | Organization, branches, users | Yes | – | – | – | – | – |
 | Employee directory | Yes | Manage | Read | Read | Read | Own |
 | Recruitment | Yes | Yes | – | – | – | – |
-| Leads, opportunities | Yes | – | Yes | – | – | – |
-| Clients | Yes | – | Manage | Read | Read | – |
+| Leads, opportunities (kanban) | Yes | – | Yes | – | – | – |
+| Customers | Yes | – | Manage | Read | Read | – |
+| Taxes | Manage, all branches | – | Read active, own branch | – | – | – |
 | Quotations | Yes | – | Manage | Read | – | – |
-| Quotation approval | Yes | – | Branch manager | – | – | – |
+| Quotation confirmation | Yes | – | Branch manager | – | – | – |
+| Sales orders | Read | – | Read | Read | Read | – |
+| Finance orders, create invoice | Yes | – | – | Manage | – | – |
 | Projects | Yes | – | Read | Read | Manage | Assigned |
+| Project hand-overs, take over | Yes | – | – | – | Own branches | – |
 | Tasks | Yes | – | Read | – | Manage | Assigned (status) |
 | Timesheets | Yes | Read | – | Approved only | Review | Own |
 | Invoices | Yes | – | Read | Manage | Own projects | – |
@@ -191,7 +209,7 @@ Roles are permission templates. The backend checks role and branch on every requ
 | Passwords | Hashed (PBKDF2), validated for strength, never logged |
 | Brute-force protection | Login limited to 5 attempts per minute per IP, plus general API rate limits |
 | Input validation | DRF serializers plus service-layer business rules, with useful field errors |
-| Transport and headers | HTTPS redirect, HSTS, CSP, X-Frame-Options, nosniff (Nginx and Django) |
+| Transport and headers | HTTPS redirect, HSTS, CSP, X-Frame-Options, nosniff (Nginx and Django). The public demo gets HTTPS from Cloudflare; a server uses Let's Encrypt |
 | Audit trail | Immutable log of changes with previous and new values, user, branch and IP |
 | Secrets | Environment variables only, nothing in the repository |
 | Uploads | Resume type and size limits, logo type and size limits, upload size caps in Django and Nginx |
@@ -200,14 +218,14 @@ Roles are permission templates. The backend checks role and branch on every requ
 ## 11. Testing
 
 ```bash
-cd backend && source venv/bin/activate && python manage.py test apps     # more than 140 tests
-cd frontend && npm test                                                   # more than 50 tests
+cd backend && source venv/bin/activate && python manage.py test apps     # 162 backend tests
+cd frontend && npm test                                                   # 70 frontend tests
 ```
-Backend tests cover authentication, a permission matrix for every endpoint and role, branch isolation, lead qualification and conversion, quotation approval, project and task rules, timesheet review, invoice and payment rules, validation, audit, notifications, dashboards, and one end-to-end test that runs the whole workflow (lead to payment) through the API. Frontend tests cover login, role-based navigation, route guards, forms and validation errors, loading and empty states, pagination and approval dialogs.
+Backend tests cover authentication, a permission matrix for every endpoint and role, branch isolation, lead qualification and conversion, quotation approval, project and task rules, timesheet review, invoice and payment rules, validation, audit, notifications, dashboards, two end-to-end tests that run the whole workflow through the API (lead to payment via timesheets, and kanban opportunity to confirmed quotation, order, project, finance order, invoice and reconciled payment), a data-migration test for the new opportunity stages, and a test that `seed_demo` builds consistent data. Frontend tests cover login, role-based navigation (the exact menu of each role), the kanban board (drag and drop, stage menu, lost reason, server errors), route guards, forms and validation errors, loading and empty states, pagination and approval dialogs.
 
 ## 12. Branding and interface
 
-The interface follows the OmniTeckno identity: the official logo on the login page, sidebar and browser tab, and a consistent set of colors, buttons, icons and components defined once (colors are CSS variables at the top of `frontend/src/styles/app.css`). The layout is responsive for desktop, tablet and mobile, with keyboard focus styles, labelled form fields, a skip link and reduced-motion support. The references used were www.omniteckno.com and www.omnios.us.
+The interface follows the OmniTeckno identity: the official logo on the login page, sidebar and browser tab, and a consistent set of colors, buttons, icons and components defined once (colors are CSS variables at the top of `frontend/src/styles/app.css`). The layout is responsive for desktop, tablet and mobile, with labelled form fields and keyboard-friendly controls. The references used were www.omniteckno.com and www.omnios.us.
 
 ## 13. Known limitations
 
@@ -215,10 +233,15 @@ The interface follows the OmniTeckno identity: the official logo on the login pa
 - Quotation "authorized manager" means the branch manager (a Sales user set as the branch's manager) or a Super Admin. Nobody can approve their own quotation, not even a Super Admin.
 - "Limited" access in the specification is implemented as: HR reads timesheets and HR-module audit entries (no drafts), Finance reads approved timesheets only, Sales and Project Managers read invoices (Project Managers only for their own projects).
 - Roles and branch access are assigned through the user form. There are no separate user-role endpoints and no Roles screen, because the six roles are fixed.
-- An invoice covers one project at one hourly rate, with lines grouped per task. Amounts in different currencies are reported separately and never converted. Draft invoices are recreated rather than edited in the screens.
+- A confirmed quotation becomes an order and cannot be revised; corrections go on a new quotation. A quotation needs a real customer to be confirmed (a lead must be converted first).
+- Kanban moves go one stage forward at a time (moving back is allowed). Lost is final. An opportunity with a quotation stays Approved.
+- A hand-over project starts as Planned with no manager, today as start date and a 90-day end date; the PM who takes it over adjusts them. It cannot be started until it has a manager.
+- Quotation discounts are spread over the lines in proportion to their value before tax.
+- The finance order shows the sales order's lines (it does not keep its own copy). Cancelling an order invoice puts the order back to To invoice.
+- A timesheet invoice covers one project at one hourly rate, with lines grouped per task. Amounts in different currencies are reported separately and never converted. Draft invoices are recreated rather than edited in the screens.
 - Employees log time against tasks assigned to them.
 - A hired candidate is not turned into an employee automatically. An interview time is set when the application moves to that stage and cannot be changed afterwards.
-- There is no system-settings screen and no self-service password reset (a Super Admin resets passwords). Notifications are in-app only and refresh every 60 seconds.
+- Organization and branch settings are managed through the company and branch screens; there is no separate global system-settings page. There is no self-service password reset (a Super Admin resets passwords). Notifications are in-app only and refresh every 60 seconds.
 - Tokens are kept in browser storage, which would be exposed by an XSS flaw. A strict Content-Security-Policy reduces that risk.
 - The audit log records changes, not reads. The login rate limit is per IP address.
 - Invoice, payment and project numbers use "last number plus one", which is fine at this scale but could collide under heavy simultaneous writes.
