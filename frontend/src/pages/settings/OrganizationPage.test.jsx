@@ -5,6 +5,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { api } from "../../services/api/client";
 import BrandingProvider from "../../app/providers/BrandingProvider";
+import { useDocumentTitle } from "../../app/providers/branding-context";
+
+function Title() { useDocumentTitle(); return null; }   // what AppLayout and LoginPage do
 import Logo from "../../components/common/Logo";
 import OrganizationPage from "./OrganizationPage";
 
@@ -18,6 +21,7 @@ function setup() {
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <BrandingProvider>
         <MemoryRouter>
+          <Title />
           <header data-testid="sidebar"><Logo height={40} /></header>
           <OrganizationPage />
         </MemoryRouter>

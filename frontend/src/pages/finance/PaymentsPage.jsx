@@ -11,6 +11,7 @@ import PageHeader from "../../components/common/PageHeader";
 import ErrorBanner from "../../components/common/ErrorBanner";
 import StatusBadge from "../../components/common/StatusBadge";
 import ConfirmDialog from "../../components/modals/ConfirmDialog";
+import ListSummary, { ListTotals } from "../../components/tables/ListSummary";
 import DataTable from "../../components/tables/DataTable";
 import SearchBox, { FilterSelect } from "../../components/forms/SearchBox";
 
@@ -44,7 +45,7 @@ export default function PaymentsPage() {
   const { hasRole } = useAuth();
   const canWrite = hasRole("finance");          // Finance-department employees read only
   const qc = useQueryClient();
-  const list = usePaginatedList("/payments/");
+  const list = usePaginatedList("/payments/", {}, { urlState: true });
   const [rejecting, setRejecting] = useState(null);
   const act = useApiAction(
     async ({ id, verb, body }) => unwrap(await api.post(`/payments/${id}/${verb}/`, body)),
@@ -84,10 +85,12 @@ export default function PaymentsPage() {
         <FilterSelect label="Method" allLabel="All methods" value={list.filters.method ?? ""}
                       onChange={(v) => list.setFilter("method", v)} options={METHODS} />
       </div>
+      <ListSummary list={list} noun="payments" />
       <DataTable columns={columns} rows={list.rows} loading={list.isLoading}
                  error={list.error && parseApiError(list.error).message} onRetry={list.refetch}
                  emptyTitle="No payments found" emptyHint="Record a payment from an issued invoice."
                  pagination={{ page: list.page, pageSize: list.pageSize, count: list.count, onPage: list.setPage }} />
+      <ListTotals totals={list.totals} labels={{ amount: "Amount" }} />
       <ConfirmDialog open={Boolean(rejecting)} title="Reject payment" danger requireReason confirmLabel="Reject payment"
                      message="The invoice balance is recalculated without this payment."
                      busy={act.busy} error={act.error?.message} onCancel={() => setRejecting(null)}

@@ -1,18 +1,16 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import { screenFor } from "../../app/screens";
 import Sidebar from "../sidebar/Sidebar";
 import Navbar from "../navbar/Navbar";
+import { useDocumentTitle } from "../../app/providers/branding-context";
 
 export default function AppLayout() {
   const { pathname } = useLocation();
   const [openAt, setOpenAt] = useState(null);   // the mobile menu is open only for the page it was opened on
   const open = openAt === pathname;
 
-  useEffect(() => {
-    const screen = screenFor(pathname);
-    document.title = screen ? `${screen.label} · OmniOS` : "OmniOS";
-  }, [pathname]);
+  useDocumentTitle(screenFor(pathname)?.label);
 
   return (
     <div className="app">

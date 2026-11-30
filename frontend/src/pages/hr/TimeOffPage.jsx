@@ -8,6 +8,7 @@ import { formatDate } from "../../utils/format";
 import { TIME_OFF_TYPES } from "../../utils/hr";
 import PageHeader from "../../components/common/PageHeader";
 import StatusBadge from "../../components/common/StatusBadge";
+import ListSummary from "../../components/tables/ListSummary";
 import DataTable from "../../components/tables/DataTable";
 import ConfirmDialog from "../../components/modals/ConfirmDialog";
 import SearchBox, { FilterSelect } from "../../components/forms/SearchBox";
@@ -16,7 +17,7 @@ const STATUSES = ["pending", "approved", "rejected", "cancelled"].map((v) => ({ 
 
 export default function TimeOffPage() {
   const qc = useQueryClient();
-  const list = usePaginatedList("/time-off/", { status: "pending" });
+  const list = usePaginatedList("/time-off/", { status: "pending" }, { urlState: true });
   const [rejecting, setRejecting] = useState(null);
   const refresh = () => qc.invalidateQueries({ queryKey: ["/time-off/"] });
   const approve = useApiAction(async (id) => unwrap(await api.post(`/time-off/${id}/approve/`)), { onSuccess: refresh });
@@ -44,6 +45,7 @@ export default function TimeOffPage() {
         <FilterSelect label="Status" allLabel="All statuses" value={list.filters.status ?? ""} onChange={(v) => list.setFilter("status", v)} options={STATUSES} />
         <FilterSelect label="Type" allLabel="All types" value={list.filters.type ?? ""} onChange={(v) => list.setFilter("type", v)} options={TIME_OFF_TYPES} />
       </div>
+      <ListSummary list={list} noun="requests" />
       <DataTable columns={columns} rows={list.rows} loading={list.isLoading}
                  error={list.error && parseApiError(list.error).message} onRetry={list.refetch}
                  emptyTitle="Nothing here" emptyHint="Pending requests from your branches appear here."

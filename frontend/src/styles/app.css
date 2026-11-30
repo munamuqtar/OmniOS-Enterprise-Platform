@@ -153,8 +153,19 @@ td .page-actions { flex-wrap: nowrap; }
 .kpi-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 1.25rem; }
 .kpi-card { position: relative; overflow: hidden; display: flex; align-items: center; gap: .95rem; padding: 1.1rem 1.2rem; background: #fff; border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow); transition: transform .15s, box-shadow .15s; }
 .kpi-card::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--tone, var(--primary)); }
-.kpi-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
-.link-card { text-decoration: none; color: inherit; }
+/* Only cards that lead somewhere react to the pointer and show focus; plain figures stay still. */
+.kpi-link, .link-card { text-decoration: none; color: inherit; cursor: pointer; }
+.kpi-link:hover, .link-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); border-color: var(--tone, var(--primary)); }
+.kpi-link:focus-visible, .link-card:focus-visible { outline: 3px solid rgba(26, 140, 255, .45); outline-offset: 2px; }
+.kpi-link .kpi-body strong { text-decoration: underline transparent; transition: text-decoration-color .15s; }
+.kpi-link:hover .kpi-body strong, .kpi-link:focus-visible .kpi-body strong { text-decoration-color: currentColor; }
+@media (prefers-reduced-motion: reduce) { .kpi-link:hover, .link-card:hover { transform: none; } }
+
+/* Above a list: the count and the active filters; below it: the totals of every matching row. */
+.list-summary { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin: 0 0 .6rem; font-size: .9rem; }
+.list-summary .chip { display: inline-block; padding: .15rem .6rem; border-radius: 999px; background: #e8f1ff; color: #1f4fa8; font-size: .8rem; }
+.list-summary .clear-filters { margin-left: .4rem; font-size: .85rem; }
+.list-totals { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 1.5rem; padding: .7rem 1rem; margin-top: .5rem; font-size: .9rem; }
 .kpi-icon { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; flex: none; background: var(--tone-bg, #e6f3ff); color: var(--tone, var(--primary)); }
 .kpi-body { display: flex; flex-direction: column; min-width: 0; } .kpi-body > span { font-size: .8rem; color: var(--muted); }
 .kpi-body strong { font-size: 1.5rem; line-height: 1.15; overflow-wrap: anywhere; } .kpi-body strong.small { font-size: 1.05rem; }

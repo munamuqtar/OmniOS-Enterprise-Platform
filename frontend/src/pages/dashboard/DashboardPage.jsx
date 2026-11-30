@@ -1,5 +1,4 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Banknote, CalendarCheck, Clock, ListChecks, Plane, Receipt } from "lucide-react";
 import { api, unwrap } from "../../services/api/client";
@@ -10,6 +9,7 @@ import { displayName, formatKpi, greeting, titleCase, todayLong } from "../../ut
 import ErrorBanner from "../../components/common/ErrorBanner";
 import KpiCard, { KpiSkeleton } from "./KpiCard";
 import DashboardSection from "./DashboardSection";
+import { cardLink } from "./drilldown";
 
 const DASHBOARDS = [
   { key: "executive", label: "Executive", endpoint: "/dashboard/executive/", roles: [] },
@@ -22,6 +22,19 @@ const DASHBOARDS = [
 // Status breakdowns are drawn as donuts. Money-by-stage stays a bar list.
 const variantFor = (key) => (/(by_status|by_stage|pipeline|reconciliation_status)$/.test(key) && !/value/.test(key) ? "donut" : "bars");
 
+function KpiGrid({ kpis, drilldown = {}, format = formatKpi }) {
+  const { hasRole } = useAuth();
+  return (
+    <div className="kpi-grid">
+      {Object.entries(kpis).map(([k, v], i) => {
+        const label = titleCase(k);
+        const link = cardLink(drilldown[k], v, label, hasRole);
+        return <KpiCard key={k} name={k} index={i} label={label} value={format(v)} to={link?.to} ariaLabel={link?.ariaLabel} />;
+      })}
+    </div>
+  );
+}
+
 function DashboardView({ endpoint, branch }) {
   const q = useQuery({
     queryKey: ["dashboard", endpoint, branch],
@@ -31,14 +44,10 @@ function DashboardView({ endpoint, branch }) {
   });
   if (q.isLoading) return <KpiSkeleton />;
   if (q.error) return <ErrorBanner message={parseApiError(q.error).message} onRetry={q.refetch} />;
-  const { kpis, ...sections } = q.data;
+  const { kpis, drilldown, ...sections } = q.data;
   return (
     <>
-      <div className="kpi-grid">
-        {Object.entries(kpis).map(([k, v], i) => (
-          <KpiCard key={k} name={k} index={i} label={titleCase(k)} value={formatKpi(v)} />
-        ))}
-      </div>
+      <KpiGrid kpis={kpis} drilldown={drilldown} />
       <div className="section-grid">
         {Object.entries(sections).map(([k, v]) => (
           <DashboardSection key={k} title={titleCase(k)} data={v} variant={variantFor(k)} />
@@ -72,11 +81,7 @@ function EmployeeHome({ user, embedded = false }) {
         </section>
       )}
       {q.isLoading ? <KpiSkeleton /> : q.error ? <ErrorBanner message={parseApiError(q.error).message} onRetry={q.refetch} /> : (
-        <div className="kpi-grid">
-          {Object.entries(q.data.kpis).map(([k, v], i) => (
-            <KpiCard key={k} name={k} index={i} label={titleCase(k)} value={v == null ? "No limit" : formatKpi(v)} />
-          ))}
-        </div>
+        <KpiGrid kpis={q.data.kpis} drilldown={q.data.drilldown} format={(v) => (v == null ? "No limit" : formatKpi(v))} />
       )}
       <div className="kpi-grid">
         {links.map(([to, Icon, title, text], i) => (
@@ -95,8 +100,17 @@ export default function DashboardPage() {
   const isEmployee = user.roles.includes("employee");
   const available = [...DASHBOARDS.filter((d) => hasRole(...d.roles)),
                      ...(isEmployee ? [{ key: "me", label: "My work", roles: ["employee"] }] : [])];
-  const [activeKey, setActiveKey] = useState(available[0]?.key);
-  const [branch, setBranch] = useState("");
+  // The tab and the branch live in the URL (?tab=finance&branch=…), so Back from a card's list returns to the same view.
+  const [params, setParams] = useSearchParams();
+  const activeKey = params.get("tab") ?? available[0]?.key;
+  const branch = params.get("branch") ?? "";
+  const update = (key, value) => setParams((p) => {
+    const next = new URLSearchParams(p);
+    if (value) next.set(key, value); else next.delete(key);
+    return next;
+  }, { replace: true });
+  const setActiveKey = (key) => update("tab", key);
+  const setBranch = (id) => update("branch", id);
   const branches = useBranchOptions();
 
   if (!available.length || (available.length === 1 && isEmployee)) return <EmployeeHome user={user} />;

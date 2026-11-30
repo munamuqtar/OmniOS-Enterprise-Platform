@@ -9,6 +9,7 @@ import { formatDate, formatMoney } from "../../utils/format";
 import { EXPENSE_CATEGORIES, downloadProtected } from "../../utils/hr";
 import PageHeader from "../../components/common/PageHeader";
 import StatusBadge from "../../components/common/StatusBadge";
+import ListSummary from "../../components/tables/ListSummary";
 import DataTable from "../../components/tables/DataTable";
 import ConfirmDialog from "../../components/modals/ConfirmDialog";
 import SearchBox, { FilterSelect } from "../../components/forms/SearchBox";
@@ -20,7 +21,7 @@ export default function ExpensesPage({ mode = "hr", projectId }) {
   const qc = useQueryClient();
   const { hasRole } = useAuth();
   const initial = projectId ? { project: projectId } : { status: mode === "finance" ? "approved" : "submitted" };
-  const list = usePaginatedList("/expenses/", initial);
+  const list = usePaginatedList("/expenses/", initial, { urlState: !projectId });   // embedded in a project: no URL filters
   const [rejecting, setRejecting] = useState(null);
   const refresh = () => qc.invalidateQueries({ queryKey: ["/expenses/"] });
   const act = useApiAction(async ({ id, verb, body }) => unwrap(await api.post(`/expenses/${id}/${verb}/`, body ?? {})), { onSuccess: refresh });
@@ -49,6 +50,7 @@ export default function ExpensesPage({ mode = "hr", projectId }) {
   const table = (
     <>
       {act.error && <div className="banner error" role="alert">{firstError(act.error)}</div>}
+      {!projectId && <ListSummary list={list} noun="expenses" />}
       <DataTable columns={columns} rows={list.rows} loading={list.isLoading}
                  error={list.error && parseApiError(list.error).message} onRetry={list.refetch}
                  emptyTitle="No expenses" emptyHint={projectId ? "Expenses booked on this project appear here." : "Change the filters to see other statuses."}

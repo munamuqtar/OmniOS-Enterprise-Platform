@@ -6,10 +6,11 @@ import { parseApiError } from "../../utils/errors";
 import { currentYear } from "../../utils/format";
 import ErrorBanner from "../../components/common/ErrorBanner";
 import Logo from "../../components/common/Logo";
-import { useBranding } from "../../app/providers/branding-context";
+import { useBranding, useDocumentTitle } from "../../app/providers/branding-context";
 
 export default function LoginPage() {
   const brand = useBranding();
+  useDocumentTitle();
   const { user, login } = useAuth();
   const [form, setForm] = useState({ username: "", password: "" });
   const [show, setShow] = useState(false);

@@ -3,13 +3,16 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { api } from "../../services/api/client";
 import BrandingProvider from "../../app/providers/BrandingProvider";
+import { useDocumentTitle } from "../../app/providers/branding-context";
+
+function Title() { useDocumentTitle(); return null; }   // what AppLayout and LoginPage do
 import Logo from "./Logo";
 
 vi.mock("../../services/api/client", () => ({ api: { get: vi.fn() }, unwrap: (res) => res.data }));
 
 const setup = () => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-    <BrandingProvider><Logo height={40} /></BrandingProvider>
+    <BrandingProvider><Title /><Logo height={40} /></BrandingProvider>
   </QueryClientProvider>
 );
 

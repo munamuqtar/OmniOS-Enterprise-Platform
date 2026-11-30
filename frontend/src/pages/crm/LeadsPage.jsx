@@ -6,6 +6,7 @@ import { parseApiError } from "../../utils/errors";
 import { formatDate, titleCase } from "../../utils/format";
 import PageHeader from "../../components/common/PageHeader";
 import StatusBadge from "../../components/common/StatusBadge";
+import ListSummary from "../../components/tables/ListSummary";
 import DataTable from "../../components/tables/DataTable";
 import SearchBox, { FilterSelect } from "../../components/forms/SearchBox";
 import LeadFormModal from "./LeadFormModal";
@@ -14,7 +15,7 @@ const LEAD_STATUSES = ["new", "contacted", "pending", "qualified", "unqualified"
   .map((value) => ({ value, label: titleCase(value) }));
 
 export default function LeadsPage() {
-  const list = usePaginatedList("/leads/");
+  const list = usePaginatedList("/leads/", {}, { urlState: true });
   const branches = useBranchOptions();
   const navigate = useNavigate();
   const [creating, setCreating] = useState(false);
@@ -43,6 +44,7 @@ export default function LeadsPage() {
                         options={branches.map((b) => ({ value: b.id, label: b.name }))} />
         )}
       </div>
+      <ListSummary list={list} noun="leads" />
       <DataTable columns={columns} rows={list.rows} loading={list.isLoading}
                  error={list.error && parseApiError(list.error).message} onRetry={list.refetch}
                  onRowClick={(r) => navigate(`/crm/leads/${r.id}`)}

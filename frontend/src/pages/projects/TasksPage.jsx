@@ -6,6 +6,7 @@ import { parseApiError } from "../../utils/errors";
 import { formatDate, titleCase } from "../../utils/format";
 import PageHeader from "../../components/common/PageHeader";
 import StatusBadge from "../../components/common/StatusBadge";
+import ListSummary from "../../components/tables/ListSummary";
 import DataTable from "../../components/tables/DataTable";
 import SearchBox, { FilterSelect } from "../../components/forms/SearchBox";
 import TaskFormModal from "./TaskFormModal";
@@ -16,7 +17,7 @@ const opts = (list) => list.map((v) => ({ value: v, label: titleCase(v) }));
 export default function TasksPage() {
   const { hasRole } = useAuth();
   const canManage = hasRole("project_manager");
-  const list = usePaginatedList("/tasks/");
+  const list = usePaginatedList("/tasks/", {}, { urlState: true });
   const [editing, setEditing] = useState(null);       // null | "new" | task
 
   const columns = [
@@ -42,6 +43,7 @@ export default function TasksPage() {
         <FilterSelect label="Priority" allLabel="All priorities" value={list.filters.priority ?? ""}
                       onChange={(v) => list.setFilter("priority", v)} options={opts(["low", "medium", "high", "urgent"])} />
       </div>
+      <ListSummary list={list} noun="tasks" />
       <DataTable columns={columns} rows={list.rows} loading={list.isLoading}
                  error={list.error && parseApiError(list.error).message} onRetry={list.refetch}
                  onRowClick={canManage ? (t) => setEditing(t) : undefined}

@@ -8,6 +8,7 @@ import { parseApiError } from "../../utils/errors";
 import { formatDate } from "../../utils/format";
 import PageHeader from "../../components/common/PageHeader";
 import StatusBadge from "../../components/common/StatusBadge";
+import ListSummary from "../../components/tables/ListSummary";
 import DataTable from "../../components/tables/DataTable";
 import SearchBox, { FilterSelect } from "../../components/forms/SearchBox";
 import DepartmentsDialog from "./DepartmentsDialog";
@@ -19,7 +20,7 @@ export default function EmployeesPage() {
   const { user, hasRole } = useAuth();
   const canWrite = hasRole("hr");
   const onlyEmployee = user.roles.length === 1 && user.roles[0] === "employee";
-  const list = usePaginatedList("/employees/");
+  const list = usePaginatedList("/employees/", {}, { urlState: true });
   const branches = useBranchOptions();
   const departments = useDepartments();
   const navigate = useNavigate();
@@ -64,6 +65,7 @@ export default function EmployeesPage() {
           )}
         </div>
       )}
+      <ListSummary list={list} noun="employees" />
       <DataTable columns={columns} rows={list.rows} loading={list.isLoading}
                  error={list.error && parseApiError(list.error).message} onRetry={list.refetch}
                  onRowClick={(r) => navigate(`/hr/employees/${r.id}`)}

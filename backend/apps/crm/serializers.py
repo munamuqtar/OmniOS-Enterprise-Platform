@@ -199,10 +199,11 @@ class ActivitySerializer(serializers.ModelSerializer):
     assigned_to_name = serializers.SerializerMethodField()
     created_by_name = serializers.CharField(source="created_by.username", read_only=True, default=None)
     overdue = serializers.SerializerMethodField()
+    opportunity_name = serializers.CharField(source="opportunity.name", read_only=True)
 
     class Meta:
         model = Activity
-        fields = ["id", "opportunity", "type", "type_label", "summary", "due_date", "status", "assigned_to",
+        fields = ["id", "opportunity", "opportunity_name", "type", "type_label", "summary", "due_date", "status", "assigned_to",
                   "assigned_to_name", "created_by", "created_by_name", "done_at", "overdue", "created_at", "updated_at"]
         read_only_fields = ["id", "status", "created_by", "done_at", "created_at", "updated_at"]
 

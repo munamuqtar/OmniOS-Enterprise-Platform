@@ -7,6 +7,7 @@ import { usePaginatedList } from "../../hooks/usePaginatedList";
 import { parseApiError } from "../../utils/errors";
 import PageHeader from "../../components/common/PageHeader";
 import StatusBadge from "../../components/common/StatusBadge";
+import ListSummary from "../../components/tables/ListSummary";
 import DataTable from "../../components/tables/DataTable";
 import FormDialog from "../../components/modals/FormDialog";
 import SearchBox, { FilterSelect } from "../../components/forms/SearchBox";
@@ -48,7 +49,7 @@ function BranchForm({ branch, onClose }) {
 }
 
 export default function BranchesPage() {
-  const list = usePaginatedList("/branches/");
+  const list = usePaginatedList("/branches/", {}, { urlState: true });
   const [editing, setEditing] = useState(null);          // null | "new" | branch
   const columns = [
     { key: "branch_code", header: "Code" },
@@ -67,6 +68,7 @@ export default function BranchesPage() {
         <FilterSelect label="Status" allLabel="All statuses" value={list.filters.status ?? ""}
                       onChange={(v) => list.setFilter("status", v)} options={STATUSES} />
       </div>
+      <ListSummary list={list} noun="branches" />
       <DataTable columns={columns} rows={list.rows} loading={list.isLoading}
                  error={list.error && parseApiError(list.error).message} onRetry={list.refetch}
                  onRowClick={(r) => setEditing(r)} emptyTitle="No branches yet" emptyHint="Create the organization first, then add branches."

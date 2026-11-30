@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import {
   Activity, Banknote, Building2, Clock, Flag, FolderKanban, FileText, Handshake, Hourglass,
   Layers, ListChecks, Receipt, Target, TrendingUp, Trophy, UserCheck, Users, Wallet,
@@ -16,13 +17,18 @@ const ICONS = RULES.map(([re, Icon]) => [re, <Icon size={22} />]);
 const FALLBACK = <Activity size={22} />;
 const iconFor = (name) => ICONS.find(([re]) => re.test(name))?.[1] ?? FALLBACK;
 
-export default function KpiCard({ name, label, value, index = 0 }) {
-  return (
-    <div className={`kpi-card tone-${index % 6}`}>
+/** A dashboard figure. With `to` the whole card is a link to the list behind the figure. */
+export default function KpiCard({ name, label, value, index = 0, to, ariaLabel }) {
+  const body = (
+    <>
       <span className="kpi-icon">{iconFor(name)}</span>
       <div className="kpi-body"><span>{label}</span><strong>{value}</strong></div>
-    </div>
+    </>
   );
+  if (to) {
+    return <Link to={to} className={`kpi-card kpi-link tone-${index % 6}`} aria-label={ariaLabel} data-kpi={name}>{body}</Link>;
+  }
+  return <div className={`kpi-card tone-${index % 6}`} data-kpi={name}>{body}</div>;
 }
 
 export function KpiSkeleton() {

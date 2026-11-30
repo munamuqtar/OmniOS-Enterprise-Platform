@@ -9,6 +9,7 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import BasePermission, IsAuthenticated, SAFE_METHODS
+from apps.core.filters import CurrentUserFilter
 from apps.core.mixins import BranchScopedMixin
 from apps.core.responses import ok
 from .models import Attendance, Department, Employee, Expense, Payslip, TimeOffRequest
@@ -50,13 +51,25 @@ class EmployeePermission(DirectoryPermission):
         return super().has_permission(request, view)
 
 
+class EmployeeFilter(django_filters.FilterSet):
+    present_on = django_filters.DateFilter(method="filter_present_on", label="Checked in on this date")
+
+    class Meta:
+        model = Employee
+        fields = {"status": ["exact", "in"], "department": ["exact"], "work_department": ["exact"],
+                  "branch": ["exact"], "position": ["exact"]}
+
+    def filter_present_on(self, qs, name, value):
+        return qs.filter(attendance__date=value).distinct()
+
+
 class EmployeeViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     queryset = Employee.objects.select_related("department", "branch", "user").order_by("employee_number")
     serializer_class = EmployeeSerializer
     permission_classes = [EmployeePermission]
     http_method_names = ["get", "post", "put", "head", "options"]
     search_fields = ["employee_number", "first_name", "last_name", "email", "position"]
-    filterset_fields = ["status", "department", "work_department", "branch", "position"]
+    filterset_class = EmployeeFilter
 
     def get_queryset(self):
         qs = super().get_queryset()          # branch isolation first
@@ -166,12 +179,24 @@ class AttendanceViewSet(EmployeeRecordsMixin, BranchScopedMixin, viewsets.ReadOn
         return ok({"month": month.strftime("%Y-%m"), "rows": services.monthly_summary(emps, month.year, month.month)})
 
 
+class TimeOffFilter(django_filters.FilterSet):
+    branch = django_filters.UUIDFilter(field_name="employee__branch_id")
+    active_on = django_filters.DateFilter(method="filter_active_on", label="Covers this date")
+
+    class Meta:
+        model = TimeOffRequest
+        fields = ["employee", "status", "type"]
+
+    def filter_active_on(self, qs, name, value):
+        return qs.filter(start_date__lte=value, end_date__gte=value)
+
+
 class TimeOffViewSet(EmployeeRecordsMixin, BranchScopedMixin, viewsets.ModelViewSet):
     queryset = TimeOffRequest.objects.select_related("employee__branch", "decided_by")
     serializer_class = TimeOffSerializer
     permission_classes = [IsAuthenticated]
     http_method_names = ["get", "post", "head", "options"]
-    filterset_fields = ["employee", "status", "type"]
+    filterset_class = TimeOffFilter
     search_fields = ["employee__first_name", "employee__last_name", "reason"]
 
     def own_filter(self, u):       # a branch manager also sees (and decides on) the requests of their branch
@@ -218,13 +243,22 @@ class TimeOffViewSet(EmployeeRecordsMixin, BranchScopedMixin, viewsets.ModelView
         return ok(services.balance(emp))
 
 
+class ExpenseFilter(django_filters.FilterSet):
+    branch = django_filters.UUIDFilter(field_name="employee__branch_id")
+    mine = CurrentUserFilter(field_name="employee__user", label="Only my own expenses")
+
+    class Meta:
+        model = Expense
+        fields = {"employee": ["exact"], "status": ["exact"], "category": ["exact"], "project": ["exact", "isnull"]}
+
+
 class ExpenseViewSet(EmployeeRecordsMixin, BranchScopedMixin, viewsets.ModelViewSet):
     queryset = Expense.objects.select_related("employee__branch", "project")
     serializer_class = ExpenseSerializer
     permission_classes = [IsAuthenticated]
     parser_classes = [JSONParser, MultiPartParser, FormParser]
     http_method_names = ["get", "post", "put", "head", "options"]
-    filterset_fields = ["employee", "status", "category", "project"]
+    filterset_class = ExpenseFilter
     search_fields = ["description", "employee__first_name", "employee__last_name"]
     broad_roles = {"hr", "finance"}
 
