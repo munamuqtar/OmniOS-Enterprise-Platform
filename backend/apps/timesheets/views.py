@@ -3,6 +3,7 @@ from django.db.models import Count, Q, Sum
 from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import BasePermission, SAFE_METHODS
+from apps.core.filters import CurrentUserFilter, ListTotalsMixin
 from apps.core.mixins import BranchScopedMixin
 from apps.core.responses import ok
 from .models import Timesheet
@@ -12,6 +13,8 @@ from . import services
 class TimesheetFilter(django_filters.FilterSet):
     date_from = django_filters.DateFilter(field_name="work_date", lookup_expr="gte")
     date_to = django_filters.DateFilter(field_name="work_date", lookup_expr="lte")
+    branch = django_filters.UUIDFilter(field_name="project__branch_id")
+    managed_by_me = CurrentUserFilter(field_name="project__manager", label="Only projects I manage")
 
     class Meta:
         model = Timesheet
@@ -32,13 +35,14 @@ class TimesheetPermission(BasePermission):
             return "project_manager" in roles
         return bool(roles & {"employee", "project_manager"})
 
-class TimesheetViewSet(BranchScopedMixin, viewsets.ModelViewSet):
+class TimesheetViewSet(ListTotalsMixin, BranchScopedMixin, viewsets.ModelViewSet):
     branch_field = "project__branch_id"
     queryset = Timesheet.objects.select_related("employee", "project", "task").order_by("-work_date", "-created_at")
     serializer_class = TimesheetSerializer
     permission_classes = [TimesheetPermission]
     http_method_names = ["get", "post", "put", "head", "options"]
     filterset_class = TimesheetFilter
+    totals_fields = (("hours", None),)
     search_fields = ["description", "employee__first_name", "employee__last_name",
                      "project__name", "task__title"]
 

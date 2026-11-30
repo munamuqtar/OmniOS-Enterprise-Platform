@@ -1,3 +1,4 @@
+import django_filters
 from rest_framework import viewsets
 from rest_framework.permissions import IsAuthenticated, SAFE_METHODS
 from rest_framework.permissions import BasePermission
@@ -14,13 +15,21 @@ class BranchPermission(BasePermission):
             return True
         return u.is_super_admin   # HR "Limited" refinement can come later
 
+class BranchFilter(django_filters.FilterSet):
+    branch = django_filters.UUIDFilter(field_name="id", label="This branch only")
+
+    class Meta:
+        model = Branch
+        fields = ["status", "organization"]
+
+
 class BranchViewSet(viewsets.ModelViewSet):
     queryset = Branch.objects.select_related("organization", "manager")
     serializer_class = BranchSerializer
     permission_classes = [BranchPermission]
     http_method_names = ["get", "post", "put", "head", "options"]
     search_fields = ["name", "branch_code"]
-    filterset_fields = ["status", "organization"]
+    filterset_class = BranchFilter
 
     def get_queryset(self):
         qs = super().get_queryset()

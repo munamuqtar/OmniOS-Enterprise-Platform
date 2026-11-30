@@ -1,0 +1,1053 @@
+{
+ "admin:executive": {
+  "kpis": {
+   "total_employees": 23,
+   "total_branches": 3,
+   "total_clients": 6,
+   "total_leads": 5,
+   "total_opportunities": 13,
+   "active_projects": 2,
+   "pending_quotations": 1,
+   "total_invoices": 3,
+   "outstanding_balance": [
+    {
+     "currency": "USD",
+     "amount": 5517.0
+    }
+   ],
+   "payments_received": [
+    {
+     "currency": "USD",
+     "amount": 2400.0
+    }
+   ]
+  },
+  "drilldown": {
+   "total_employees": {
+    "path": "/hr/employees",
+    "endpoint": "/employees/",
+    "noun": "employees",
+    "total": null,
+    "view": {},
+    "params": {}
+   },
+   "total_branches": {
+    "path": "/settings/branches",
+    "endpoint": "/branches/",
+    "noun": "branches",
+    "total": null,
+    "view": {},
+    "params": {}
+   },
+   "total_clients": {
+    "path": "/sales/customers",
+    "endpoint": "/clients/",
+    "noun": "customers",
+    "total": null,
+    "view": {},
+    "params": {}
+   },
+   "total_leads": {
+    "path": "/crm/leads",
+    "endpoint": "/leads/",
+    "noun": "leads",
+    "total": null,
+    "view": {},
+    "params": {}
+   },
+   "total_opportunities": {
+    "path": "/crm/opportunities",
+    "endpoint": "/opportunities/",
+    "noun": "opportunities",
+    "total": null,
+    "view": {
+     "view": "list"
+    },
+    "params": {}
+   },
+   "active_projects": {
+    "path": "/projects",
+    "endpoint": "/projects/",
+    "noun": "active projects",
+    "total": null,
+    "view": {},
+    "params": {
+     "status": "active"
+    }
+   },
+   "pending_quotations": {
+    "path": "/sales/quotations",
+    "endpoint": "/quotes/",
+    "noun": "quotations waiting for approval",
+    "total": null,
+    "view": {},
+    "params": {
+     "status": "pending_approval"
+    }
+   },
+   "total_invoices": {
+    "path": "/finance/invoices",
+    "endpoint": "/invoices/",
+    "noun": "invoices",
+    "total": null,
+    "view": {},
+    "params": {
+     "status__in": "draft,issued,partially_paid,paid,overdue"
+    }
+   },
+   "outstanding_balance": {
+    "path": "/finance/invoices",
+    "endpoint": "/invoices/",
+    "noun": "unpaid invoices",
+    "total": "balance",
+    "view": {},
+    "params": {
+     "status__in": "issued,partially_paid,overdue"
+    }
+   },
+   "payments_received": {
+    "path": "/finance/payments",
+    "endpoint": "/payments/",
+    "noun": "payments",
+    "total": "amount",
+    "view": {},
+    "params": {
+     "status__in": "confirmed,reconciled"
+    }
+   }
+  }
+ },
+ "admin:executive:branch": {
+  "kpis": {
+   "total_employees": 9,
+   "total_branches": 1,
+   "total_clients": 4,
+   "total_leads": 3,
+   "total_opportunities": 8,
+   "active_projects": 1,
+   "pending_quotations": 1,
+   "total_invoices": 3,
+   "outstanding_balance": [
+    {
+     "currency": "USD",
+     "amount": 5517.0
+    }
+   ],
+   "payments_received": [
+    {
+     "currency": "USD",
+     "amount": 2400.0
+    }
+   ]
+  },
+  "drilldown": {
+   "total_employees": {
+    "path": "/hr/employees",
+    "endpoint": "/employees/",
+    "noun": "employees",
+    "total": null,
+    "view": {},
+    "params": {
+     "branch": "b6dde6ce-e469-4af7-83a8-a96c18af7e80"
+    }
+   },
+   "total_branches": {
+    "path": "/settings/branches",
+    "endpoint": "/branches/",
+    "noun": "branches",
+    "total": null,
+    "view": {},
+    "params": {
+     "branch": "b6dde6ce-e469-4af7-83a8-a96c18af7e80"
+    }
+   },
+   "total_clients": {
+    "path": "/sales/customers",
+    "endpoint": "/clients/",
+    "noun": "customers",
+    "total": null,
+    "view": {},
+    "params": {
+     "branch": "b6dde6ce-e469-4af7-83a8-a96c18af7e80"
+    }
+   },
+   "total_leads": {
+    "path": "/crm/leads",
+    "endpoint": "/leads/",
+    "noun": "leads",
+    "total": null,
+    "view": {},
+    "params": {
+     "branch": "b6dde6ce-e469-4af7-83a8-a96c18af7e80"
+    }
+   },
+   "total_opportunities": {
+    "path": "/crm/opportunities",
+    "endpoint": "/opportunities/",
+    "noun": "opportunities",
+    "total": null,
+    "view": {
+     "view": "list"
+    },
+    "params": {
+     "branch": "b6dde6ce-e469-4af7-83a8-a96c18af7e80"
+    }
+   },
+   "active_projects": {
+    "path": "/projects",
+    "endpoint": "/projects/",
+    "noun": "active projects",
+    "total": null,
+    "view": {},
+    "params": {
+     "status": "active",
+     "branch": "b6dde6ce-e469-4af7-83a8-a96c18af7e80"
+    }
+   },
+   "pending_quotations": {
+    "path": "/sales/quotations",
+    "endpoint": "/quotes/",
+    "noun": "quotations waiting for approval",
+    "total": null,
+    "view": {},
+    "params": {
+     "status": "pending_approval",
+     "branch": "b6dde6ce-e469-4af7-83a8-a96c18af7e80"
+    }
+   },
+   "total_invoices": {
+    "path": "/finance/invoices",
+    "endpoint": "/invoices/",
+    "noun": "invoices",
+    "total": null,
+    "view": {},
+    "params": {
+     "status__in": "draft,issued,partially_paid,paid,overdue",
+     "branch": "b6dde6ce-e469-4af7-83a8-a96c18af7e80"
+    }
+   },
+   "outstanding_balance": {
+    "path": "/finance/invoices",
+    "endpoint": "/invoices/",
+    "noun": "unpaid invoices",
+    "total": "balance",
+    "view": {},
+    "params": {
+     "status__in": "issued,partially_paid,overdue",
+     "branch": "b6dde6ce-e469-4af7-83a8-a96c18af7e80"
+    }
+   },
+   "payments_received": {
+    "path": "/finance/payments",
+    "endpoint": "/payments/",
+    "noun": "payments",
+    "total": "amount",
+    "view": {},
+    "params": {
+     "status__in": "confirmed,reconciled",
+     "branch": "b6dde6ce-e469-4af7-83a8-a96c18af7e80"
+    }
+   }
+  }
+ },
+ "hr:hr": {
+  "kpis": {
+   "headcount": 9,
+   "present_today": 0,
+   "on_leave_today": 0,
+   "pending_time_off": 1,
+   "pending_expenses": 1,
+   "total_employees": 9,
+   "active_employees": 9,
+   "recruitment_applications": 3,
+   "hired_candidates": 0
+  },
+  "drilldown": {
+   "headcount": {
+    "path": "/hr/employees",
+    "endpoint": "/employees/",
+    "noun": "active and on-leave employees",
+    "total": null,
+    "view": {},
+    "params": {
+     "status__in": "active,on_leave"
+    }
+   },
+   "present_today": {
+    "path": "/hr/employees",
+    "endpoint": "/employees/",
+    "noun": "employees present today",
+    "total": null,
+    "view": {},
+    "params": {
+     "present_on": "2026-11-30"
+    }
+   },
+   "on_leave_today": {
+    "path": "/hr/time-off",
+    "endpoint": "/time-off/",
+    "noun": "time-off requests covering today",
+    "total": null,
+    "view": {},
+    "params": {
+     "status": "approved",
+     "active_on": "2026-11-30"
+    }
+   },
+   "pending_time_off": {
+    "path": "/hr/time-off",
+    "endpoint": "/time-off/",
+    "noun": "pending time-off requests",
+    "total": null,
+    "view": {},
+    "params": {
+     "status": "pending"
+    }
+   },
+   "pending_expenses": {
+    "path": "/hr/expenses",
+    "endpoint": "/expenses/",
+    "noun": "expenses waiting for HR",
+    "total": null,
+    "view": {},
+    "params": {
+     "status": "submitted",
+     "project__isnull": "true"
+    }
+   },
+   "total_employees": {
+    "path": "/hr/employees",
+    "endpoint": "/employees/",
+    "noun": "employees",
+    "total": null,
+    "view": {},
+    "params": {}
+   },
+   "active_employees": {
+    "path": "/hr/employees",
+    "endpoint": "/employees/",
+    "noun": "active employees",
+    "total": null,
+    "view": {},
+    "params": {
+     "status": "active"
+    }
+   },
+   "recruitment_applications": {
+    "path": "/hr/recruitment",
+    "endpoint": "/recruitment-applications/",
+    "noun": "applications",
+    "total": null,
+    "view": {
+     "tab": "pipeline"
+    },
+    "params": {}
+   },
+   "hired_candidates": {
+    "path": "/hr/recruitment",
+    "endpoint": "/recruitment-applications/",
+    "noun": "hired candidates",
+    "total": null,
+    "view": {
+     "tab": "pipeline"
+    },
+    "params": {
+     "stage": "hired"
+    }
+   }
+  }
+ },
+ "sales_manager:sales": {
+  "kpis": {
+   "leads": 3,
+   "qualified_leads": 0,
+   "opportunities": 8,
+   "approved_opportunities": 3,
+   "lost_opportunities": 1,
+   "pipeline_value": 24000.0,
+   "quotations": 8,
+   "pending_approvals": 1,
+   "confirmed_orders": 3,
+   "orders_value": [
+    {
+     "currency": "USD",
+     "amount": 14325.0
+    }
+   ],
+   "my_activities_due_today": 0,
+   "my_activities_overdue": 0,
+   "quotations_to_confirm": 1
+  },
+  "drilldown": {
+   "leads": {
+    "path": "/crm/leads",
+    "endpoint": "/leads/",
+    "noun": "leads",
+    "total": null,
+    "view": {},
+    "params": {}
+   },
+   "qualified_leads": {
+    "path": "/crm/leads",
+    "endpoint": "/leads/",
+    "noun": "qualified leads",
+    "total": null,
+    "view": {},
+    "params": {
+     "status": "qualified"
+    }
+   },
+   "opportunities": {
+    "path": "/crm/opportunities",
+    "endpoint": "/opportunities/",
+    "noun": "opportunities",
+    "total": null,
+    "view": {
+     "view": "list"
+    },
+    "params": {}
+   },
+   "approved_opportunities": {
+    "path": "/crm/opportunities",
+    "endpoint": "/opportunities/",
+    "noun": "approved opportunities",
+    "total": null,
+    "view": {
+     "view": "list"
+    },
+    "params": {
+     "stage": "approved"
+    }
+   },
+   "lost_opportunities": {
+    "path": "/crm/opportunities",
+    "endpoint": "/opportunities/",
+    "noun": "lost opportunities",
+    "total": null,
+    "view": {
+     "view": "list"
+    },
+    "params": {
+     "stage": "lost"
+    }
+   },
+   "pipeline_value": {
+    "path": "/crm/opportunities",
+    "endpoint": "/opportunities/",
+    "noun": "open opportunities",
+    "total": "expected_revenue",
+    "view": {
+     "view": "list"
+    },
+    "params": {
+     "stage__in": "new,qualified,proposition"
+    }
+   },
+   "quotations": {
+    "path": "/sales/quotations",
+    "endpoint": "/quotes/",
+    "noun": "quotations",
+    "total": null,
+    "view": {},
+    "params": {}
+   },
+   "pending_approvals": {
+    "path": "/sales/quotations",
+    "endpoint": "/quotes/",
+    "noun": "quotations waiting for approval",
+    "total": null,
+    "view": {},
+    "params": {
+     "status": "pending_approval"
+    }
+   },
+   "confirmed_orders": {
+    "path": "/sales/orders",
+    "endpoint": "/sales-orders/",
+    "noun": "orders",
+    "total": null,
+    "view": {},
+    "params": {}
+   },
+   "orders_value": {
+    "path": "/sales/orders",
+    "endpoint": "/sales-orders/",
+    "noun": "orders",
+    "total": "total",
+    "view": {},
+    "params": {}
+   },
+   "my_activities_due_today": {
+    "path": "/crm/activities",
+    "endpoint": "/activities/",
+    "noun": "activities due today",
+    "total": null,
+    "view": {},
+    "params": {
+     "mine": "true",
+     "status": "planned",
+     "due_date": "2026-11-30"
+    }
+   },
+   "my_activities_overdue": {
+    "path": "/crm/activities",
+    "endpoint": "/activities/",
+    "noun": "overdue activities",
+    "total": null,
+    "view": {},
+    "params": {
+     "mine": "true",
+     "status": "planned",
+     "due_before": "2026-11-30"
+    }
+   },
+   "quotations_to_confirm": {
+    "path": "/sales/quotations",
+    "endpoint": "/quotes/",
+    "noun": "quotations to confirm",
+    "total": null,
+    "view": {},
+    "params": {
+     "to_confirm": "true"
+    }
+   }
+  }
+ },
+ "sales:sales": {
+  "kpis": {
+   "leads": 3,
+   "qualified_leads": 0,
+   "opportunities": 7,
+   "approved_opportunities": 3,
+   "lost_opportunities": 1,
+   "pipeline_value": 21400.0,
+   "quotations": 8,
+   "pending_approvals": 1,
+   "confirmed_orders": 3,
+   "orders_value": [
+    {
+     "currency": "USD",
+     "amount": 14325.0
+    }
+   ],
+   "my_activities_due_today": 2,
+   "my_activities_overdue": 1
+  },
+  "drilldown": {
+   "leads": {
+    "path": "/crm/leads",
+    "endpoint": "/leads/",
+    "noun": "leads",
+    "total": null,
+    "view": {},
+    "params": {}
+   },
+   "qualified_leads": {
+    "path": "/crm/leads",
+    "endpoint": "/leads/",
+    "noun": "qualified leads",
+    "total": null,
+    "view": {},
+    "params": {
+     "status": "qualified"
+    }
+   },
+   "opportunities": {
+    "path": "/crm/opportunities",
+    "endpoint": "/opportunities/",
+    "noun": "opportunities",
+    "total": null,
+    "view": {
+     "view": "list"
+    },
+    "params": {}
+   },
+   "approved_opportunities": {
+    "path": "/crm/opportunities",
+    "endpoint": "/opportunities/",
+    "noun": "approved opportunities",
+    "total": null,
+    "view": {
+     "view": "list"
+    },
+    "params": {
+     "stage": "approved"
+    }
+   },
+   "lost_opportunities": {
+    "path": "/crm/opportunities",
+    "endpoint": "/opportunities/",
+    "noun": "lost opportunities",
+    "total": null,
+    "view": {
+     "view": "list"
+    },
+    "params": {
+     "stage": "lost"
+    }
+   },
+   "pipeline_value": {
+    "path": "/crm/opportunities",
+    "endpoint": "/opportunities/",
+    "noun": "open opportunities",
+    "total": "expected_revenue",
+    "view": {
+     "view": "list"
+    },
+    "params": {
+     "stage__in": "new,qualified,proposition"
+    }
+   },
+   "quotations": {
+    "path": "/sales/quotations",
+    "endpoint": "/quotes/",
+    "noun": "quotations",
+    "total": null,
+    "view": {},
+    "params": {}
+   },
+   "pending_approvals": {
+    "path": "/sales/quotations",
+    "endpoint": "/quotes/",
+    "noun": "quotations waiting for approval",
+    "total": null,
+    "view": {},
+    "params": {
+     "status": "pending_approval"
+    }
+   },
+   "confirmed_orders": {
+    "path": "/sales/orders",
+    "endpoint": "/sales-orders/",
+    "noun": "orders",
+    "total": null,
+    "view": {},
+    "params": {}
+   },
+   "orders_value": {
+    "path": "/sales/orders",
+    "endpoint": "/sales-orders/",
+    "noun": "orders",
+    "total": "total",
+    "view": {},
+    "params": {}
+   },
+   "my_activities_due_today": {
+    "path": "/crm/activities",
+    "endpoint": "/activities/",
+    "noun": "activities due today",
+    "total": null,
+    "view": {},
+    "params": {
+     "mine": "true",
+     "status": "planned",
+     "due_date": "2026-11-30"
+    }
+   },
+   "my_activities_overdue": {
+    "path": "/crm/activities",
+    "endpoint": "/activities/",
+    "noun": "overdue activities",
+    "total": null,
+    "view": {},
+    "params": {
+     "mine": "true",
+     "status": "planned",
+     "due_before": "2026-11-30"
+    }
+   }
+  }
+ },
+ "pm:projects": {
+  "kpis": {
+   "active_projects": 1,
+   "completed_projects": 0,
+   "total_tasks": 4,
+   "overdue_tasks": 1,
+   "pending_timesheets": 1,
+   "approved_timesheets": 5,
+   "approved_hours": 40.0
+  },
+  "drilldown": {
+   "active_projects": {
+    "path": "/projects",
+    "endpoint": "/projects/",
+    "noun": "active projects",
+    "total": null,
+    "view": {},
+    "params": {
+     "managed_by_me": "true",
+     "status": "active"
+    }
+   },
+   "completed_projects": {
+    "path": "/projects",
+    "endpoint": "/projects/",
+    "noun": "completed projects",
+    "total": null,
+    "view": {},
+    "params": {
+     "managed_by_me": "true",
+     "status": "completed"
+    }
+   },
+   "total_tasks": {
+    "path": "/tasks",
+    "endpoint": "/tasks/",
+    "noun": "tasks",
+    "total": null,
+    "view": {},
+    "params": {
+     "managed_by_me": "true"
+    }
+   },
+   "overdue_tasks": {
+    "path": "/tasks",
+    "endpoint": "/tasks/",
+    "noun": "overdue tasks",
+    "total": null,
+    "view": {},
+    "params": {
+     "managed_by_me": "true",
+     "status__in": "todo,in_progress,review",
+     "due_before": "2026-11-30"
+    }
+   },
+   "pending_timesheets": {
+    "path": "/timesheets",
+    "endpoint": "/timesheets/",
+    "noun": "timesheets waiting for approval",
+    "total": null,
+    "view": {},
+    "params": {
+     "managed_by_me": "true",
+     "status": "submitted"
+    }
+   },
+   "approved_timesheets": {
+    "path": "/timesheets",
+    "endpoint": "/timesheets/",
+    "noun": "approved timesheets",
+    "total": null,
+    "view": {},
+    "params": {
+     "managed_by_me": "true",
+     "status": "approved"
+    }
+   },
+   "approved_hours": {
+    "path": "/timesheets",
+    "endpoint": "/timesheets/",
+    "noun": "approved timesheets",
+    "total": "hours",
+    "view": {},
+    "params": {
+     "managed_by_me": "true",
+     "status": "approved"
+    }
+   }
+  }
+ },
+ "finance:finance": {
+  "kpis": {
+   "orders_to_invoice": 2,
+   "orders_to_invoice_value": [
+    {
+     "currency": "USD",
+     "amount": 8880.0
+    }
+   ],
+   "total_invoices": 3,
+   "paid_invoices": 0,
+   "partially_paid_invoices": 2,
+   "overdue_invoices": 1,
+   "outstanding_balance": [
+    {
+     "currency": "USD",
+     "amount": 5517.0
+    }
+   ],
+   "overdue_balance": [
+    {
+     "currency": "USD",
+     "amount": 960.0
+    }
+   ],
+   "payments_received": [
+    {
+     "currency": "USD",
+     "amount": 2400.0
+    }
+   ]
+  },
+  "drilldown": {
+   "orders_to_invoice": {
+    "path": "/finance/orders",
+    "endpoint": "/finance-orders/",
+    "noun": "orders to invoice",
+    "total": null,
+    "view": {},
+    "params": {
+     "status": "to_invoice"
+    }
+   },
+   "orders_to_invoice_value": {
+    "path": "/finance/orders",
+    "endpoint": "/finance-orders/",
+    "noun": "orders to invoice",
+    "total": "total",
+    "view": {},
+    "params": {
+     "status": "to_invoice"
+    }
+   },
+   "total_invoices": {
+    "path": "/finance/invoices",
+    "endpoint": "/invoices/",
+    "noun": "invoices",
+    "total": null,
+    "view": {},
+    "params": {
+     "status__in": "draft,issued,partially_paid,paid,overdue"
+    }
+   },
+   "paid_invoices": {
+    "path": "/finance/invoices",
+    "endpoint": "/invoices/",
+    "noun": "paid invoices",
+    "total": null,
+    "view": {},
+    "params": {
+     "status": "paid"
+    }
+   },
+   "partially_paid_invoices": {
+    "path": "/finance/invoices",
+    "endpoint": "/invoices/",
+    "noun": "partially paid invoices",
+    "total": null,
+    "view": {},
+    "params": {
+     "status": "partially_paid"
+    }
+   },
+   "overdue_invoices": {
+    "path": "/finance/invoices",
+    "endpoint": "/invoices/",
+    "noun": "overdue invoices",
+    "total": null,
+    "view": {},
+    "params": {
+     "status": "overdue"
+    }
+   },
+   "outstanding_balance": {
+    "path": "/finance/invoices",
+    "endpoint": "/invoices/",
+    "noun": "unpaid invoices",
+    "total": "balance",
+    "view": {},
+    "params": {
+     "status__in": "issued,partially_paid,overdue"
+    }
+   },
+   "overdue_balance": {
+    "path": "/finance/invoices",
+    "endpoint": "/invoices/",
+    "noun": "overdue invoices",
+    "total": "balance",
+    "view": {},
+    "params": {
+     "status": "overdue"
+    }
+   },
+   "payments_received": {
+    "path": "/finance/payments",
+    "endpoint": "/payments/",
+    "noun": "payments",
+    "total": "amount",
+    "view": {},
+    "params": {
+     "status__in": "confirmed,reconciled"
+    }
+   }
+  }
+ },
+ "finance_clerk:finance": {
+  "kpis": {
+   "orders_to_invoice": 2,
+   "orders_to_invoice_value": [
+    {
+     "currency": "USD",
+     "amount": 8880.0
+    }
+   ],
+   "total_invoices": 3,
+   "paid_invoices": 0,
+   "partially_paid_invoices": 2,
+   "overdue_invoices": 1,
+   "outstanding_balance": [
+    {
+     "currency": "USD",
+     "amount": 5517.0
+    }
+   ],
+   "overdue_balance": [
+    {
+     "currency": "USD",
+     "amount": 960.0
+    }
+   ],
+   "payments_received": [
+    {
+     "currency": "USD",
+     "amount": 2400.0
+    }
+   ]
+  },
+  "drilldown": {
+   "orders_to_invoice": {
+    "path": "/finance/orders",
+    "endpoint": "/finance-orders/",
+    "noun": "orders to invoice",
+    "total": null,
+    "view": {},
+    "params": {
+     "status": "to_invoice"
+    }
+   },
+   "orders_to_invoice_value": {
+    "path": "/finance/orders",
+    "endpoint": "/finance-orders/",
+    "noun": "orders to invoice",
+    "total": "total",
+    "view": {},
+    "params": {
+     "status": "to_invoice"
+    }
+   },
+   "total_invoices": {
+    "path": "/finance/invoices",
+    "endpoint": "/invoices/",
+    "noun": "invoices",
+    "total": null,
+    "view": {},
+    "params": {
+     "status__in": "draft,issued,partially_paid,paid,overdue"
+    }
+   },
+   "paid_invoices": {
+    "path": "/finance/invoices",
+    "endpoint": "/invoices/",
+    "noun": "paid invoices",
+    "total": null,
+    "view": {},
+    "params": {
+     "status": "paid"
+    }
+   },
+   "partially_paid_invoices": {
+    "path": "/finance/invoices",
+    "endpoint": "/invoices/",
+    "noun": "partially paid invoices",
+    "total": null,
+    "view": {},
+    "params": {
+     "status": "partially_paid"
+    }
+   },
+   "overdue_invoices": {
+    "path": "/finance/invoices",
+    "endpoint": "/invoices/",
+    "noun": "overdue invoices",
+    "total": null,
+    "view": {},
+    "params": {
+     "status": "overdue"
+    }
+   },
+   "outstanding_balance": {
+    "path": "/finance/invoices",
+    "endpoint": "/invoices/",
+    "noun": "unpaid invoices",
+    "total": "balance",
+    "view": {},
+    "params": {
+     "status__in": "issued,partially_paid,overdue"
+    }
+   },
+   "overdue_balance": {
+    "path": "/finance/invoices",
+    "endpoint": "/invoices/",
+    "noun": "overdue invoices",
+    "total": "balance",
+    "view": {},
+    "params": {
+     "status": "overdue"
+    }
+   },
+   "payments_received": {
+    "path": "/finance/payments",
+    "endpoint": "/payments/",
+    "noun": "payments",
+    "total": "amount",
+    "view": {},
+    "params": {
+     "status__in": "confirmed,reconciled"
+    }
+   }
+  }
+ },
+ "employee:me": {
+  "kpis": {
+   "attendance_hours_this_week": 0.0,
+   "timesheet_hours_this_week": 0.0,
+   "open_tasks": 2,
+   "overdue_tasks": 1,
+   "annual_leave_remaining": 18.0,
+   "sick_leave_remaining": 10.0,
+   "pending_expenses": 1
+  },
+  "drilldown": {
+   "open_tasks": {
+    "path": "/my/tasks",
+    "endpoint": "/tasks/",
+    "noun": "open tasks",
+    "total": null,
+    "view": {},
+    "params": {
+     "mine": "true",
+     "status__in": "todo,in_progress,review"
+    }
+   },
+   "overdue_tasks": {
+    "path": "/my/tasks",
+    "endpoint": "/tasks/",
+    "noun": "overdue tasks",
+    "total": null,
+    "view": {},
+    "params": {
+     "mine": "true",
+     "status__in": "todo,in_progress,review",
+     "due_before": "2026-11-30"
+    }
+   },
+   "pending_expenses": {
+    "path": "/me/expenses",
+    "endpoint": "/expenses/",
+    "noun": "submitted expenses",
+    "total": null,
+    "view": {},
+    "params": {
+     "mine": "true",
+     "status": "submitted"
+    }
+   }
+  }
+ },
+ "_branch": {
+  "id": "b6dde6ce-e469-4af7-83a8-a96c18af7e80",
+  "name": "Mogadishu"
+ }
+}
+

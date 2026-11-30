@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "../../services/api/client";
 import { useApiAction } from "../../hooks/useApiAction";
@@ -16,6 +17,9 @@ import { Spinner } from "../../components/common/Spinner";
 import ConfirmDialog from "../../components/modals/ConfirmDialog";
 import FormDialog from "../../components/modals/FormDialog";
 import SearchBox, { FilterSelect } from "../../components/forms/SearchBox";
+import DataTable from "../../components/tables/DataTable";
+import ListSummary, { ListTotals } from "../../components/tables/ListSummary";
+import { usePaginatedList } from "../../hooks/usePaginatedList";
 import { LookupField, SelectField, TextAreaField, TextField } from "../../components/forms/fields";
 import ActivitiesPanel from "./ActivitiesPanel";
 import StarRating from "../../components/forms/StarRating";
@@ -147,7 +151,7 @@ function Card({ card, onMove, onOpen, onDragStart, busy }) {
   );
 }
 
-export default function OpportunitiesPage() {
+function OpportunityBoard() {
   const qc = useQueryClient();
   const { hasRole } = useAuth();
   const branches = useBranchOptions();
@@ -191,7 +195,7 @@ export default function OpportunitiesPage() {
   return (
     <>
       <PageHeader title="Opportunities" subtitle="Drag a card to another column, or use its stage menu, to move it through the pipeline."
-                  actions={hasRole("sales") && <button className="btn btn-primary" onClick={() => setEditing("new")}>New opportunity</button>} />
+                  actions={<><ViewToggle />{hasRole("sales") && <button className="btn btn-primary" onClick={() => setEditing("new")}>New opportunity</button>}</>} />
       <div className="filters">
         <SearchBox value={search} onChange={setSearch} placeholder="Search name or contact…" />
         {branches.length > 1 && (
@@ -237,4 +241,57 @@ export default function OpportunitiesPage() {
                      }} />
     </>
   );
+}
+
+function ViewToggle() {
+  const [params] = useSearchParams();
+  const list = params.get("view") === "list";
+  return (
+    <div className="tabs seg" role="tablist" aria-label="View">
+      <Link role="tab" aria-selected={!list} className={`tab ${list ? "" : "active"}`} to="?">Board</Link>
+      <Link role="tab" aria-selected={list} className={`tab ${list ? "active" : ""}`} to="?view=list">List</Link>
+    </div>
+  );
+}
+
+/** Every opportunity, any stage, as a filterable list. Dashboard cards link here (?view=list&stage=…). */
+function OpportunityList() {
+  const list = usePaginatedList("/opportunities/", {}, { urlState: true });
+  const branches = useBranchOptions();
+  const [editing, setEditing] = useState(null);
+  const columns = [
+    { key: "name", header: "Opportunity" },
+    { key: "client_name", header: "Customer", render: (r) => r.client_name ?? r.lead_name ?? r.contact_name },
+    { key: "owner_name", header: "Salesperson", render: (r) => r.owner_name ?? "—" },
+    { key: "branch_name", header: "Branch" },
+    { key: "expected_revenue", header: "Expected revenue", render: (r) => formatNumber(r.expected_revenue) },
+    { key: "stage", header: "Stage", render: (r) => <StatusBadge status={r.stage} /> },
+    { key: "created_at", header: "Created", render: (r) => formatDate(r.created_at) },
+  ];
+  return (
+    <>
+      <PageHeader title="Opportunities" subtitle="Every opportunity in your branches, in any stage." actions={<ViewToggle />} />
+      <div className="filters">
+        <SearchBox value={list.searchInput} onChange={list.setSearchInput} placeholder="Search name or contact…" />
+        <FilterSelect label="Stage" allLabel="All stages" value={list.filters.stage ?? ""} onChange={(v) => list.setFilter("stage", v)}
+                      options={Object.entries(OPP_STAGE_LABEL).map(([value, label]) => ({ value, label }))} />
+        {branches.length > 1 && (
+          <FilterSelect label="Branch" allLabel="All branches" value={list.filters.branch ?? ""} onChange={(v) => list.setFilter("branch", v)}
+                        options={branches.map((b) => ({ value: b.id, label: b.name }))} />
+        )}
+      </div>
+      <ListSummary list={list} noun="opportunities" />
+      <DataTable columns={columns} rows={list.rows} loading={list.isLoading}
+                 error={list.error && parseApiError(list.error).message} onRetry={list.refetch} onRowClick={setEditing}
+                 emptyTitle="No opportunities found"
+                 pagination={{ page: list.page, pageSize: list.pageSize, count: list.count, onPage: list.setPage }} />
+      <ListTotals totals={list.totals} labels={{ expected_revenue: "Expected revenue" }} />
+      {editing && <OpportunityForm opp={editing} onClose={() => setEditing(null)} />}
+    </>
+  );
+}
+
+export default function OpportunitiesPage() {
+  const [params] = useSearchParams();
+  return params.get("view") === "list" ? <OpportunityList /> : <OpportunityBoard />;
 }

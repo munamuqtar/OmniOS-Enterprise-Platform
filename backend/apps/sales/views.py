@@ -1,13 +1,15 @@
+import django_filters
 from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import BasePermission, SAFE_METHODS
+from apps.core.filters import ListTotalsMixin
 from apps.core.mixins import BranchScopedMixin
 from apps.core.responses import ok
 from .models import Quote, SalesOrder, Tax
 from .serializers import (QuoteSerializer, RejectSerializer, ApprovalSerializer, SalesOrderSerializer,
                           TaxSerializer)
 from . import services
-from apps.crm.access import own_quotes, sees_whole_branch
+from apps.crm.access import own_quotes, quotes_to_confirm, sees_whole_branch
 from .serializers import ConvertQuoteSerializer
 from apps.projects.serializers import ProjectSerializer
 
@@ -21,6 +23,17 @@ class QuotePermission(BasePermission):
             return True
         return request.method in SAFE_METHODS and "finance" in u.role_codes
 
+class QuoteFilter(django_filters.FilterSet):
+    to_confirm = django_filters.BooleanFilter(method="filter_to_confirm", label="Waiting for my decision")
+
+    class Meta:
+        model = Quote
+        fields = ["status", "branch", "client", "created_by", "salesperson", "currency", "opportunity"]
+
+    def filter_to_confirm(self, qs, name, value):
+        return quotes_to_confirm(self.request.user, qs) if value else qs
+
+
 class QuoteViewSet(BranchScopedMixin, viewsets.ModelViewSet):
 
     queryset = Quote.objects.select_related("client", "lead", "branch", "created_by", "salesperson", "opportunity",
@@ -29,7 +42,7 @@ class QuoteViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     permission_classes = [QuotePermission]
     http_method_names = ["get", "post", "put", "head", "options"]
     search_fields = ["quote_number", "client__name", "lead__name"]
-    filterset_fields = ["status", "branch", "client", "created_by", "salesperson", "currency", "opportunity"]
+    filterset_class = QuoteFilter
 
     def initial(self, request, *args, **kwargs):
         super().initial(request, *args, **kwargs)
@@ -128,13 +141,14 @@ class SalesOrderPermission(BasePermission):
         return u.is_authenticated and (u.is_super_admin or bool(u.access & {"sales", "finance", "project_manager"}))
 
 
-class SalesOrderViewSet(BranchScopedMixin, viewsets.ReadOnlyModelViewSet):
+class SalesOrderViewSet(ListTotalsMixin, BranchScopedMixin, viewsets.ReadOnlyModelViewSet):
     queryset = SalesOrder.objects.select_related("client", "branch", "quote", "project", "finance_order") \
                                  .prefetch_related("lines").order_by("-created_at")
     serializer_class = SalesOrderSerializer
     permission_classes = [SalesOrderPermission]
     search_fields = ["order_number", "client__name", "quote__quote_number"]
     filterset_fields = ["status", "branch", "client", "quote__salesperson"]
+    totals_fields = (("total", "currency"),)
 
     def get_queryset(self):
         qs = super().get_queryset()

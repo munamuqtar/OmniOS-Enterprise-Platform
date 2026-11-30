@@ -1,10 +1,12 @@
 import uuid
+import django_filters
 from decimal import Decimal
 from django.db.models import Count, Sum
 from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import BasePermission, SAFE_METHODS
+from apps.core.filters import ListTotalsMixin
 from apps.core.mixins import BranchScopedMixin
 from apps.core.responses import ok
 from apps.timesheets.models import Timesheet
@@ -34,14 +36,16 @@ class InvoicePermission(BasePermission):
             return True
         return request.method in SAFE_METHODS and bool(u.access & {"sales_manager", "project_manager", "finance_team"})
 
-class InvoiceViewSet(BranchScopedMixin, viewsets.ModelViewSet):
+class InvoiceViewSet(ListTotalsMixin, BranchScopedMixin, viewsets.ModelViewSet):
     queryset = Invoice.objects.select_related("client", "project", "branch") \
                               .prefetch_related("items").order_by("-created_at")
     serializer_class = InvoiceSerializer
     permission_classes = [InvoicePermission]
     http_method_names = ["get", "post", "put", "head", "options"]
     search_fields = ["invoice_number", "client__name", "project__name", "project__project_code"]
-    filterset_fields = ["status", "branch", "client", "project", "currency", "invoice_source", "order"]
+    filterset_fields = {"status": ["exact", "in"], "branch": ["exact"], "client": ["exact"], "project": ["exact"],
+                        "currency": ["exact"], "invoice_source": ["exact"], "order": ["exact"]}
+    totals_fields = (("total", "currency"), ("balance", "currency"))
 
     def initial(self, request, *args, **kwargs):
         super().initial(request, *args, **kwargs)
@@ -115,14 +119,23 @@ class InvoiceViewSet(BranchScopedMixin, viewsets.ModelViewSet):
             count=Count("id"), total=Sum("total"), paid=Sum("amount_paid"), balance=Sum("balance"))
         return ok(list(rows))
 
-class PaymentViewSet(BranchScopedMixin, viewsets.ModelViewSet):
+class PaymentFilter(django_filters.FilterSet):
+    branch = django_filters.UUIDFilter(field_name="invoice__branch_id")
+
+    class Meta:
+        model = Payment
+        fields = {"status": ["exact", "in"], "invoice": ["exact"], "client": ["exact"], "method": ["exact"]}
+
+
+class PaymentViewSet(ListTotalsMixin, BranchScopedMixin, viewsets.ModelViewSet):
     branch_field = "invoice__branch_id"
     queryset = Payment.objects.select_related("invoice", "client").order_by("-created_at")
     serializer_class = PaymentSerializer
     permission_classes = [FinanceOnly]
     http_method_names = ["get", "post", "head", "options"]
     search_fields = ["payment_number", "reference", "invoice__invoice_number", "client__name"]
-    filterset_fields = ["status", "invoice", "client", "method"]
+    filterset_class = PaymentFilter
+    totals_fields = (("amount", "invoice__currency"),)
 
     def create(self, request, *args, **kwargs):
         s = self.get_serializer(data=request.data)
@@ -155,7 +168,7 @@ class PaymentViewSet(BranchScopedMixin, viewsets.ModelViewSet):
         qs = self.filter_queryset(self.get_queryset()).order_by()
         return ok(list(qs.values("status", "invoice__currency").annotate(count=Count("id"), total=Sum("amount"))))
 
-class FinanceOrderViewSet(BranchScopedMixin, viewsets.ReadOnlyModelViewSet):
+class FinanceOrderViewSet(ListTotalsMixin, BranchScopedMixin, viewsets.ReadOnlyModelViewSet):
     """Orders handed over from Sales. Finance turns each one into an invoice."""
     queryset = FinanceOrder.objects.select_related("client", "branch", "project", "sales_order__quote") \
                                    .prefetch_related("sales_order__lines", "invoices").order_by("-created_at")
@@ -163,6 +176,7 @@ class FinanceOrderViewSet(BranchScopedMixin, viewsets.ReadOnlyModelViewSet):
     permission_classes = [FinanceOnly]
     search_fields = ["number", "client__name", "sales_order__order_number", "project__project_code"]
     filterset_fields = ["status", "branch", "client", "currency"]
+    totals_fields = (("total", "currency"),)
 
     @action(detail=True, methods=["post"], url_path="create-invoice")
     def create_invoice(self, request, pk=None):

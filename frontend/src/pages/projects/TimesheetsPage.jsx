@@ -10,6 +10,7 @@ import PageHeader from "../../components/common/PageHeader";
 import ErrorBanner from "../../components/common/ErrorBanner";
 import StatusBadge from "../../components/common/StatusBadge";
 import ConfirmDialog from "../../components/modals/ConfirmDialog";
+import ListSummary, { ListTotals } from "../../components/tables/ListSummary";
 import DataTable from "../../components/tables/DataTable";
 import SearchBox, { FilterSelect } from "../../components/forms/SearchBox";
 import TimesheetFormModal from "./TimesheetFormModal";
@@ -37,7 +38,7 @@ export default function TimesheetsPage() {
   const qc = useQueryClient();
   const isReviewer = hasRole("project_manager");
   const canLog = user.roles.includes("employee") || user.roles.includes("project_manager");
-  const list = usePaginatedList("/timesheets/", isReviewer ? { status: "submitted" } : {});
+  const list = usePaginatedList("/timesheets/", isReviewer ? { status: "submitted" } : {}, { urlState: true });
   const [editing, setEditing] = useState(null);        // null | "new" | timesheet
   const [rejecting, setRejecting] = useState(null);
   const act = useApiAction(
@@ -89,10 +90,12 @@ export default function TimesheetsPage() {
         <input className="input" type="date" aria-label="To date" value={list.filters.date_to ?? ""}
                onChange={(e) => list.setFilter("date_to", e.target.value)} />
       </div>
+      <ListSummary list={list} noun="timesheets" />
       <DataTable columns={columns} rows={list.rows} loading={list.isLoading}
                  error={list.error && parseApiError(list.error).message} onRetry={list.refetch}
                  emptyTitle="No timesheets found" emptyHint={isReviewer ? "Nothing is waiting for review with these filters." : "Log your first day of work."}
                  pagination={{ page: list.page, pageSize: list.pageSize, count: list.count, onPage: list.setPage }} />
+      <ListTotals totals={list.totals} labels={{ hours: "Hours" }} />
       {editing && <TimesheetFormModal sheet={editing === "new" ? null : editing} onClose={() => setEditing(null)} />}
       <ConfirmDialog open={Boolean(rejecting)} title="Reject timesheet" danger requireReason confirmLabel="Reject"
                      message="Tell the employee what to correct. They can fix it and submit again."

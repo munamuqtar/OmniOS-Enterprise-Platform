@@ -18,3 +18,11 @@ def own_opportunities(user):
 
 def own_quotes(user, prefix=""):
     return Q(**{f"{prefix}salesperson": user})
+
+
+def quotes_to_confirm(user, quotes):
+    """Quotations waiting for this user's decision: not their own, and for a Sales Manager not another manager's."""
+    waiting = quotes.filter(status="pending_approval").exclude(salesperson=user)
+    if user.is_super_admin:
+        return waiting
+    return waiting.exclude(salesperson__roles__code="sales_manager")

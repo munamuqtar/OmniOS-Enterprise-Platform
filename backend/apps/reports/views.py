@@ -8,7 +8,8 @@ from apps.audit.models import AuditLog
 from apps.branches.models import Branch
 from apps.core.permissions import HasRole
 from apps.core.responses import ok
-from apps.crm.access import sees_whole_branch
+from apps.core.filters import sum_by_currency
+from apps.crm.access import quotes_to_confirm, sees_whole_branch
 from apps.crm.models import Activity, Client, Lead, Opportunity
 from apps.finance import services as finance_services
 from apps.finance.models import FinanceOrder, Invoice, Payment
@@ -20,6 +21,7 @@ from apps.recruitment.models import RecruitmentApplication
 from apps.sales import services as sales_services
 from apps.sales.models import Quote, SalesOrder
 from apps.timesheets.models import Timesheet
+from . import drilldown
 
 ZERO = Decimal("0")
 OPEN_INVOICE = ("issued", "partially_paid", "overdue")
@@ -52,10 +54,6 @@ def counts_by(qs, field):
 
 def fill(counts, choices):
     return {key: counts.get(key, 0) for key, _ in choices}
-
-def sum_by_currency(qs, amount_field, currency_field="currency"):
-    rows = qs.values(currency_field).annotate(t=Sum(amount_field)).order_by(currency_field)
-    return [{"currency": r[currency_field], "amount": r["t"] or ZERO} for r in rows]
 
 class DashboardView(APIView):
     permission_classes = [IsAuthenticated]
@@ -95,6 +93,7 @@ class ExecutiveDashboard(DashboardView):
                                   "timesheets": timesheets.filter(status="submitted").count()},
             "recent_activity": [{"user": l.user.username if l.user else "system", "action": l.action,
                                  "module": l.module, "record": l.record_repr, "at": l.created_at} for l in logs],
+            "drilldown": drilldown.executive(request),
         }
 
 class HRDashboard(DashboardView):
@@ -125,6 +124,7 @@ class HRDashboard(DashboardView):
             "headcount_by_department": fill(counts_by(employees.filter(status__in=("active", "on_leave")), "work_department"),
                                             Employee.WorkDepartment.choices),
             "time_off_by_status": fill(counts_by(time_off, "status"), TimeOffRequest.Status.choices),
+            "drilldown": drilldown.hr(request),
         }
 
 
@@ -154,6 +154,7 @@ class MyDashboard(APIView):
             "checked_in_since": timezone.localtime(open_row.check_in) if open_row else None,
             "leave_balance": {t: v["remaining"] if v["remaining"] is not None else "no limit" for t, v in balance.items()},
             "tasks_by_status": fill(counts_by(Task.objects.filter(assigned_employee=emp), "status"), Task.Status.choices),
+            "drilldown": drilldown.me(request),
         })
 
 
@@ -197,28 +198,21 @@ class SalesDashboard(DashboardView):
             "quotations_by_status": fill(counts_by(quotes, "status"), Quote.Status.choices),
         }
         if team:
-            data["kpis"]["quotations_to_confirm"] = self.to_confirm(u, quotes).count()
+            data["kpis"]["quotations_to_confirm"] = quotes_to_confirm(u, quotes).count()
             rows = open_opps.values("owner__first_name", "owner__last_name", "owner__username") \
                             .annotate(n=Count("id"), t=Sum("expected_revenue")).order_by("-t")
             data["team_pipeline"] = [{"salesperson": f"{r['owner__first_name']} {r['owner__last_name']}".strip()
                                       or r["owner__username"] or "Unassigned",
                                       "open_opportunities": r["n"], "pipeline_value": r["t"] or ZERO} for r in rows]
+        data["drilldown"] = drilldown.sales(request, team)
         return data
-
-    @staticmethod
-    def to_confirm(u, quotes):
-        """Quotations waiting for this user's decision: not their own, and for a Sales Manager not another manager's."""
-        waiting = quotes.filter(status="pending_approval").exclude(salesperson=u)
-        if u.is_super_admin:
-            return waiting
-        return waiting.exclude(salesperson__roles__code="sales_manager")
 
 
 class ProjectsDashboard(DashboardView):
     permission_classes = [IsAuthenticated, HasRole.of("project_manager")]
 
     def build(self, request, ids):
-        import datetime
+        today = timezone.localdate()
         projects = scope(Project.objects.all(), "branch_id", ids)
         if not request.user.is_super_admin:
             projects = projects.filter(manager=request.user)       # PM: only projects they manage
@@ -232,7 +226,7 @@ class ProjectsDashboard(DashboardView):
                 "active_projects": projects.filter(status="active").count(),
                 "completed_projects": projects.filter(status="completed").count(),
                 "total_tasks": tasks.count(),
-                "overdue_tasks": tasks.exclude(status="completed").filter(due_date__lt=datetime.date.today()).count(),
+                "overdue_tasks": tasks.exclude(status="completed").filter(due_date__lt=today).count(),
                 "pending_timesheets": sheets.filter(status="submitted").count(),
                 "approved_timesheets": sheets.filter(status="approved").count(),
                 "approved_hours": sheets.filter(status="approved").aggregate(t=Sum("hours"))["t"] or ZERO,
@@ -246,8 +240,9 @@ class ProjectsDashboard(DashboardView):
                  "open_tasks": r["open"], "overdue_tasks": r["overdue"], "estimated_hours": r["hours"] or ZERO}
                 for r in tasks.exclude(status="completed").filter(assigned_employee__isnull=False)
                 .values("assigned_employee__first_name", "assigned_employee__last_name")
-                .annotate(open=Count("id"), overdue=Count("id", filter=Q(due_date__lt=datetime.date.today())),
+                .annotate(open=Count("id"), overdue=Count("id", filter=Q(due_date__lt=today)),
                           hours=Sum("estimated_hours")).order_by("-overdue", "-open")],
+            "drilldown": drilldown.projects(request),
         }
 
 class FinanceDashboard(DashboardView):
@@ -275,4 +270,5 @@ class FinanceDashboard(DashboardView):
             "payments": [{"status": r["status"], "currency": r["invoice__currency"],
                           "count": r["count"], "total": r["total"]} for r in by_pay],
             "reconciliation_status": fill(counts_by(payments, "status"), Payment.Status.choices),
+            "drilldown": drilldown.finance(request),
         }

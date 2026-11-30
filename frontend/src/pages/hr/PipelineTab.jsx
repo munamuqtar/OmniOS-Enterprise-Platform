@@ -5,6 +5,7 @@ import { usePaginatedList } from "../../hooks/usePaginatedList";
 import { parseApiError } from "../../utils/errors";
 import { formatDateTime, titleCase } from "../../utils/format";
 import StatusBadge from "../../components/common/StatusBadge";
+import ListSummary from "../../components/tables/ListSummary";
 import DataTable from "../../components/tables/DataTable";
 import SearchBox, { FilterSelect } from "../../components/forms/SearchBox";
 
@@ -12,7 +13,7 @@ const STAGES = ["applied", "screening", "interview", "evaluation", "offered", "h
 
 export default function PipelineTab() {
   const navigate = useNavigate();
-  const list = usePaginatedList("/recruitment-applications/");
+  const list = usePaginatedList("/recruitment-applications/", {}, { urlState: true });
   const vacancies = useQuery({
     queryKey: ["/vacancies/", "options"],
     queryFn: async () => unwrap(await api.get("/vacancies/")).results,
@@ -48,6 +49,7 @@ export default function PipelineTab() {
                       onChange={(v) => list.setFilter("vacancy", v)}
                       options={(vacancies.data ?? []).map((v) => ({ value: v.id, label: v.title }))} />
       </div>
+      <ListSummary list={list} noun="applications" />
       <DataTable columns={columns} rows={list.rows} loading={list.isLoading}
                  error={list.error && parseApiError(list.error).message} onRetry={list.refetch}
                  onRowClick={(r) => navigate(`/hr/recruitment/applications/${r.id}`)}

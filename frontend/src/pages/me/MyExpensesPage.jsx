@@ -8,12 +8,13 @@ import { formatDate, formatMoney } from "../../utils/format";
 import { downloadProtected } from "../../utils/hr";
 import PageHeader from "../../components/common/PageHeader";
 import StatusBadge from "../../components/common/StatusBadge";
+import ListSummary from "../../components/tables/ListSummary";
 import DataTable from "../../components/tables/DataTable";
 import ExpenseForm from "./ExpenseForm";
 
 export default function MyExpensesPage() {
   const qc = useQueryClient();
-  const list = usePaginatedList("/expenses/");
+  const list = usePaginatedList("/expenses/", {}, { urlState: true });
   const [editing, setEditing] = useState(null);
   const submit = useApiAction(async (id) => unwrap(await api.post(`/expenses/${id}/submit/`)),
                               { onSuccess: () => qc.invalidateQueries({ queryKey: ["/expenses/"] }) });
@@ -39,6 +40,7 @@ export default function MyExpensesPage() {
       <PageHeader title="My expenses" subtitle="Draft, submit, and follow your claims until they are reimbursed."
                   actions={<button className="btn btn-primary" onClick={() => setEditing("new")}>New expense</button>} />
       {submit.error && <div className="banner error" role="alert">{firstError(submit.error)}</div>}
+      <ListSummary list={list} noun="expenses" />
       <DataTable columns={columns} rows={list.rows} loading={list.isLoading}
                  error={list.error && parseApiError(list.error).message} onRetry={list.refetch}
                  emptyTitle="No expenses yet" emptyHint="Add an expense and submit it for approval."

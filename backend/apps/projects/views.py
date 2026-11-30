@@ -1,9 +1,11 @@
 import datetime
+import django_filters
 from django.db.models import Count, Q
 from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import BasePermission, SAFE_METHODS
+from apps.core.filters import CurrentUserFilter
 from apps.core.mixins import BranchScopedMixin
 from apps.core.responses import ok
 from apps.notifications import events
@@ -27,6 +29,14 @@ class ProjectPermission(BasePermission):
             return True
         return request.method in SAFE_METHODS and bool(u.role_codes & {"sales_manager", "finance", "employee"})
 
+class ProjectFilter(django_filters.FilterSet):
+    managed_by_me = CurrentUserFilter(field_name="manager", label="Only projects I manage")
+
+    class Meta:
+        model = Project
+        fields = {"status": ["exact", "in"], "branch": ["exact"], "client": ["exact"], "manager": ["exact"]}
+
+
 class ProjectViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     queryset = Project.objects.select_related("client", "branch", "manager", "sales_order__quote",
                                               "sales_order__finance_order").annotate(
@@ -37,7 +47,7 @@ class ProjectViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     permission_classes = [ProjectPermission]
     http_method_names = ["get", "post", "put", "head", "options"]
     search_fields = ["name", "project_code", "client__name"]
-    filterset_fields = ["status", "branch", "client", "manager"]
+    filterset_class = ProjectFilter
 
     def get_queryset(self):
         qs = super().get_queryset()                     # branch isolation first
@@ -128,6 +138,17 @@ class TaskPermission(BasePermission):
             return bool(u.role_codes & {"sales_manager", "employee"})
         return view.action == "set_status" and "employee" in u.role_codes
 
+class TaskFilter(django_filters.FilterSet):
+    branch = django_filters.UUIDFilter(field_name="project__branch_id")
+    due_before = django_filters.DateFilter(field_name="due_date", lookup_expr="lt")
+    managed_by_me = CurrentUserFilter(field_name="project__manager", label="Only tasks on projects I manage")
+    mine = CurrentUserFilter(field_name="assigned_employee__user", label="Only tasks assigned to me")
+
+    class Meta:
+        model = Task
+        fields = {"status": ["exact", "in"], "priority": ["exact"], "project": ["exact"], "assigned_employee": ["exact"]}
+
+
 class TaskViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     branch_field = "project__branch_id"
     queryset = Task.objects.select_related("project", "assigned_employee").order_by("due_date")
@@ -135,7 +156,7 @@ class TaskViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     permission_classes = [TaskPermission]
     http_method_names = ["get", "post", "put", "head", "options"]
     search_fields = ["title", "description", "project__name"]
-    filterset_fields = ["status", "priority", "project", "assigned_employee"]
+    filterset_class = TaskFilter
 
     def get_queryset(self):
         qs = super().get_queryset()

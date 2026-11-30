@@ -9,6 +9,7 @@ import { formatDate, formatMoney } from "../../utils/format";
 import { QUOTE_STATUS_LABEL } from "../../utils/workflow";
 import PageHeader from "../../components/common/PageHeader";
 import StatusBadge from "../../components/common/StatusBadge";
+import ListSummary from "../../components/tables/ListSummary";
 import DataTable from "../../components/tables/DataTable";
 import SearchBox, { FilterSelect } from "../../components/forms/SearchBox";
 
@@ -46,7 +47,7 @@ function SalespersonFilter({ value, onChange }) {
 
 export default function QuotationsPage() {
   const { hasRole } = useAuth();
-  const list = usePaginatedList("/quotes/");
+  const list = usePaginatedList("/quotes/", {}, { urlState: true });
   const branches = useBranchOptions();
   const navigate = useNavigate();
   const canWrite = hasRole("sales");
@@ -77,6 +78,7 @@ export default function QuotationsPage() {
                         options={branches.map((b) => ({ value: b.id, label: b.name }))} />
         )}
       </div>
+      <ListSummary list={list} noun="quotations" />
       <DataTable columns={columns} rows={list.rows} loading={list.isLoading}
                  error={list.error && parseApiError(list.error).message} onRetry={list.refetch}
                  onRowClick={(r) => navigate(`/sales/quotations/${r.id}`)}

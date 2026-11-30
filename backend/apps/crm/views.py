@@ -3,6 +3,7 @@ from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated, BasePermission, SAFE_METHODS
+from apps.core.filters import ListTotalsMixin
 from apps.core.mixins import BranchScopedMixin
 from apps.core.permissions import HasRole
 from apps.core.responses import ok
@@ -123,7 +124,7 @@ BOARD_SORTS = {"newest": ("-created_at",), "stars": ("-priority", "-created_at")
                "revenue": ("-expected_revenue", "-created_at")}      # cards per column; the column totals always count every card
 
 
-class OpportunityViewSet(BranchScopedMixin, viewsets.ModelViewSet):
+class OpportunityViewSet(ListTotalsMixin, BranchScopedMixin, viewsets.ModelViewSet):
     queryset = Opportunity.objects.select_related("lead", "client", "owner", "branch") \
                                   .annotate(n_quotes=Count("quotes", distinct=True)) \
                                   .prefetch_related(Prefetch("activities", to_attr="planned_activities",
@@ -132,7 +133,9 @@ class OpportunityViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     permission_classes = SALES
     http_method_names = ["get", "post", "put", "patch", "head", "options"]     # PATCH: the star rating
     search_fields = ["name", "contact_name", "contact_email", "client__name", "lead__name"]
-    filterset_fields = ["stage", "branch", "owner", "client", "priority"]
+    filterset_fields = {"stage": ["exact", "in"], "branch": ["exact"], "owner": ["exact"], "client": ["exact"],
+                        "priority": ["exact"]}
+    totals_fields = (("expected_revenue", None),)
 
     def get_queryset(self):
         qs = super().get_queryset()                       # branch isolation first
@@ -193,10 +196,12 @@ class OpportunityViewSet(BranchScopedMixin, viewsets.ModelViewSet):
 
 class ActivityFilter(django_filters.FilterSet):
     mine = django_filters.BooleanFilter(method="filter_mine")
+    branch = django_filters.UUIDFilter(field_name="opportunity__branch_id")
+    due_before = django_filters.DateFilter(field_name="due_date", lookup_expr="lt")
 
     class Meta:
         model = Activity
-        fields = ["opportunity", "status", "type", "assigned_to"]
+        fields = ["opportunity", "status", "type", "assigned_to", "due_date"]
 
     def filter_mine(self, qs, name, value):
         return qs.filter(assigned_to=self.request.user) if value else qs
