@@ -15,7 +15,7 @@ PostgreSQL schema of the OmniOS Enterprise Platform. This file is **generated fr
 - **Integrity in the database, not only in code.** Unique numbers (invoice, payment, quotation, project, employee), composite unique keys (candidate and vacancy, user and role, user and branch, project and employee), a partial unique constraint that stops one payment reference being recorded twice on the same invoice, and indexes on branch and status columns.
 - **Concurrency.** Approvals, conversions and payments run inside transactions with row locks (`SELECT ... FOR UPDATE`), so two people cannot approve or convert the same record twice.
 
-_Generated on 2026-11-28. 43 tables._
+_Generated on 2026-11-30. 43 tables._
 
 ## Tables by module
 
@@ -588,14 +588,14 @@ erDiagram
 | `opportunity_id` | uuid | no | FK to `crm_opportunity` (CASCADE) |
 | `type` | varchar(10) | no | default: Activity.Type.TODO; values: call, email, meeting, todo |
 | `summary` | varchar(255) | no |  |
-| `due_date` | date | yes |  |
+| `due_at` | timestamptz | yes |  |
 | `status` | varchar(10) | no | default: Activity.Status.PLANNED; values: planned, done |
 | `created_by_id` | uuid | yes | FK to `accounts_user` (SET_NULL) |
 | `assigned_to_id` | uuid | yes | FK to `accounts_user` (SET_NULL) |
 | `done_at` | timestamptz | yes |  |
 
 - index: opportunity, status
-- index: assigned_to, status, due_date
+- index: assigned_to, status, due_at
 
 #### `crm_client` (Client)
 

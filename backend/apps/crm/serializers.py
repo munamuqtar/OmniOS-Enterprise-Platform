@@ -120,8 +120,8 @@ class OpportunitySerializer(BranchValidationMixin, serializers.ModelSerializer):
             None if planned is not None else obj.activities.filter(status="planned").first())
         if act is None:
             return None
-        return {"id": act.id, "type": act.type, "summary": act.summary, "due_date": act.due_date,
-                "overdue": bool(act.due_date and act.due_date < timezone.localdate())}
+        return {"id": act.id, "type": act.type, "summary": act.summary, "due_at": act.due_at,
+                "overdue": bool(act.due_at and act.due_at < timezone.now())}
 
     def get_quote_count(self, obj):
         return getattr(obj, "n_quotes", None) if hasattr(obj, "n_quotes") else obj.quotes.count()
@@ -203,7 +203,7 @@ class ActivitySerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Activity
-        fields = ["id", "opportunity", "opportunity_name", "type", "type_label", "summary", "due_date", "status", "assigned_to",
+        fields = ["id", "opportunity", "opportunity_name", "type", "type_label", "summary", "due_at", "status", "assigned_to",
                   "assigned_to_name", "created_by", "created_by_name", "done_at", "overdue", "created_at", "updated_at"]
         read_only_fields = ["id", "status", "created_by", "done_at", "created_at", "updated_at"]
 
@@ -212,7 +212,7 @@ class ActivitySerializer(serializers.ModelSerializer):
         return (f"{u.first_name} {u.last_name}".strip() or u.username) if u else None
 
     def get_overdue(self, obj):
-        return obj.status == "planned" and bool(obj.due_date and obj.due_date < timezone.localdate())
+        return obj.status == "planned" and bool(obj.due_at and obj.due_at < timezone.now())
 
     def validate_opportunity(self, opp):
         user = self.context["request"].user
@@ -220,7 +220,7 @@ class ActivitySerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("You do not have access to this opportunity's branch.")
         return opp
 
-    def validate_due_date(self, v):
-        if v is not None and v < timezone.localdate():
-            raise serializers.ValidationError("The due date cannot be in the past.")
+    def validate_due_at(self, v):
+        if v is not None and v < timezone.now():
+            raise serializers.ValidationError("The due date and time cannot be in the past.")
         return v

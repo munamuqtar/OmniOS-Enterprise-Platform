@@ -41,3 +41,39 @@ class OpportunityStageMigrationTests(TransactionTestCase):
         executor = MigrationExecutor(connection)            # leave the schema at the latest state
         executor.loader.build_graph()
         executor.migrate(executor.loader.graph.leaf_nodes())
+
+
+class ActivityDueAtMigrationTests(TransactionTestCase):
+    """Activities that only had a due date get a due date and time (09:00 local); the migration also reverses."""
+    BEFORE = [("crm", "0005_opportunity_priority")]
+    AFTER = [("crm", "0006_activity_due_at")]
+
+    def migrate(self, target):
+        executor = MigrationExecutor(connection)
+        executor.loader.build_graph()
+        executor.migrate(target)
+        return executor.loader.project_state(target).apps
+
+    def test_dates_become_nine_o_clock_local_and_back(self):
+        import zoneinfo
+        from django.conf import settings
+        old = self.migrate(self.BEFORE)
+        Org, Branch = old.get_model("organizations", "Organization"), old.get_model("branches", "Branch")
+        Opp, Act = old.get_model("crm", "Opportunity"), old.get_model("crm", "Activity")
+        branch = Branch.objects.create(organization=Org.objects.create(name="Acme", company_code="ACME"),
+                                       name="A", branch_code="A")
+        opp = Opp.objects.create(name="O", contact_name="C", contact_email="c@x.com", contact_phone="+252 1",
+                                 expected_revenue=10, branch=branch)
+        Act.objects.create(opportunity=opp, summary="dated", due_date=datetime.date(2026, 12, 3))
+        Act.objects.create(opportunity=opp, summary="undated", due_date=None)
+
+        new = self.migrate(self.AFTER)
+        rows = {a.summary: a for a in new.get_model("crm", "Activity").objects.all()}
+        local = rows["dated"].due_at.astimezone(zoneinfo.ZoneInfo(settings.TIME_ZONE))
+        self.assertEqual((local.date(), local.hour, local.minute), (datetime.date(2026, 12, 3), 9, 0))
+        self.assertIsNone(rows["undated"].due_at)
+
+        back = self.migrate(self.BEFORE)
+        rows = {a.summary: a for a in back.get_model("crm", "Activity").objects.all()}
+        self.assertEqual((rows["dated"].due_date, rows["undated"].due_date), (datetime.date(2026, 12, 3), None))
+        self.migrate(MigrationExecutor(connection).loader.graph.leaf_nodes())     # leave the schema at the latest state

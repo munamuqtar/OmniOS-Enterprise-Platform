@@ -306,20 +306,30 @@ class Command(BaseCommand):
             opp.save(update_fields=["priority", "updated_at"])
 
     def seed_activities(self, ctx):
-        """Planned follow-ups on the kanban cards: some due today, one overdue, one done."""
+        """Planned follow-ups with a date and time on the kanban cards: some later today, one overdue, one done."""
         seller, manager = ctx["seller"], ctx["manager"]
         opps = {o.name: o for o in Opportunity.objects.all()}
-        plan = [("Warehouse scanners", "call", "Call Nur about scanner volumes", 0, seller),
-                ("Clinic booking app", "meeting", "Demo the booking flow at the clinic", 2, seller),
-                ("School portal", "email", "Send the revised proposal", 0, seller),
-                ("HR system pilot", "todo", "Prepare pilot scope", 5, manager),
-                ("Energy monitoring", "call", "Follow up on the pending quotation", 1, seller),
-                ("Port logistics", "meeting", "Site visit in Berbera", 3, ctx["sales_hga"])]
-        for name, kind, text, days, who in plan:
-            crm.schedule_activity(opps[name], who, kind, text, d(days))
-        late = crm.schedule_activity(opps["School portal"], seller, "call", "Confirm the decision date", d(0))
-        Activity.objects.filter(pk=late.pk).update(due_date=d(-2))           # overdue example
-        done = crm.schedule_activity(opps["Foods ERP"], seller, "email", "Send the signed order form", d(0))
+        now = timezone.localtime()
+        end_of_day = now.replace(hour=23, minute=59, second=0, microsecond=0)
+
+        def later_today(minutes):          # still today and still in the future, whenever the seed runs
+            due = min(now + datetime.timedelta(minutes=minutes), end_of_day)
+            return due if due > now else now + datetime.timedelta(minutes=minutes)
+
+        def at(days, hour, minute=0):
+            return now.replace(hour=hour, minute=minute, second=0, microsecond=0) + datetime.timedelta(days=days)
+
+        plan = [("Warehouse scanners", "call", "Call Nur about scanner volumes", later_today(90), seller),
+                ("Clinic booking app", "meeting", "Demo the booking flow at the clinic", at(2, 10, 30), seller),
+                ("School portal", "email", "Send the revised proposal", later_today(150), seller),
+                ("HR system pilot", "todo", "Prepare pilot scope", at(5, 9), manager),
+                ("Energy monitoring", "call", "Follow up on the pending quotation", at(1, 14, 15), seller),
+                ("Port logistics", "meeting", "Site visit in Berbera", at(3, 8, 30), ctx["sales_hga"])]
+        for name, kind, text, due, who in plan:
+            crm.schedule_activity(opps[name], who, kind, text, due)
+        late = crm.schedule_activity(opps["School portal"], seller, "call", "Confirm the decision date", at(1, 11))
+        Activity.objects.filter(pk=late.pk).update(due_at=at(-2, 11))         # overdue example
+        done = crm.schedule_activity(opps["Foods ERP"], seller, "email", "Send the signed order form", at(1, 9))
         crm.complete_activity(done, seller)
 
     def seed_hr(self, ctx):

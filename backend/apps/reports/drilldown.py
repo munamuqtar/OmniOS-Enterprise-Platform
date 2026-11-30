@@ -95,9 +95,7 @@ def hr(request):
 
 
 def sales(request, team):
-    d = today()
     leads = partial(link, "/crm/leads", "/leads/")
-    activities = partial(link, "/crm/activities", "/activities/", mine="true", status="planned")
     links = {
         "leads": leads("leads"),
         "qualified_leads": leads("qualified leads", status="qualified"),
@@ -109,8 +107,10 @@ def sales(request, team):
         "pending_approvals": quotations("quotations waiting for approval", status="pending_approval"),
         "confirmed_orders": link("/sales/orders", "/sales-orders/", "orders"),
         "orders_value": link("/sales/orders", "/sales-orders/", "orders", total="total"),
-        "my_activities_due_today": activities("activities due today", due_date=d),
-        "my_activities_overdue": activities("overdue activities", due_before=d),
+        "my_activities_due_today": opportunities("opportunities with my activity due today",
+                                                 activity_due="today", activity_mine="true"),
+        "my_activities_overdue": opportunities("opportunities with my overdue activity",
+                                               activity_due="overdue", activity_mine="true"),
     }
     if team:
         links["quotations_to_confirm"] = quotations("quotations to confirm", to_confirm="true")

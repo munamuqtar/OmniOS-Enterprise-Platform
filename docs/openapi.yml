@@ -23,12 +23,13 @@ paths:
         name: due_before
         schema:
           type: string
-          format: date
+          format: date-time
       - in: query
-        name: due_date
+        name: due_on
         schema:
           type: string
           format: date
+        description: Due on this (local) date
       - in: query
         name: mine
         schema:
@@ -2689,6 +2690,23 @@ paths:
       description: Filters every queryset by the user's assigned branches. Super Admin
         sees all.
       parameters:
+      - in: query
+        name: activity_due
+        schema:
+          type: string
+          enum:
+          - overdue
+          - today
+        description: |-
+          Has a planned activity due
+
+          * `today` - Today
+          * `overdue` - Overdue
+      - in: query
+        name: activity_mine
+        schema:
+          type: boolean
+        description: The activity is assigned to me
       - in: query
         name: branch
         schema:
@@ -6158,9 +6176,9 @@ components:
         summary:
           type: string
           maxLength: 255
-        due_date:
+        due_at:
           type: string
-          format: date
+          format: date-time
           nullable: true
         status:
           allOf:

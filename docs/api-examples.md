@@ -32,7 +32,8 @@ curl -sk "$API/opportunities/$OPP/history/" -H "$(H $SALES)"
 
 # Activities on an opportunity, and the star rating
 curl -sk "$API/activities/" -H "$(H $SALES)" -H 'Content-Type: application/json' -d '{
-  "opportunity": "'$OPP'", "type": "call", "summary": "Call about the proposal", "due_date": "2026-12-02"}'
+  "opportunity": "'$OPP'", "type": "call", "summary": "Call about the proposal", "due_at": "2026-12-02T14:30:00+03:00"}'
+curl -sk "$API/opportunities/?activity_due=today&activity_mine=true" -H "$(H $SALES)"   # also activity_due=overdue
 curl -sk -X POST "$API/activities/$ACTIVITY/done/" -H "$(H $SALES)"
 curl -sk -X DELETE "$API/activities/$ACTIVITY/" -H "$(H $SALES)"           # planned ones only
 curl -sk "$API/activities/?mine=true&status=planned" -H "$(H $SALES)"

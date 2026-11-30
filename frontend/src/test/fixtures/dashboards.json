@@ -148,7 +148,7 @@
     "total": null,
     "view": {},
     "params": {
-     "branch": "b6dde6ce-e469-4af7-83a8-a96c18af7e80"
+     "branch": "1447e5d3-999f-44d0-90d2-a71d40904a6d"
     }
    },
    "total_branches": {
@@ -158,7 +158,7 @@
     "total": null,
     "view": {},
     "params": {
-     "branch": "b6dde6ce-e469-4af7-83a8-a96c18af7e80"
+     "branch": "1447e5d3-999f-44d0-90d2-a71d40904a6d"
     }
    },
    "total_clients": {
@@ -168,7 +168,7 @@
     "total": null,
     "view": {},
     "params": {
-     "branch": "b6dde6ce-e469-4af7-83a8-a96c18af7e80"
+     "branch": "1447e5d3-999f-44d0-90d2-a71d40904a6d"
     }
    },
    "total_leads": {
@@ -178,7 +178,7 @@
     "total": null,
     "view": {},
     "params": {
-     "branch": "b6dde6ce-e469-4af7-83a8-a96c18af7e80"
+     "branch": "1447e5d3-999f-44d0-90d2-a71d40904a6d"
     }
    },
    "total_opportunities": {
@@ -190,7 +190,7 @@
      "view": "list"
     },
     "params": {
-     "branch": "b6dde6ce-e469-4af7-83a8-a96c18af7e80"
+     "branch": "1447e5d3-999f-44d0-90d2-a71d40904a6d"
     }
    },
    "active_projects": {
@@ -201,7 +201,7 @@
     "view": {},
     "params": {
      "status": "active",
-     "branch": "b6dde6ce-e469-4af7-83a8-a96c18af7e80"
+     "branch": "1447e5d3-999f-44d0-90d2-a71d40904a6d"
     }
    },
    "pending_quotations": {
@@ -212,7 +212,7 @@
     "view": {},
     "params": {
      "status": "pending_approval",
-     "branch": "b6dde6ce-e469-4af7-83a8-a96c18af7e80"
+     "branch": "1447e5d3-999f-44d0-90d2-a71d40904a6d"
     }
    },
    "total_invoices": {
@@ -223,7 +223,7 @@
     "view": {},
     "params": {
      "status__in": "draft,issued,partially_paid,paid,overdue",
-     "branch": "b6dde6ce-e469-4af7-83a8-a96c18af7e80"
+     "branch": "1447e5d3-999f-44d0-90d2-a71d40904a6d"
     }
    },
    "outstanding_balance": {
@@ -234,7 +234,7 @@
     "view": {},
     "params": {
      "status__in": "issued,partially_paid,overdue",
-     "branch": "b6dde6ce-e469-4af7-83a8-a96c18af7e80"
+     "branch": "1447e5d3-999f-44d0-90d2-a71d40904a6d"
     }
    },
    "payments_received": {
@@ -245,7 +245,7 @@
     "view": {},
     "params": {
      "status__in": "confirmed,reconciled",
-     "branch": "b6dde6ce-e469-4af7-83a8-a96c18af7e80"
+     "branch": "1447e5d3-999f-44d0-90d2-a71d40904a6d"
     }
    }
   }
@@ -478,27 +478,29 @@
     "params": {}
    },
    "my_activities_due_today": {
-    "path": "/crm/activities",
-    "endpoint": "/activities/",
-    "noun": "activities due today",
+    "path": "/crm/opportunities",
+    "endpoint": "/opportunities/",
+    "noun": "opportunities with my activity due today",
     "total": null,
-    "view": {},
+    "view": {
+     "view": "list"
+    },
     "params": {
-     "mine": "true",
-     "status": "planned",
-     "due_date": "2026-11-30"
+     "activity_due": "today",
+     "activity_mine": "true"
     }
    },
    "my_activities_overdue": {
-    "path": "/crm/activities",
-    "endpoint": "/activities/",
-    "noun": "overdue activities",
+    "path": "/crm/opportunities",
+    "endpoint": "/opportunities/",
+    "noun": "opportunities with my overdue activity",
     "total": null,
-    "view": {},
+    "view": {
+     "view": "list"
+    },
     "params": {
-     "mine": "true",
-     "status": "planned",
-     "due_before": "2026-11-30"
+     "activity_due": "overdue",
+     "activity_mine": "true"
     }
    },
    "quotations_to_confirm": {
@@ -633,27 +635,29 @@
     "params": {}
    },
    "my_activities_due_today": {
-    "path": "/crm/activities",
-    "endpoint": "/activities/",
-    "noun": "activities due today",
+    "path": "/crm/opportunities",
+    "endpoint": "/opportunities/",
+    "noun": "opportunities with my activity due today",
     "total": null,
-    "view": {},
+    "view": {
+     "view": "list"
+    },
     "params": {
-     "mine": "true",
-     "status": "planned",
-     "due_date": "2026-11-30"
+     "activity_due": "today",
+     "activity_mine": "true"
     }
    },
    "my_activities_overdue": {
-    "path": "/crm/activities",
-    "endpoint": "/activities/",
-    "noun": "overdue activities",
+    "path": "/crm/opportunities",
+    "endpoint": "/opportunities/",
+    "noun": "opportunities with my overdue activity",
     "total": null,
-    "view": {},
+    "view": {
+     "view": "list"
+    },
     "params": {
-     "mine": "true",
-     "status": "planned",
-     "due_before": "2026-11-30"
+     "activity_due": "overdue",
+     "activity_mine": "true"
     }
    }
   }
@@ -1046,7 +1050,7 @@
   }
  },
  "_branch": {
-  "id": "b6dde6ce-e469-4af7-83a8-a96c18af7e80",
+  "id": "1447e5d3-999f-44d0-90d2-a71d40904a6d",
   "name": "Mogadishu"
  }
 }

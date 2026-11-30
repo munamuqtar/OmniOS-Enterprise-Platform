@@ -70,7 +70,7 @@ flowchart LR
 ```
 
 - **Kanban moves** call `POST /opportunities/{id}/stage/`. The service validates the move (no skipping forward, Lost needs a reason and is final, an opportunity with a quotation must stay Approved), records who, when, from and to in `crm_opportunitystagehistory`, and the audit signal records the change. On Approved it creates the customer, or reuses one with the same email in the branch, and refuses an email already used in another branch.
-- **Activities** (`crm.Activity`, `/api/v1/activities/`) belong to an opportunity and follow its access rules: Sales of the branch and Super Admin. They are scheduled, completed and deleted (planned only) through `crm.services` inside transactions, and audited (create, done, delete). The board prefetches each card's planned activities, so every card shows its next one without extra queries.
+- **Activities** (`crm.Activity`, `/api/v1/activities/`) belong to an opportunity and follow its access rules: Sales of the branch and Super Admin. They are scheduled, completed and deleted (planned only) through `crm.services` inside transactions, and audited (create, done, delete). The board prefetches each card's planned activities, so every card shows its next one without extra queries. "Due today" and "overdue" are defined once (`crm.services.due_activities`) and used by the Sales dashboard and by the opportunity filters `activity_due` and `activity_mine`.
 - **Stars** are `Opportunity.priority` (0 to 5), changed with `PATCH /opportunities/{id}/`. The board accepts `min_priority`, `priority` and `sort` (`newest`, `stars`, `revenue`), and the column counts and totals follow the filter.
 - **Quotation customer**: `POST /quotes/` takes either `client` or `new_customer` (name, email, phone). A new customer is checked for a duplicate email or name in the branch (answered with `existing_customer`, so the form can offer it) and created by `sales.services.create_quote` inside the quotation's transaction, so a failed quotation leaves no customer behind.
 - **Confirmation** (`sales.services.approve`) locks the quotation row, checks the approver (branch manager or Super Admin, never the author), then `hand_over()` creates the Sales Order (copying the lines with the tax actually applied), the Project and the Finance Order. A `OneToOne` from order to quotation, and from finance order to sales order, makes a second hand-over impossible even under concurrency. Branch project managers and Finance are notified.
@@ -103,7 +103,7 @@ flowchart LR
 
 - Single company; amounts in different currencies are reported side by side and never converted.
 - Numbers (quotation, order, invoice, payment, project) use "last number plus one": fine at this scale, but they could collide under heavy simultaneous writes (the unique constraint then rejects the second request).
-- Activities: a due date without a time, no reminders; done activities are history and cannot be deleted.
+- Activities: a due date and time (`due_at`), no reminders; done activities are history and cannot be deleted.
 - Kanban: one step forward at a time; Lost is final; at most 200 cards are drawn per column (the counts and totals still include every card).
 - A confirmed quotation cannot be revised; corrections need a new quotation. A quotation needs a real customer before it can be confirmed.
 - Hand-over projects start with no manager, today's date and a 90-day end date; the PM adjusts them after taking over. The finance order shows the sales order's lines instead of keeping its own copy.

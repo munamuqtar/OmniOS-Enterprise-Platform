@@ -34,7 +34,11 @@ class SeedDemoTests(TestCase):
         self.assertTrue(Payslip.objects.filter(unpaid_leave_deduction__gt=0).exists())
         from apps.crm.models import Activity
         self.assertEqual(set(Activity.objects.values_list("status", flat=True)), {"planned", "done"})
-        self.assertTrue(Activity.objects.filter(status="planned", due_date__lt=datetime.date.today()).exists())
+        from django.utils import timezone
+        self.assertTrue(Activity.objects.filter(status="planned", due_at__lt=timezone.now()).exists())      # overdue
+        self.assertTrue(Activity.objects.filter(status="planned", due_at__date=timezone.localdate(),
+                                                due_at__gt=timezone.now()).exists())                        # later today
+        self.assertFalse(Activity.objects.filter(due_at=None).exists())
         self.assertEqual(set(Opportunity.objects.values_list("priority", flat=True)), {0, 1, 2, 3, 4, 5})
         self.assertTrue(Quote.objects.filter(client__email="ops@kaah.test").exists())
         from apps.accounts.models import User

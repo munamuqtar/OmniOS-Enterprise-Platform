@@ -4,7 +4,6 @@ import LeadDetailPage from "../pages/crm/LeadDetailPage";
 import ClientsPage from "../pages/crm/ClientsPage";
 import ClientDetailPage from "../pages/crm/ClientDetailPage";
 import OpportunitiesPage from "../pages/crm/OpportunitiesPage";
-import ActivitiesPage from "../pages/crm/ActivitiesPage";
 import QuotationsPage from "../pages/sales/QuotationsPage";
 import QuoteFormPage from "../pages/sales/QuoteFormPage";
 import QuoteDetailPage from "../pages/sales/QuoteDetailPage";
@@ -72,7 +71,6 @@ export const SCREENS = [
 
   { label: "Leads", path: "/crm/leads", group: "CRM", roles: ["sales"], element: <LeadsPage /> },
   { label: "Opportunities", path: "/crm/opportunities", group: "CRM", roles: ["sales"], element: <OpportunitiesPage /> },
-  { label: "Activities", path: "/crm/activities", group: "CRM", roles: ["sales"], element: <ActivitiesPage /> },
 
   { label: "Quotations", path: "/sales/quotations", group: "Sales", roles: ["sales", "finance"], navRoles: ["sales"], element: <QuotationsPage /> },
   { label: "Orders", path: "/sales/orders", group: "Sales", roles: ["sales", "finance", "project_manager"], navRoles: ["sales"], element: <OrdersPage /> },

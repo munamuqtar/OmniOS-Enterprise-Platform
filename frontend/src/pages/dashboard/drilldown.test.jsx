@@ -50,8 +50,8 @@ const EXPECTED = {
     pending_approvals: ["/sales/quotations", { status: "pending_approval" }],
     confirmed_orders: ["/sales/orders", {}],
     orders_value: ["/sales/orders", {}],
-    my_activities_due_today: ["/crm/activities", { mine: "true", status: "planned", due_date: "<date>" }],
-    my_activities_overdue: ["/crm/activities", { mine: "true", status: "planned", due_before: "<date>" }],
+    my_activities_due_today: ["/crm/opportunities", { view: "list", activity_due: "today", activity_mine: "true" }],
+    my_activities_overdue: ["/crm/opportunities", { view: "list", activity_due: "overdue", activity_mine: "true" }],
     quotations_to_confirm: ["/sales/quotations", { to_confirm: "true" }],
   },
   "pm:projects": {

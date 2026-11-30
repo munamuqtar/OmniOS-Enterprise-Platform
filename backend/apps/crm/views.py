@@ -118,10 +118,38 @@ class ClientViewSet(BranchScopedMixin, viewsets.ModelViewSet):
 
 
 
-PLANNED_FIRST = Activity.objects.filter(status="planned").order_by(F("due_date").asc(nulls_last=True), "created_at")
+PLANNED_FIRST = Activity.objects.filter(status="planned").order_by(F("due_at").asc(nulls_last=True), "created_at")
 BOARD_LIMIT = 200
 BOARD_SORTS = {"newest": ("-created_at",), "stars": ("-priority", "-created_at"),
                "revenue": ("-expected_revenue", "-created_at")}      # cards per column; the column totals always count every card
+
+
+class OpportunityFilter(django_filters.FilterSet):
+    """activity_due=today|overdue: opportunities with such a planned activity; with activity_mine=true, one
+    assigned to me (the dashboard cards "My activities due today / overdue" link here)."""
+    activity_due = django_filters.ChoiceFilter(choices=[(k, k.title()) for k in services.DUE_KINDS],
+                                               method="filter_activity_due", label="Has a planned activity due")
+    activity_mine = django_filters.BooleanFilter(method="filter_activity_mine", label="The activity is assigned to me")
+
+    class Meta:
+        model = Opportunity
+        fields = {"stage": ["exact", "in"], "branch": ["exact"], "owner": ["exact"], "client": ["exact"],
+                  "priority": ["exact"]}
+
+    def _activities(self):
+        kind = self.form.cleaned_data.get("activity_due")
+        acts = services.due_activities(kind) if kind else Activity.objects.filter(status="planned")
+        if self.form.cleaned_data.get("activity_mine"):
+            acts = acts.filter(assigned_to=self.request.user)
+        return acts
+
+    def filter_activity_due(self, qs, name, value):
+        return qs.filter(pk__in=self._activities().values("opportunity")) if value else qs
+
+    def filter_activity_mine(self, qs, name, value):
+        if not value or self.form.cleaned_data.get("activity_due"):     # applied once, by filter_activity_due
+            return qs
+        return qs.filter(pk__in=self._activities().values("opportunity"))
 
 
 class OpportunityViewSet(ListTotalsMixin, BranchScopedMixin, viewsets.ModelViewSet):
@@ -133,8 +161,7 @@ class OpportunityViewSet(ListTotalsMixin, BranchScopedMixin, viewsets.ModelViewS
     permission_classes = SALES
     http_method_names = ["get", "post", "put", "patch", "head", "options"]     # PATCH: the star rating
     search_fields = ["name", "contact_name", "contact_email", "client__name", "lead__name"]
-    filterset_fields = {"stage": ["exact", "in"], "branch": ["exact"], "owner": ["exact"], "client": ["exact"],
-                        "priority": ["exact"]}
+    filterset_class = OpportunityFilter
     totals_fields = (("expected_revenue", None),)
 
     def get_queryset(self):
@@ -197,11 +224,12 @@ class OpportunityViewSet(ListTotalsMixin, BranchScopedMixin, viewsets.ModelViewS
 class ActivityFilter(django_filters.FilterSet):
     mine = django_filters.BooleanFilter(method="filter_mine")
     branch = django_filters.UUIDFilter(field_name="opportunity__branch_id")
-    due_before = django_filters.DateFilter(field_name="due_date", lookup_expr="lt")
+    due_on = django_filters.DateFilter(field_name="due_at", lookup_expr="date", label="Due on this (local) date")
+    due_before = django_filters.IsoDateTimeFilter(field_name="due_at", lookup_expr="lt")
 
     class Meta:
         model = Activity
-        fields = ["opportunity", "status", "type", "assigned_to", "due_date"]
+        fields = ["opportunity", "status", "type", "assigned_to"]
 
     def filter_mine(self, qs, name, value):
         return qs.filter(assigned_to=self.request.user) if value else qs
@@ -230,7 +258,7 @@ class ActivityViewSet(BranchScopedMixin, viewsets.ModelViewSet):
         if not access.sees_whole_branch(u) and d["opportunity"].owner_id != u.id:
             raise ValidationError({"opportunity": ["You can only plan activities on your own opportunities."]})
         act = services.schedule_activity(d["opportunity"], request.user, d.get("type", "todo"), d["summary"],
-                                         d.get("due_date"), d.get("assigned_to"))
+                                         d.get("due_at"), d.get("assigned_to"))
         return ok(self.get_serializer(act).data, "Activity scheduled", status=201)
 
     def destroy(self, request, *args, **kwargs):

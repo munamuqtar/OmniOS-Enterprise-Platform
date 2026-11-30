@@ -10,7 +10,8 @@ from apps.core.permissions import HasRole
 from apps.core.responses import ok
 from apps.core.filters import sum_by_currency
 from apps.crm.access import quotes_to_confirm, sees_whole_branch
-from apps.crm.models import Activity, Client, Lead, Opportunity
+from apps.crm import services as crm_services
+from apps.crm.models import Client, Lead, Opportunity
 from apps.finance import services as finance_services
 from apps.finance.models import FinanceOrder, Invoice, Payment
 from django.utils import timezone
@@ -173,8 +174,10 @@ class SalesDashboard(DashboardView):
         if not team:
             opps, quotes, orders = opps.filter(owner=u), quotes.filter(salesperson=u), orders.filter(quote__salesperson=u)
         open_opps = opps.filter(stage__in=OPEN_PIPELINE)
-        today = timezone.localdate()
-        my_planned = scope(Activity.objects.filter(status="planned", assigned_to=u), "opportunity__branch_id", ids)
+        # Opportunities (the ones this user sees) with one of their own planned activities due later today or
+        # overdue: the cards link to the opportunity list with the same filter, so card and list count the same.
+        def with_my(kind):
+            return opps.filter(pk__in=crm_services.due_activities(kind).filter(assigned_to=u).values("opportunity")).count()
         by_stage = {r["stage"]: r["t"] or ZERO
                     for r in opps.values("stage").annotate(t=Sum("expected_revenue")).order_by()}
         data = {
@@ -189,8 +192,8 @@ class SalesDashboard(DashboardView):
                 "pending_approvals": quotes.filter(status="pending_approval").count(),
                 "confirmed_orders": orders.count(),
                 "orders_value": sum_by_currency(orders, "total"),
-                "my_activities_due_today": my_planned.filter(due_date=today).count(),
-                "my_activities_overdue": my_planned.filter(due_date__lt=today).count(),
+                "my_activities_due_today": with_my("today"),
+                "my_activities_overdue": with_my("overdue"),
             },
             "leads_by_status": fill(counts_by(leads, "status"), Lead.Status.choices),
             "opportunities_by_stage": fill(counts_by(opps, "stage"), Opportunity.Stage.choices),

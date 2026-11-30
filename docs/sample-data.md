@@ -38,7 +38,7 @@ Each of these users also has an employee record (department, salary and working 
 ## CRM and Sales
 
 - **Kanban** (Mogadishu): two cards in New, one in Qualified, one in Proposition, three in Approved (Foods ERP, Energy monitoring, Fleet tracking), and one Lost with its reason. Hargeisa and Nairobi have their own cards.
-- **Activities** on the cards: calls, emails, meetings and to-dos for the coming days, two due today, one overdue (School portal) and one done (Foods ERP). **Stars** from 0 to 5 on the cards.
+- **Activities** on the cards: calls, emails, meetings and to-dos with a date and time: two later today (whenever the seed runs), others in the coming days at set times, one overdue (School portal) and one done (Foods ERP). **Stars** from 0 to 5 on the cards.
 - **Customers** were created by approving those opportunities, plus *Kaah Express*, created from the quotation form together with its draft quotation (the Approved column; those are linked to their opportunity).
 - **Quotations in every status**: Draft (Fleet), Waiting approval (Energy sensors), Rejected with a reason, Expired, and Confirmed.
 - **Confirmed quotations and their hand-overs**:
