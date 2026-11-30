@@ -85,7 +85,10 @@ class WorkflowTests(TestCase):
         self.assertEqual(len(handovers), 1)
         pid = handovers[0]["id"]
         project = wrapped(p.post(f"/api/v1/projects/{pid}/take-over/"))
-        self.assertEqual((project["status"], Decimal(project["budget"])), ("planned", Decimal("5500.00")))
+        self.assertEqual((project["status"], project["needs_planning"], Decimal(project["budget"])), ("to_plan", True, Decimal("5500.00")))
+        self.assertEqual(p.post(f"/api/v1/projects/{pid}/status/", {"status": "active"}, format="json").status_code, 400)
+        project = wrapped(p.post(f"/api/v1/projects/{pid}/plan/", {"start_date": TODAY_ISO, "end_date": FUTURE}, format="json"))
+        self.assertEqual((project["status"], project["needs_planning"]), ("planned", False))
         self.assertEqual(str(project["client"]), str(cid))
         wrapped(p.post(f"/api/v1/projects/{pid}/members/", {"employee": str(self.emp.id), "role": "Dev"},
                        format="json"), 201)

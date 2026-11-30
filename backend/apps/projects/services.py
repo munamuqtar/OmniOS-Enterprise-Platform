@@ -4,6 +4,7 @@ from rest_framework.exceptions import ValidationError, PermissionDenied
 from .models import Project, ProjectMember, Task
 
 PROJECT_TRANSITIONS = {
+    "to_plan": {"cancelled"},                 # to "planned" only through plan_project (it sets the dates)
     "draft": {"planned", "cancelled"},
     "planned": {"active", "on_hold", "cancelled"},
     "active": {"on_hold", "completed", "cancelled"},
@@ -18,6 +19,54 @@ TASK_TRANSITIONS = {
     "completed": {"in_progress"},
 }
 CLOSED = ("completed", "cancelled")
+NEEDS_DATES = "Set the planned start and end dates to begin."
+
+
+def is_planned(project):
+    """A project can start or receive tasks once it has both planned dates."""
+    return project.status != "to_plan" and bool(project.start_date and project.end_date)
+
+
+def check_pm_of_branch(user, project):
+    """Planning and stages belong to a Project Manager of the project's branch (or the Super Admin)."""
+    if user.is_super_admin:
+        return
+    if "project_manager" not in user.role_codes or project.branch_id not in user.branch_ids():
+        raise PermissionDenied("Only a project manager of this branch can do this.")
+
+
+@transaction.atomic
+def plan_project(project, user, start_date, end_date, manager=None, notes=""):
+    """The PM sets the planned dates (both required, end not before start). A project to plan becomes Planned and
+    gets its default stages. Re-planning later only changes the dates, manager and notes."""
+    project = Project.objects.select_for_update().get(pk=project.pk)
+    check_pm_of_branch(user, project)
+    if project.status in CLOSED:
+        raise ValidationError({"status": [f"A {project.status} project cannot be planned."]})
+    errors = {}
+    if not start_date:
+        errors["start_date"] = ["Enter the planned start date."]
+    if not end_date:
+        errors["end_date"] = ["Enter the planned end date."]
+    if start_date and end_date and end_date < start_date:
+        errors["end_date"] = ["The planned end cannot be before the planned start."]
+    if errors:
+        raise ValidationError(errors)
+    manager = manager or project.manager or (None if user.is_super_admin else user)
+    check_manager(manager, project.branch)
+    project.start_date, project.end_date, project.manager = start_date, end_date, manager
+    if notes is not None:
+        project.planning_notes = notes
+    if project.status in ("to_plan", "draft"):
+        project.status = "planned"
+    project.save()                                   # audited (projects.Project)
+    ensure_default_stages(project)
+    return project
+
+
+def ensure_default_stages(project):
+    """Filled in by the stages step; planning a project creates its board."""
+    return None
 
 def next_project_code():
     year = datetime.date.today().year
@@ -38,6 +87,8 @@ def change_project_status(project, new_status, user):
     project = Project.objects.select_for_update().get(pk=project.pk)
     if new_status not in PROJECT_TRANSITIONS[project.status]:
         raise ValidationError({"status": [f"Cannot change from '{project.status}' to '{new_status}'."]})
+    if new_status in ("planned", "active") and not is_planned(project):
+        raise ValidationError({"status": [NEEDS_DATES]})
     if new_status == "active" and not project.manager_id:
         raise ValidationError({"manager": ["Assign a project manager before starting the project."]})
     if new_status == "completed":
@@ -96,12 +147,10 @@ def change_task_status(task, new_status, user):
     return task
 
 def create_handover_project(name, client, branch, budget, description, user):
-    """Project created automatically from a confirmed quotation. A branch PM takes it over."""
-    today = datetime.date.today()
+    """Project created automatically from a confirmed quotation: "To plan", no dates. A branch PM plans it."""
     return Project.objects.create(
         project_code=next_project_code(), name=name, client=client, branch=branch, manager=None,
-        description=description, start_date=today, end_date=today + datetime.timedelta(days=90),
-        budget=budget, status="planned", created_by=user)
+        description=description, start_date=None, end_date=None, budget=budget, status="to_plan", created_by=user)
 
 
 @transaction.atomic

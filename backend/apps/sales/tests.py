@@ -128,7 +128,8 @@ class QuoteTests(TestCase):
         self.assertEqual((order.total, order.lines.count(), order.status), (Decimal("264.00"), 2, "confirmed"))
         project = order.project
         self.assertEqual((project.status, project.manager_id, project.budget, project.client_id),
-                         ("planned", None, Decimal("264.00"), self.client_rec.id))
+                         ("to_plan", None, Decimal("264.00"), self.client_rec.id))
+        self.assertEqual((project.start_date, project.end_date), (None, None))       # the PM plans it
         self.assertEqual(q.converted_project_id, project.id)
         fo = FinanceOrder.objects.get(sales_order=order)
         self.assertEqual((fo.status, fo.total, fo.project_id), ("to_invoice", Decimal("264.00"), project.id))

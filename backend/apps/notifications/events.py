@@ -65,9 +65,10 @@ def payment_recorded(payment, actor):
 
 def order_handed_over(order, project, finance_order, actor):
     notify(_role_users("project_manager", order.branch_id), "project_handover",
-           f"New project to take over: {project.project_code}",
+           f"New project to plan: {project.project_code}",
            f"Quotation {order.quote.quote_number} was confirmed for {order.client.name}. "
-           f"Take over project {project.name} from the hand-over list.", actor, project, order.branch_id)
+           f"Plan project {project.name} from the hand-over list: set its planned start and end dates.",
+           actor, project, order.branch_id)
     notify(_finance_users(order.branch_id), "order_to_invoice", f"Order {finance_order.number} is ready to invoice",
            f"Total {order.total} {order.currency} for {order.client.name}.", actor, finance_order, order.branch_id)
 

@@ -11,7 +11,7 @@ from apps.core.responses import ok
 from apps.notifications import events
 from .models import Project, Task
 from .serializers import (ProjectSerializer, MemberSerializer, AddMemberSerializer, RemoveMemberSerializer,
-                          StatusSerializer, TaskSerializer)
+                          StatusSerializer, TaskSerializer, PlanSerializer)
 from . import services
 
 BROAD_READ = {"project_manager", "sales_manager", "finance"}
@@ -76,7 +76,24 @@ class ProjectViewSet(BranchScopedMixin, viewsets.ModelViewSet):
         qs = self.filter_queryset(self.get_queryset()).filter(sales_order__isnull=False)
         if request.query_params.get("unassigned"):
             qs = qs.filter(manager__isnull=True)
+        if request.query_params.get("needs_planning"):
+            qs = qs.filter(status="to_plan")
         return ok(ProjectSerializer(qs[:100], many=True, context={"request": request}).data)
+
+    @action(detail=True, methods=["post"])
+    def plan(self, request, pk=None):
+        """Plan project: planned start and end (required), optional manager and notes. PM of the branch only."""
+        s = PlanSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        project = self.get_object()
+        old_manager = project.manager_id
+        d = s.validated_data
+        project = services.plan_project(project, request.user, d.get("start_date"), d.get("end_date"),
+                                        d.get("manager"), d.get("notes"))
+        if project.manager_id != old_manager:
+            events.project_manager_assigned(project, request.user)
+        project = self.get_queryset().get(pk=project.pk)
+        return ok(ProjectSerializer(project, context={"request": request}).data, "Project planned")
 
     @action(detail=True, methods=["post"], url_path="take-over")
     def take_over(self, request, pk=None):

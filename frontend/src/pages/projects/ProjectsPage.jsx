@@ -13,7 +13,7 @@ import DataTable from "../../components/tables/DataTable";
 import SearchBox, { FilterSelect } from "../../components/forms/SearchBox";
 import ProjectFormModal from "./ProjectFormModal";
 
-const STATUSES = ["draft", "planned", "active", "on_hold", "completed", "cancelled"].map((v) => ({ value: v, label: titleCase(v) }));
+const STATUSES = ["to_plan", "draft", "planned", "active", "on_hold", "completed", "cancelled"].map((v) => ({ value: v, label: titleCase(v) }));
 
 export default function ProjectsPage() {
   const { hasRole } = useAuth();
@@ -31,7 +31,8 @@ export default function ProjectsPage() {
     { key: "progress", header: "Progress", render: (r) => (
       <div className="progress-cell"><ProgressBar value={r.progress} /><span>{r.progress}%</span></div>
     ) },
-    { key: "dates", header: "Dates", render: (r) => `${formatDate(r.start_date)} – ${formatDate(r.end_date)}` },
+    { key: "dates", header: "Planned", render: (r) => (r.start_date && r.end_date
+      ? `${formatDate(r.start_date)} – ${formatDate(r.end_date)}` : <StatusBadge status="needs_planning" label="Needs planning" />) },
   ];
 
   return (

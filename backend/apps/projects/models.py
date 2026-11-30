@@ -4,6 +4,7 @@ from apps.branches.models import Branch
 
 class Project(TimeStampedModel):
     class Status(models.TextChoices):
+        TO_PLAN = "to_plan", "To plan"          # handed over from a quotation: the PM sets the planned dates first
         DRAFT = "draft", "Draft"
         PLANNED = "planned", "Planned"
         ACTIVE = "active", "Active"
@@ -16,8 +17,9 @@ class Project(TimeStampedModel):
     client = models.ForeignKey("crm.Client", on_delete=models.PROTECT, related_name="projects")
     branch = models.ForeignKey(Branch, on_delete=models.PROTECT, related_name="projects")
     description = models.TextField(blank=True)
-    start_date = models.DateField()
-    end_date = models.DateField()
+    start_date = models.DateField(null=True, blank=True)     # planned start: empty until the PM plans the project
+    end_date = models.DateField(null=True, blank=True)       # planned end
+    planning_notes = models.TextField(blank=True, default="", db_default="")
     budget = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
     manager = models.ForeignKey("accounts.User", null=True, blank=True, on_delete=models.PROTECT,
                                 related_name="managed_projects")    # empty until a PM takes a hand-over

@@ -227,7 +227,8 @@ class Command(BaseCommand):
         erp.refresh_from_db()
         portal.refresh_from_db()
         project = proj.take_over(erp.converted_project, pm)
-        proj.take_over(portal.converted_project, pm)
+        project = proj.plan_project(project, pm, d(-30), d(60), notes="Phase 1 by the end of next month.")
+        proj.take_over(portal.converted_project, pm)              # taken over, still to plan (no dates yet)
         proj.add_member(project, emps["employee"], "Developer")
         proj.add_member(project, dev2, "Developer")
         project = proj.change_project_status(project, "active", pm)
@@ -250,6 +251,7 @@ class Command(BaseCommand):
         hq.refresh_from_db()
         pm_h, dev_h = self.users["pm_hargeisa"], self.emps["dev_hargeisa"]
         hp = proj.take_over(hq.converted_project, pm_h)
+        hp = proj.plan_project(hp, pm_h, d(-15), d(45))
         proj.add_member(hp, dev_h, "Developer")
         hp = proj.change_project_status(hp, "active", pm_h)
         for title, start, due, hours in (("Billing data mapping", -10, -1, "20"), ("Integration tests", 0, 12, "30")):

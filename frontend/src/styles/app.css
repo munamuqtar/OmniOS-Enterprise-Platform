@@ -89,6 +89,7 @@ p { margin: .25rem 0; } a { color: var(--primary); }
 .banner.error { background: #fdecec; color: #912a2a; border: 1px solid #f5c2c2; }
 .banner.success { background: #e3f7ec; color: #17693b; border: 1px solid #b9e6cc; }
 .banner.info { background: #e8f0ff; color: #264aa8; border: 1px solid #c3d4fb; }
+.banner.warning { background: #fff6e0; color: #7a5200; border: 1px solid #f3dca2; }
 .state { display: flex; flex-direction: column; align-items: center; gap: .5rem; padding: 2.5rem 1rem; color: var(--muted); text-align: center; }
 .state.empty strong { color: var(--text); } .fullpage { min-height: 100vh; display: grid; place-items: center; }
 .spinner { width: 22px; height: 22px; border: 3px solid var(--border); border-top-color: var(--primary); border-radius: 50%; animation: spin .8s linear infinite; }

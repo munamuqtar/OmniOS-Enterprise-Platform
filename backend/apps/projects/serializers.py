@@ -1,5 +1,6 @@
 from rest_framework import serializers
 from apps.core.serializers import BranchValidationMixin
+from apps.accounts.models import User
 from apps.hr.models import Employee
 from .models import Project, ProjectMember, Task
 from . import services
@@ -11,11 +12,12 @@ class ProjectSerializer(BranchValidationMixin, serializers.ModelSerializer):
     task_count = serializers.SerializerMethodField()
     completed_count = serializers.SerializerMethodField()
     progress = serializers.SerializerMethodField()
+    needs_planning = serializers.SerializerMethodField()
 
     class Meta:
         model = Project
         fields = ["id", "project_code", "name", "client", "client_name", "branch", "description",
-                  "start_date", "end_date", "budget", "manager", "manager_name", "status",
+                  "start_date", "end_date", "planning_notes", "needs_planning", "budget", "manager", "manager_name", "status",
                   "task_count", "completed_count", "progress", "sales_order", "created_at", "updated_at"]
         read_only_fields = ["id", "project_code", "status", "created_at", "updated_at"]
 
@@ -44,6 +46,9 @@ class ProjectSerializer(BranchValidationMixin, serializers.ModelSerializer):
         total, done = self._counts(obj)
         return round(100 * done / total) if total else 0
 
+    def get_needs_planning(self, obj):
+        return not services.is_planned(obj) and obj.status not in services.CLOSED
+
     def validate_budget(self, v):
         if v is not None and v < 0:
             raise serializers.ValidationError("Budget cannot be negative.")
@@ -53,7 +58,13 @@ class ProjectSerializer(BranchValidationMixin, serializers.ModelSerializer):
         get = lambda k: attrs.get(k, getattr(self.instance, k, None))
         if self.instance and self.instance.status in services.CLOSED:
             raise serializers.ValidationError(f"A {self.instance.status} project cannot be edited.")
-        if get("end_date") < get("start_date"):
+        start, end = get("start_date"), get("end_date")
+        if self.instance is None:                       # a project created by hand is planned from the start
+            missing = {f: [m] for f, m in (("start_date", "Enter the planned start date."),
+                                           ("end_date", "Enter the planned end date.")) if not get(f)}
+            if missing:
+                raise serializers.ValidationError(missing)
+        if start and end and end < start:
             raise serializers.ValidationError({"end_date": ["End date cannot be before the start date."]})
         if get("client").branch_id != get("branch").id:
             raise serializers.ValidationError({"client": ["Client belongs to a different branch."]})
@@ -77,6 +88,14 @@ class AddMemberSerializer(serializers.Serializer):
 
 class RemoveMemberSerializer(serializers.Serializer):
     employee = serializers.PrimaryKeyRelatedField(queryset=Employee.objects.all())
+
+class PlanSerializer(serializers.Serializer):
+    """Plan project: both dates are checked by services.plan_project (field errors together)."""
+    start_date = serializers.DateField(required=False, allow_null=True)
+    end_date = serializers.DateField(required=False, allow_null=True)
+    manager = serializers.PrimaryKeyRelatedField(queryset=User.objects.filter(is_active=True), required=False, allow_null=True)
+    notes = serializers.CharField(required=False, allow_blank=True, default="")
+
 
 class StatusSerializer(serializers.Serializer):
     status = serializers.ChoiceField(choices=Project.Status.choices)
@@ -113,6 +132,8 @@ class TaskSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({"project": ["You do not have access to this project's branch."]})
         if project.status in services.CLOSED:
             raise serializers.ValidationError({"project": [f"Project is {project.status}."]})
+        if not services.is_planned(project):
+            raise serializers.ValidationError({"project": [f"Plan the project first. {services.NEEDS_DATES}"]})
         errors = {}                                          # dates and hours are reported together
         if self.instance is None:
             for f, msg in (("start_date", "Enter the start date."), ("estimated_hours", "Enter the estimated hours.")):
