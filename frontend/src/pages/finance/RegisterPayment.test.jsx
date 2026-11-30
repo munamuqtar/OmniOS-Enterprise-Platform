@@ -83,10 +83,11 @@ describe("Register payment", () => {
     const dlg = within(screen.getByRole("dialog"));
     await waitFor(() => expect(dlg.getByLabelText(/^Bank account/).options.length).toBe(2));
     await userEvent.selectOptions(dlg.getByLabelText(/^Bank account/), "k1");
-    await userEvent.click(dlg.getByRole("button", { name: "Register payment" }));
+    await userEvent.dblClick(dlg.getByRole("button", { name: "Register payment" }));        // a double click
     await waitFor(() => expect(api.post).toHaveBeenCalledWith("/invoices/i1/register-payment/", expect.objectContaining(
       { amount: "1000.00", method: "cash", bank_account: "k1", payment_date: todayIso(), reference: "", notes: "", idempotency_key: expect.any(String) })));
     expect(await screen.findByRole("status")).toHaveTextContent("Payment registered. Paid in full");
+    expect(api.post).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(within(screen.getByText("INV-1").parentElement).getAllByText("Paid").find((e) => e.classList.contains("badge"))).toHaveClass("green"));
     expect(screen.queryByRole("button", { name: "Register payment" })).toBeNull();
     expect(api.get.mock.calls.filter(([u]) => u === "/invoices/i1/").length).toBeGreaterThan(1);     // refetched, not reloaded

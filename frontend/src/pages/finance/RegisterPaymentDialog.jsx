@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "../../services/api/client";
 import { useApiAction } from "../../hooks/useApiAction";
@@ -18,6 +18,7 @@ const newKey = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math
 export default function RegisterPaymentDialog({ invoice, onClose, onPaid }) {
   const qc = useQueryClient();
   const [key] = useState(newKey);
+  const sending = useRef(false);                                // set at once, unlike React state, so a double click sends once
   const banks = useQuery({
     queryKey: ["/bank-accounts/", "selector", invoice.branch, invoice.currency],
     queryFn: async () => unwrap(await api.get("/bank-accounts/selector/", { params: { branch: invoice.branch, currency: invoice.currency } })),
@@ -29,7 +30,7 @@ export default function RegisterPaymentDialog({ invoice, onClose, onPaid }) {
   });
   async function submit(e) {
     e.preventDefault();
-    if (save.busy) return;                                      // a double click sends nothing more
+    if (sending.current) return;                                // a double click sends nothing more
     const v = form.values;
     const errors = {};
     const amount = Number(v.amount);
@@ -41,7 +42,9 @@ export default function RegisterPaymentDialog({ invoice, onClose, onPaid }) {
     else if (v.payment_date > todayIso()) errors.payment_date = "Payment date cannot be in the future.";
     if (!v.bank_account) errors.bank_account = "Choose the bank account that received the money.";
     if (Object.keys(errors).length) { form.setErrors(errors); return; }
+    sending.current = true;
     const r = await save.run({ ...v, idempotency_key: key });
+    sending.current = false;
     if (r.ok) { onPaid?.(r.data); onClose(); } else form.setErrors(r.error.fields);
   }
   return (
