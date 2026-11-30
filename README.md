@@ -224,7 +224,7 @@ The backend enforces all of this on every request (permission classes and querys
 | Server-side authorization | A permission class on every endpoint, verified for all six roles on every endpoint by an automated permission-matrix test |
 | Branch isolation | Every query is scoped to the user's branches, and creating records in another branch is refused. Dashboards, search and reports follow the same rule |
 | Authentication | JWT with short-lived access tokens, rotated and blacklisted refresh tokens, deactivated users blocked immediately |
-| Passwords | Hashed (PBKDF2), validated for strength, never logged |
+| Passwords | Hashed (PBKDF2), never logged or audited. Strength-validated (similarity, length, common, numeric) for every login, except Employee logins set by HR or a Super Admin: those need at least 3 characters (see Known limitations) |
 | Brute-force protection | Login limited to 5 attempts per minute per visitor (Nginx takes the real address from Cloudflare's `CF-Connecting-IP`, trusted only from the local tunnel hop), plus general API rate limits |
 | Input validation | DRF serializers plus service-layer business rules, with useful field errors |
 | Transport and headers | HTTPS redirect, HSTS, CSP, X-Frame-Options, nosniff (Nginx and Django). The public demo gets HTTPS from Cloudflare; a server uses Let's Encrypt |
@@ -250,6 +250,7 @@ The interface follows the OmniTeckno identity: the official logo on the login pa
 
 ## 13. Known limitations
 
+- Employee passwords may be as short as 3 characters (demo convenience); production should enforce the strong policy.
 - Payments are simulated records. There is no payment gateway.
 - Quotation "authorized manager" means the branch manager (a Sales user set as the branch's manager) or a Super Admin. Nobody can approve their own quotation, not even a Super Admin.
 - "Limited" access in the specification is implemented as: HR reads timesheets and HR-module audit entries (no drafts), Finance reads approved timesheets only, Sales and Project Managers read invoices (Project Managers only for their own projects).

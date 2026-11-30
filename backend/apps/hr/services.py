@@ -6,7 +6,6 @@ import calendar
 import datetime
 import uuid
 from decimal import Decimal
-from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Q, Sum
@@ -14,6 +13,7 @@ from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from apps.access_control.models import Role
 from apps.accounts.models import User, UserBranch, UserRole
+from apps.accounts.passwords import validate_employee_password, validate_password_set_by_admin
 from apps.core.money import money
 from apps.notifications import events
 from .models import Attendance, Employee, Expense, Payslip, TimeOffRequest
@@ -63,10 +63,8 @@ def create_employee_with_login(data, username, password, actor):
         errors["username"] = ["This username is already taken."]
     if User.objects.filter(email__iexact=data["email"]).exists():
         errors["email"] = ["A user account with this email already exists."]
-    probe = User(username=username, email=data["email"], first_name=data.get("first_name", ""),
-                 last_name=data.get("last_name", ""))
     try:
-        validate_password(password, user=probe)
+        validate_employee_password(password)        # the login gets the Employee role only: the simple rule
     except DjangoValidationError as exc:
         errors["password"] = _field_errors(exc)
     if errors:
@@ -102,8 +100,8 @@ def _check_account_manager(employee, actor):
 def reset_password(employee, password, actor):
     _check_account_manager(employee, actor)
     user = User.objects.select_for_update().get(pk=employee.user_id)
-    try:
-        validate_password(password, user=user)
+    try:                                            # simple rule for Employee logins, strong for any other role
+        validate_password_set_by_admin(password, user.role_codes, user=user, own_account=user.pk == actor.pk)
     except DjangoValidationError as exc:
         raise ValidationError({"password": _field_errors(exc)})
     user.set_password(password)

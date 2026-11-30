@@ -1,6 +1,7 @@
 import datetime
 import uuid
-from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
+from .passwords import validate_password_set_by_admin
 from django.db import transaction
 from rest_framework import serializers
 from apps.access_control.models import Role
@@ -57,7 +58,20 @@ class UserSerializer(serializers.ModelSerializer):
         return [{"id": str(b.id), "name": b.name} for b in obj.branches.all()]
 
     def validate_password(self, value):
-        validate_password(value)
+        """Employee logins: the simple rule. Any other role, or your own account: the strong policy.
+        Checked per field (with the submitted roles), so it is reported together with the other field errors."""
+        data = self.initial_data if hasattr(self, "initial_data") else {}
+        roles = data.get("role_codes") if "role_codes" in data else (self.instance.role_codes if self.instance else [])
+        if not isinstance(roles, (list, tuple, set)):
+            roles = []
+        probe = self.instance or User(username=data.get("username", ""), email=data.get("email", ""),
+                                      first_name=data.get("first_name", ""), last_name=data.get("last_name", ""))
+        request = self.context.get("request")
+        own = self.instance is not None and request is not None and request.user.pk == self.instance.pk
+        try:
+            validate_password_set_by_admin(value, roles, user=probe, own_account=own)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(list(exc.messages))
         return value
 
     def validate_role_codes(self, codes):

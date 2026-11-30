@@ -12,6 +12,7 @@ import Modal from "../../components/modals/Modal";
 import { CheckboxGroup, LookupField, SelectField, TextAreaField, TextField } from "../../components/forms/fields";
 import { EMPLOYEE_STATUSES } from "../../utils/constants";
 import { DEPARTMENTS } from "../../utils/roles";
+import { EMPLOYEE_PASSWORD_HINT, employeePasswordError } from "../../utils/passwords";
 
 const DAY_OPTIONS = WEEKDAYS.map((label, value) => ({ value, label }));
 
@@ -55,7 +56,7 @@ export default function EmployeeFormModal({ employee, onClose, onSaved }) {
     if (!v.work_department) errors.work_department = "Pick the employee's department.";
     if (v.work_end <= v.work_start) errors.work_end = "The working day must end after it starts.";
     if (!employee && !v.username.trim()) errors.username = "Enter a username for the login.";
-    if (!employee && v.password.length < 8) errors.password = "Use at least 8 characters.";
+    if (!employee && employeePasswordError(v.password)) errors.password = employeePasswordError(v.password);
     if (Object.keys(errors).length) { form.setErrors(errors); return; }
     const { username, password, ...rest } = v;
     const body = { ...rest, employee_number: v.employee_number || undefined,
@@ -104,7 +105,7 @@ export default function EmployeeFormModal({ employee, onClose, onSaved }) {
             <div className="form-row">
               <TextField form={form} name="username" label="Username" required autoComplete="off" />
               <TextField form={form} name="password" label="Initial password" type="password" required autoComplete="new-password"
-                         hint="At least 8 characters, not too common, not like the name." />
+                         hint={EMPLOYEE_PASSWORD_HINT} />
             </div>
             <small className="muted">The login gets the Employee role and this branch.</small>
           </fieldset>
