@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { fetchMe, login as apiLogin, logout as apiLogout } from "../../services/api/auth";
 import { setAuthLostHandler, tokens } from "../../services/api/client";
 import { AuthContext, makeHasRole } from "./auth-context";
+import { clearUserData } from "./cache";
 
 export default function AuthProvider({ children }) {
   const queryClient = useQueryClient();
@@ -10,7 +11,7 @@ export default function AuthProvider({ children }) {
   const [loading, setLoading] = useState(Boolean(tokens.access));
 
   useEffect(() => {
-    setAuthLostHandler(() => { setUser(null); queryClient.clear(); });   // called when a token refresh fails
+    setAuthLostHandler(() => { setUser(null); clearUserData(queryClient); });   // called when a token refresh fails
     if (!tokens.access) return;
     fetchMe()
       .then(setUser)
@@ -20,7 +21,7 @@ export default function AuthProvider({ children }) {
 
   const login = useCallback(async (username, password) => {
     const me = await apiLogin(username, password);
-    queryClient.clear();                       // nothing from a previous user may be reused
+    clearUserData(queryClient);                // nothing from a previous user may be reused
     setUser(me);
     return me;
   }, [queryClient]);
@@ -28,7 +29,7 @@ export default function AuthProvider({ children }) {
   const logout = useCallback(async () => {
     await apiLogout();
     setUser(null);
-    queryClient.clear();                       // the next person to sign in starts with an empty cache
+    clearUserData(queryClient);                // the next person to sign in starts with an empty cache
   }, [queryClient]);
 
   const value = useMemo(() => ({
