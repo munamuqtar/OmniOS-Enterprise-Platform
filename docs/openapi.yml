@@ -521,6 +521,213 @@ paths:
               schema:
                 $ref: '#/components/schemas/TokenRefresh'
           description: ''
+  /api/v1/bank-accounts/:
+    get:
+      operationId: bank_accounts_list
+      description: 'Bank accounts with their computed balance. No delete: deactivate
+        an account instead.'
+      parameters:
+      - in: query
+        name: active
+        schema:
+          type: boolean
+      - in: query
+        name: branch
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: currency
+        schema:
+          type: string
+      - in: query
+        name: id
+        schema:
+          type: string
+          format: uuid
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - bank-accounts
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedBankAccountList'
+          description: ''
+    post:
+      operationId: bank_accounts_create
+      description: 'Bank accounts with their computed balance. No delete: deactivate
+        an account instead.'
+      tags:
+      - bank-accounts
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BankAccount'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BankAccount'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BankAccount'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BankAccount'
+          description: ''
+  /api/v1/bank-accounts/{id}/:
+    get:
+      operationId: bank_accounts_retrieve
+      description: 'Bank accounts with their computed balance. No delete: deactivate
+        an account instead.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this bank account.
+        required: true
+      tags:
+      - bank-accounts
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BankAccount'
+          description: ''
+    put:
+      operationId: bank_accounts_update
+      description: 'Bank accounts with their computed balance. No delete: deactivate
+        an account instead.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this bank account.
+        required: true
+      tags:
+      - bank-accounts
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BankAccount'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BankAccount'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BankAccount'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BankAccount'
+          description: ''
+    patch:
+      operationId: bank_accounts_partial_update
+      description: 'Bank accounts with their computed balance. No delete: deactivate
+        an account instead.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this bank account.
+        required: true
+      tags:
+      - bank-accounts
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedBankAccount'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedBankAccount'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedBankAccount'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BankAccount'
+          description: ''
+  /api/v1/bank-accounts/{id}/transactions/:
+    get:
+      operationId: bank_accounts_transactions_retrieve
+      description: Every payment into the account. Only confirmed and reconciled ones
+        count in the balance.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this bank account.
+        required: true
+      tags:
+      - bank-accounts
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BankAccount'
+          description: ''
+  /api/v1/bank-accounts/selector/:
+    get:
+      operationId: bank_accounts_selector_retrieve
+      description: 'The payment form''s selector: active accounts of the user''s branches,
+        filtered by branch and currency.'
+      tags:
+      - bank-accounts
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BankAccount'
+          description: ''
   /api/v1/branches/:
     get:
       operationId: branches_list
@@ -1889,6 +2096,20 @@ paths:
         description: A page number within the paginated result set.
         schema:
           type: integer
+      - in: query
+        name: payment_status
+        schema:
+          type: string
+          enum:
+          - paid
+          - partial
+          - unpaid
+        description: |-
+          Unpaid, partial or paid
+
+          * `unpaid` - Unpaid
+          * `partial` - Partial
+          * `paid` - Paid
       - in: query
         name: project
         schema:
@@ -6449,6 +6670,63 @@ components:
       - record_type
       - user
       - user_name
+    BankAccount:
+      type: object
+      description: Balances are computed (services.with_balance), never written.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 100
+        account_number:
+          type: string
+          maxLength: 50
+        currency:
+          type: string
+          maxLength: 3
+        branch:
+          type: string
+          format: uuid
+        branch_name:
+          type: string
+          readOnly: true
+        opening_balance:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        received:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        balance:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        active:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - balance
+      - branch
+      - branch_name
+      - created_at
+      - currency
+      - id
+      - name
+      - received
+      - updated_at
     Branch:
       type: object
       description: This is a single-company system. If a client omits the organization,
@@ -7193,6 +7471,9 @@ components:
           format: decimal
           pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
           writeOnly: true
+        payment_status:
+          type: string
+          readOnly: true
         created_at:
           type: string
           format: date-time
@@ -7216,6 +7497,7 @@ components:
       - items
       - order
       - order_number
+      - payment_status
       - project
       - project_code
       - project_name
@@ -7843,6 +8125,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AuditLog'
+    PaginatedBankAccountList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/BankAccount'
     PaginatedBranchList:
       type: object
       required:
@@ -8418,6 +8723,53 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Vacancy'
+    PatchedBankAccount:
+      type: object
+      description: Balances are computed (services.with_balance), never written.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 100
+        account_number:
+          type: string
+          maxLength: 50
+        currency:
+          type: string
+          maxLength: 3
+        branch:
+          type: string
+          format: uuid
+        branch_name:
+          type: string
+          readOnly: true
+        opening_balance:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        received:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        balance:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        active:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
     PatchedOpportunity:
       type: object
       properties:
@@ -8580,16 +8932,20 @@ components:
           - $ref: '#/components/schemas/InitialStatusEnum'
           writeOnly: true
           default: confirmed
-        allow_overpayment:
-          type: boolean
-          writeOnly: true
-          default: false
+        bank_account:
+          type: string
+          format: uuid
+        bank_account_name:
+          type: string
+          readOnly: true
         created_at:
           type: string
           format: date-time
           readOnly: true
       required:
       - amount
+      - bank_account
+      - bank_account_name
       - client
       - client_name
       - created_at

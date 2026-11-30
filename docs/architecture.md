@@ -44,7 +44,7 @@ Responses use one envelope: `{"success", "message", "data", "errors"}`.
 | `sales` | Branch taxes, quotations and approvals, sales orders | `sales_tax`, `sales_quote`, `sales_quoteitem`, `sales_quoteapproval`, `sales_salesorder`, `sales_salesorderline` |
 | `projects` | Projects (including hand-overs from confirmed quotations), members, tasks | `projects_project`, `projects_task` |
 | `timesheets` | Hours per task, review by the project manager | `timesheets_timesheet` |
-| `finance` | Finance orders to invoice, invoices, payments, reconciliation | `finance_financeorder`, `finance_invoice`, `finance_payment` |
+| `finance` | Finance orders to invoice, invoices, payments, reconciliation, bank accounts | `finance_financeorder`, `finance_invoice`, `finance_payment`, `finance_bankaccount` |
 | `hr` | Employees with logins, working schedule and salary, attendance, time off, expenses, payroll | `hr_employee`, `hr_attendance`, `hr_timeoffrequest`, `hr_expense`, `hr_payslip` |
 | `recruitment` | Vacancies, candidates, a seven-stage application pipeline | `recruitment_*` |
 | `notifications`, `audit`, `reports` | In-app notifications, the immutable audit log, dashboards | `notifications_notification`, `audit_auditlog` |
@@ -76,6 +76,8 @@ flowchart LR
 - **Confirmation** (`sales.services.approve`) locks the quotation row, checks the approver (branch manager or Super Admin, never the author), then `hand_over()` creates the Sales Order (copying the lines with the tax actually applied), the Project and the Finance Order. A `OneToOne` from order to quotation, and from finance order to sales order, makes a second hand-over impossible even under concurrency. Branch project managers and Finance are notified.
 - **Totals** are always computed on the server (`apps.core.money.taxed_totals`): each line is taxed at its own rate, a discount is spread over the lines in proportion to their value, and tax is rounded once.
 - **Invoices** have an `invoice_source` (`order` or `timesheets`). An order invoice copies the order lines and moves the finance order (and the sales order) to Invoiced. Cancelling that invoice sends the order back to To invoice. The timesheet path is unchanged.
+- **Payments and banks.** `finance.services.record_payment` locks the invoice (`select_for_update`) inside `transaction.atomic`, checks the bank account (active, the invoice's branch and currency) and the capacity (never above the balance, counting payments still pending), creates the payment, recalculates the invoice and notifies Finance. A payment counts once it is confirmed or reconciled; rejecting it recalculates the invoice. `BankAccount` stores no balance: `services.with_balance` annotates opening balance plus confirmed and reconciled payments. The payment status of an invoice (`services.payment_status`: unpaid, partial, paid) comes from `amount_paid` and `balance`, separate from the workflow status.
+- **Who does what in Finance.** `BankAccountPermission`: Super Admin writes; the Finance role reads accounts and balances of its branches; Finance-department employees (`finance_team`) only call `/bank-accounts/selector/` (id and name). `PaymentPermission`: Finance employees may create payments, which the view always saves as Pending; confirm, reject and reconcile need the Finance role. Finance employees may also create an invoice from a finance order (`FinanceOrTeam`).
 
 ## HR flow
 

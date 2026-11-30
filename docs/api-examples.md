@@ -85,9 +85,17 @@ curl -sk -X POST "$API/projects/$PROJECT/take-over/" -H "$(H $PM)"
 curl -sk "$API/finance-orders/?status=to_invoice" -H "$(H $FIN)"
 curl -sk "$API/finance-orders/$FO/create-invoice/" -H "$(H $FIN)" -H 'Content-Type: application/json' -d '{"due_date":"2027-01-31"}'
 curl -sk -X POST "$API/invoices/$INVOICE/issue/" -H "$(H $FIN)"
+BANK=$(curl -sk "$API/bank-accounts/selector/?currency=USD" -H "$(H $FIN)" | python3 -c 'import sys,json;print(json.load(sys.stdin)["data"][0]["id"])')
 curl -sk "$API/payments/" -H "$(H $FIN)" -H 'Content-Type: application/json' -d '{
-  "invoice": "'$INVOICE'", "amount": "1550", "method": "bank_transfer", "reference": "BT-77", "payment_date": "2026-11-28"}'
+  "invoice": "'$INVOICE'", "amount": "1550", "method": "bank_transfer", "reference": "BT-77", "payment_date": "2026-11-28",
+  "bank_account": "'$BANK'"}'
 curl -sk -X POST "$API/payments/$PAYMENT/reconcile/" -H "$(H $FIN)"
+curl -sk "$API/invoices/?payment_status=paid" -H "$(H $FIN)"                 # unpaid | partial | paid
+curl -sk "$API/bank-accounts/" -H "$(H $FIN)"                                  # balances: Finance role and Super Admin only
+curl -sk "$API/bank-accounts/$BANK/transactions/" -H "$(H $FIN)"
+# Only a Super Admin creates or changes bank accounts (Finance gets 403):
+curl -sk "$API/bank-accounts/" -H "$(H $ADMIN)" -H 'Content-Type: application/json' -d '{
+  "name": "Dahabshiil", "currency": "USD", "branch": "<branch id>", "opening_balance": "0"}'
 ```
 
 The timesheet path still works: `GET /invoices/billable/?project=…` then `POST /invoices/` with `timesheet_ids` and `hourly_rate`.

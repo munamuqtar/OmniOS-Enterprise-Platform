@@ -15,7 +15,7 @@ PostgreSQL schema of the OmniOS Enterprise Platform. This file is **generated fr
 - **Integrity in the database, not only in code.** Unique numbers (invoice, payment, quotation, project, employee), composite unique keys (candidate and vacancy, user and role, user and branch, project and employee), a partial unique constraint that stops one payment reference being recorded twice on the same invoice, and indexes on branch and status columns.
 - **Concurrency.** Approvals, conversions and payments run inside transactions with row locks (`SELECT ... FOR UPDATE`), so two people cannot approve or convert the same record twice.
 
-_Generated on 2026-11-30. 43 tables._
+_Generated on 2026-11-30. 44 tables._
 
 ## Tables by module
 
@@ -26,7 +26,7 @@ _Generated on 2026-11-30. 43 tables._
 | Audit log | `audit_auditlog` |
 | Branches | `branches_branch` |
 | CRM (leads, clients, opportunities) | `crm_activity`, `crm_client`, `crm_lead`, `crm_leadactivity`, `crm_leadstatushistory`, `crm_opportunity`, `crm_opportunitystagehistory` |
-| Finance (finance orders, invoices and payments) | `finance_financeorder`, `finance_invoice`, `finance_invoiceitem`, `finance_invoicestatushistory`, `finance_payment` |
+| Finance (finance orders, invoices and payments) | `finance_bankaccount`, `finance_financeorder`, `finance_invoice`, `finance_invoiceitem`, `finance_invoicestatushistory`, `finance_payment` |
 | HR (employees, attendance, time off, expenses, payroll) | `hr_attendance`, `hr_department`, `hr_employee`, `hr_expense`, `hr_payslip`, `hr_timeoffrequest` |
 | Notifications | `notifications_notification` |
 | Organization | `organizations_organization` |
@@ -167,6 +167,9 @@ erDiagram
 
 ```mermaid
 erDiagram
+    BANKACCOUNT {
+        uuid id PK
+    }
     BRANCH {
         uuid id PK
     }
@@ -197,6 +200,8 @@ erDiagram
     USER {
         uuid id PK
     }
+    BRANCH ||--o{ BANKACCOUNT : "branch"
+    USER |o--o{ BANKACCOUNT : "created_by"
     SALESORDER ||--o| FINANCEORDER : "sales_order"
     CLIENT ||--o{ FINANCEORDER : "client"
     BRANCH ||--o{ FINANCEORDER : "branch"
@@ -212,6 +217,7 @@ erDiagram
     USER |o--o{ INVOICESTATUSHISTORY : "changed_by"
     INVOICE ||--o{ PAYMENT : "invoice"
     CLIENT ||--o{ PAYMENT : "client"
+    BANKACCOUNT ||--o{ PAYMENT : "bank_account"
     USER |o--o{ PAYMENT : "recorded_by"
     USER |o--o{ PAYMENT : "reconciled_by"
 ```
@@ -713,6 +719,23 @@ erDiagram
 
 ### Finance (finance orders, invoices and payments)
 
+#### `finance_bankaccount` (BankAccount)
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `id` | uuid | no | PK; default: generated |
+| `created_at` | timestamptz | no |  |
+| `updated_at` | timestamptz | no |  |
+| `name` | varchar(100) | no |  |
+| `account_number` | varchar(50) | no |  |
+| `currency` | varchar(3) | no |  |
+| `branch_id` | uuid | no | FK to `branches_branch` (PROTECT) |
+| `opening_balance` | decimal(14,2) | no | default: Decimal('0') |
+| `active` | boolean | no | default: True |
+| `created_by_id` | uuid | yes | FK to `accounts_user` (SET_NULL) |
+
+- constraint `uniq_bank_account_name_per_branch`: unique on branch, name
+
 #### `finance_financeorder` (FinanceOrder)
 
 | Column | Type | Null | Notes |
@@ -806,6 +829,7 @@ erDiagram
 | `payment_number` | varchar(30) | no | unique |
 | `invoice_id` | uuid | no | FK to `finance_invoice` (PROTECT) |
 | `client_id` | uuid | no | FK to `crm_client` (PROTECT) |
+| `bank_account_id` | uuid | no | FK to `finance_bankaccount` (PROTECT) |
 | `amount` | decimal(14,2) | no |  |
 | `method` | varchar(14) | no | values: bank_transfer, cash, mobile_money, card, cheque |
 | `reference` | varchar(100) | no |  |

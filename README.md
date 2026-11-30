@@ -42,8 +42,9 @@ The original path (lead → qualification → client → quotation → project a
 | F07c Taxes per branch | Super Admin manages taxes for every branch; Sales picks active taxes of its own branch; lines keep the tax name and rate used |
 | F08 Projects and tasks | Members, status workflow, task assignment, progress, reports |
 | F09 Timesheets | Daily limits, submit, review, reject with reason, correct and resubmit |
-| F10 Invoices and payments | Invoices from a finance order or from approved timesheets (never billed twice), partial payments, reconciliation |
-| F11 Dashboards | Executive, HR (headcount, present today, pending time off and expenses), personal (hours this week, open tasks, leave balance), Sales (pipeline value by stage, confirmed orders), Projects and Finance (orders to invoice, outstanding balance), live from the database. Every count or money card is a link to the list behind it, already filtered (and in the selected branch), and that list shows the same count or total |
+| F10 Invoices and payments | Invoices from a finance order or from approved timesheets (never billed twice), partial payments, reconciliation. Every payment names the bank account that received it (same branch and currency as the invoice), and overpaying is never allowed. Each invoice shows its payment status, Unpaid, Partial or Paid, with the paid amount and the balance, computed on the server; the invoice list filters by it |
+| F10b Bank accounts | Finance > Accounts: bank accounts per branch ("My Bank", "Salaam Bank"; name, number, currency, opening balance, active). Only a Super Admin creates, edits or deactivates them. The balance is the opening balance plus confirmed payments into the account, computed from the payments, with a transaction list per account. The Finance role sees the accounts and balances of its branches; Finance employees only pick a bank in the payment form and never see balances |
+| F11 Dashboards | Executive, HR (headcount, present today, pending time off and expenses), personal (hours this week, open tasks, leave balance), Sales (pipeline value by stage, confirmed orders), Projects and Finance (orders to invoice, outstanding balance, Unpaid / Partial / Paid invoices, and the money in each bank for the Finance role and Super Admin), live from the database. Every count or money card is a link to the list behind it, already filtered (and in the selected branch), and that list shows the same count or total |
 | F12 Notifications and audit | In-app notifications and an immutable audit log with before and after values |
 
 ## 2. Technology
@@ -168,7 +169,7 @@ Demo logins (password for all: `OmniOS#Demo2026`). Every branch has a Sales Mana
 | `sales_manager` | Sales Manager (confirms the team's quotations; branch manager for time off) | Mogadishu |
 | `sales`, `sales2` | Employee (Sales) | Mogadishu |
 | `finance` | Finance | Mogadishu |
-| `finance_clerk` | Employee (Finance, read only) | Mogadishu |
+| `finance_clerk` | Employee (Finance) | Mogadishu |
 | `pm` | Project Manager | Mogadishu |
 | `employee` | Employee (Project) | Mogadishu |
 | `hr_hargeisa`, `sm_hargeisa`, `finance_hargeisa`, `pm_hargeisa` | HR, Sales Manager, Finance, Project Manager | Hargeisa |
@@ -176,7 +177,7 @@ Demo logins (password for all: `OmniOS#Demo2026`). Every branch has a Sales Mana
 | `hr_nairobi`, `sm_nairobi`, `finance_nairobi`, `pm_nairobi` | HR, Sales Manager, Finance, Project Manager | Nairobi |
 | `sales_nairobi`, `clerk_nairobi`, `dev_nairobi` | Employees (Sales, Finance, Project) | Nairobi |
 
-The demo data fills every screen: two weeks of attendance with late and early days, time off and expenses in every status, activities with a date and time on the kanban cards (two later today, one overdue, one done), star ratings, a quotation whose customer was created in the form, last month's payslips confirmed and mostly paid with an unpaid-leave deduction, this month's drafts, opportunities in every kanban column (and one lost), quotations in every status, three confirmed quotations with their orders (one waiting in Finance > Orders and in the PM hand-over list, one invoiced and partly paid), taxes for all three branches, and the timesheet-based project and invoices.
+The demo data fills every screen: two weeks of attendance with late and early days, time off and expenses in every status, activities with a date and time on the kanban cards (two later today, one overdue, one done), star ratings, a quotation whose customer was created in the form, last month's payslips confirmed and mostly paid with an unpaid-leave deduction, this month's drafts, opportunities in every kanban column (and one lost), quotations in every status, three confirmed quotations with their orders (one waiting in Finance > Orders and in the PM hand-over list, one invoiced and fully paid), "My Bank" and "Salaam Bank" in every branch, invoices that are Unpaid, Partial and Paid, taxes for all three branches, and the timesheet-based project and invoices.
 
 ## 8. API documentation and authentication
 
@@ -190,7 +191,7 @@ There are six roles: **Super Admin, HR, Sales Manager, Finance, Project Manager 
 
 - **Sales employees** work in CRM and Sales on **their own** opportunities (with activities and stars) and quotations; every quotation records its salesperson. The **Sales Manager** manages the Sales department of the branch: he sees the whole branch and confirms (or rejects with a reason) the employees' quotations. Nobody confirms their own; a Sales Manager's own quotations are confirmed by a Super Admin.
 - **Project employees** get tasks from the **Project Manager** of the branch (assignee, start, due date, estimated hours) and see only their own tasks and timesheets.
-- **Finance employees** read the branch's finance orders, invoices and payments; only the **Finance** role creates invoices, records and reconciles payments, reimburses expenses and pays payslips.
+- **Finance employees** read the branch's finance orders, invoices and payments, create invoices from orders to invoice, and record payments (always Pending, choosing the bank). They do not see bank accounts or balances. The **Finance** role confirms, rejects and reconciles payments, issues and cancels invoices, creates timesheet invoices, sees the bank balances of its branches, reimburses expenses and pays payslips. Only a **Super Admin** manages bank accounts.
 
 The backend enforces all of this on every request (permission classes and querysets, by role, department and branch); the screens only mirror it.
 
@@ -211,10 +212,11 @@ The backend enforces all of this on every request (permission classes and querys
 | Quotations | Yes | – | Whole branch | Own (salesperson) | Read | – | – | – |
 | Quotation confirmation | Yes (also a Sales Manager's own) | – | Employees' quotations of the branch | – | – | – | – | – |
 | Sales orders | Read | – | Whole branch | Own | Read | – | Read | – |
-| Finance orders, invoices, payments | Yes | – | Invoices: read | – | Manage | Read | Invoices of own projects | – |
+| Finance orders, invoices, payments | Yes | – | Invoices: read | – | Manage | Read; invoices from orders; record payments (Pending) | Invoices of own projects | – |
+| Bank accounts and balances | Manage | – | – | – | Read (own branches) | Bank selector only (no balances) | – | – |
 | Projects, hand-overs, tasks | Yes | – | Read | – | Projects: read | – | Manage the branch | Own tasks (status) |
 | Timesheets | Yes | Read | – | Own | Approved only | Own | Review | Own |
-| Dashboards | All | HR (headcount by department) | Sales: team pipeline, quotations to confirm | Sales: own figures | Finance | Finance (read) | Projects: tasks by employee, overdue | My work |
+| Dashboards | All | HR (headcount by department) | Sales: team pipeline, quotations to confirm | Sales: own figures | Finance, with bank balances | Finance, without bank balances | Projects: tasks by employee, overdue | My work |
 | Audit logs | Yes | HR modules | – | – | Finance module | – | Project modules | – |
 
 ## 10. Security controls
@@ -253,6 +255,8 @@ The interface follows the OmniTeckno identity: the official logo on the login pa
 
 - Employee passwords may be as short as 3 characters (demo convenience); production should enforce the strong policy.
 - Payments are simulated records. There is no payment gateway.
+- Bank balances are computed from these simulated payments (opening balance plus confirmed and reconciled payments into the account); there is no bank feed, statement import or transfer between accounts, and no currency conversion.
+- A Finance employee's payment always starts as Pending; it counts in the invoice and the bank only after the Finance role confirms it.
 - Quotation "authorized manager" means the branch manager (a Sales user set as the branch's manager) or a Super Admin. Nobody can approve their own quotation, not even a Super Admin.
 - "Limited" access in the specification is implemented as: HR reads timesheets and HR-module audit entries (no drafts), Finance reads approved timesheets only, Sales and Project Managers read invoices (Project Managers only for their own projects).
 - Roles and branch access are assigned through the user form. There are no separate user-role endpoints and no Roles screen, because the six roles are fixed.
