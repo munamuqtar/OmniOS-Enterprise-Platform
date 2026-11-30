@@ -90,3 +90,30 @@ class DrilldownConsistencyTests(TestCase):
         other = Branch.objects.get(name="Nairobi")
         res = api_client(User.objects.get(username="hr")).get(f"{API}/dashboard/hr/", {"branch": str(other.id)})
         self.assertEqual(res.status_code, 403)
+
+    def test_bank_cards_for_the_finance_role_and_super_admin_only(self):
+        from apps.finance.models import BankAccount
+        mog = BankAccount.objects.filter(branch__name="Mogadishu", active=True)
+        fin = body(api_client(User.objects.get(username="finance")).get(f"{API}/dashboard/finance/"))
+        banks = {k: v for k, v in fin["kpis"].items() if k.startswith("bank_")}
+        self.assertEqual(set(fin["labels"][k] for k in banks), set(mog.values_list("name", flat=True)))
+        self.assertGreater(len(banks), 1)
+        admin = body(api_client(User.objects.get(username="admin")).get(f"{API}/dashboard/finance/"))
+        self.assertEqual(len([k for k in admin["kpis"] if k.startswith("bank_")]), BankAccount.objects.filter(active=True).count())
+        self.assertIn(" · Mogadishu", " ".join(admin["labels"].values()))           # all branches: the branch is named
+        clerk = body(api_client(User.objects.get(username="finance_clerk")).get(f"{API}/dashboard/finance/"))
+        self.assertFalse([k for k in clerk["kpis"] if k.startswith("bank_")])
+        self.assertFalse(clerk["labels"])
+        self.assertNotIn(b"balance", str({k: v for k, v in clerk["drilldown"].items() if "bank" in v["path"]}).encode())
+        for k in ("unpaid_invoices", "partial_invoices", "paid_invoices"):
+            self.assertIn(k, clerk["kpis"])                                          # invoice counts: yes
+
+    def test_unpaid_partial_and_paid_counts(self):
+        from apps.finance.models import Invoice
+        k = body(api_client(User.objects.get(username="admin")).get(f"{API}/dashboard/finance/"))["kpis"]
+        billed = Invoice.objects.filter(status__in=("issued", "partially_paid", "paid", "overdue"))
+        self.assertEqual((k["unpaid_invoices"], k["partial_invoices"], k["paid_invoices"]),
+                         (billed.filter(amount_paid=0).count(), billed.filter(amount_paid__gt=0, balance__gt=0).count(),
+                          billed.filter(amount_paid__gt=0, balance__lte=0).count()))
+        self.assertTrue(all(k[x] > 0 for x in ("unpaid_invoices", "partial_invoices", "paid_invoices")))   # the seed has each
+

@@ -13,7 +13,7 @@ from apps.crm.access import quotes_to_confirm, sees_whole_branch
 from apps.crm import services as crm_services
 from apps.crm.models import Client, Lead, Opportunity
 from apps.finance import services as finance_services
-from apps.finance.models import FinanceOrder, Invoice, Payment
+from apps.finance.models import BankAccount, FinanceOrder, Invoice, Payment
 from django.utils import timezone
 from apps.hr import services as hr_services
 from apps.hr.models import Attendance, Employee, Expense, TimeOffRequest
@@ -257,21 +257,38 @@ class FinanceDashboard(DashboardView):
         payments = scope(Payment.objects.all(), "invoice__branch_id", ids)
         to_invoice = scope(FinanceOrder.objects.filter(status="to_invoice"), "branch_id", ids)
         by_pay = payments.values("status", "invoice__currency").annotate(count=Count("id"), total=Sum("amount")).order_by()
+        billed = invoices.filter(status__in=drilldown.BILLED)          # issued or later, not drafts or cancelled
+        by_payment = {s: billed.filter(finance_services.PAYMENT_STATUS_Q[s]) for s in finance_services.PAYMENT_STATUSES}
+        kpis = {
+            "orders_to_invoice": to_invoice.count(),
+            "orders_to_invoice_value": sum_by_currency(to_invoice, "total"),
+            "total_invoices": invoices.exclude(status="cancelled").count(),
+            "unpaid_invoices": by_payment["unpaid"].count(),
+            "unpaid_amount": sum_by_currency(by_payment["unpaid"], "balance"),
+            "partial_invoices": by_payment["partial"].count(),
+            "partial_balance": sum_by_currency(by_payment["partial"], "balance"),
+            "paid_invoices": by_payment["paid"].count(),
+            "paid_amount": sum_by_currency(by_payment["paid"], "amount_paid"),
+            "overdue_invoices": invoices.filter(status="overdue").count(),
+            "outstanding_balance": sum_by_currency(invoices.filter(status__in=OPEN_INVOICE), "balance"),
+            "overdue_balance": sum_by_currency(invoices.filter(status="overdue"), "balance"),
+            "payments_received": sum_by_currency(payments.filter(status__in=COUNTED), "amount", "invoice__currency"),
+        }
+        labels, banks = {}, []
+        if finance_services.sees_bank_balances(request.user):     # money in each bank: Finance role and Super Admin
+            accounts = finance_services.with_balance(scope(BankAccount.objects.filter(active=True), "branch_id", ids))
+            many_branches = ids is None or len(ids) > 1
+            for acc in accounts.select_related("branch").order_by("branch__name", "name"):
+                key = f"bank_{acc.id.hex}"
+                kpis[key] = [{"currency": acc.currency, "amount": acc.balance}]
+                labels[key] = f"{acc.name} · {acc.branch.name}" if many_branches else acc.name
+                banks.append(acc)
         return {
-            "kpis": {
-                "orders_to_invoice": to_invoice.count(),
-                "orders_to_invoice_value": sum_by_currency(to_invoice, "total"),
-                "total_invoices": invoices.exclude(status="cancelled").count(),
-                "paid_invoices": invoices.filter(status="paid").count(),
-                "partially_paid_invoices": invoices.filter(status="partially_paid").count(),
-                "overdue_invoices": invoices.filter(status="overdue").count(),
-                "outstanding_balance": sum_by_currency(invoices.filter(status__in=OPEN_INVOICE), "balance"),
-                "overdue_balance": sum_by_currency(invoices.filter(status="overdue"), "balance"),
-                "payments_received": sum_by_currency(payments.filter(status__in=COUNTED), "amount", "invoice__currency"),
-            },
+            "kpis": kpis,
+            "labels": labels,
             "invoices_by_status": fill(counts_by(invoices, "status"), Invoice.Status.choices),
             "payments": [{"status": r["status"], "currency": r["invoice__currency"],
                           "count": r["count"], "total": r["total"]} for r in by_pay],
             "reconciliation_status": fill(counts_by(payments, "status"), Payment.Status.choices),
-            "drilldown": drilldown.finance(request),
+            "drilldown": drilldown.finance(request, banks),
         }

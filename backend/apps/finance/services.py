@@ -210,6 +210,11 @@ def mark_overdue():
 
 # ---------- bank accounts ----------
 
+def sees_bank_balances(user):
+    """The Finance role and the Super Admin see bank accounts and balances; Finance-department Employees do not."""
+    return user.is_super_admin or "finance" in user.role_codes
+
+
 def with_balance(accounts):
     """Annotates received (confirmed and reconciled payments into the account) and balance (opening + received).
     Pending and rejected payments never count. Nothing is stored: it is always computed from the payments."""

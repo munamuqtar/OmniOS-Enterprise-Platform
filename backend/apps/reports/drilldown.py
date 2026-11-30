@@ -21,6 +21,7 @@ OPEN_INVOICE = "issued,partially_paid,overdue"
 COUNTED_PAYMENT = "confirmed,reconciled"
 OPEN_PIPELINE = "new,qualified,proposition"
 NOT_CANCELLED_INVOICE = ",".join(s for s, _ in Invoice.Status.choices if s != "cancelled")
+BILLED = ("issued", "partially_paid", "paid", "overdue")       # invoices that can be unpaid, partial or paid
 
 
 def link(path, endpoint, noun, total=None, view=None, **params):
@@ -134,19 +135,28 @@ def projects(request):
     }, request)
 
 
-def finance(request):
+def finance(request, banks=()):
     orders = partial(link, "/finance/orders", "/finance-orders/", "orders to invoice", status="to_invoice")
-    return with_branch({
+    billed = partial(invoices, status__in=",".join(BILLED))
+    links = {
         "orders_to_invoice": orders(),
         "orders_to_invoice_value": orders(total="total"),
         "total_invoices": invoices(status__in=NOT_CANCELLED_INVOICE),
-        "paid_invoices": invoices("paid invoices", status="paid"),
-        "partially_paid_invoices": invoices("partially paid invoices", status="partially_paid"),
+        "unpaid_invoices": billed("unpaid invoices", payment_status="unpaid"),
+        "unpaid_amount": billed("unpaid invoices", total="balance", payment_status="unpaid"),
+        "partial_invoices": billed("partially paid invoices", payment_status="partial"),
+        "partial_balance": billed("partially paid invoices", total="balance", payment_status="partial"),
+        "paid_invoices": billed("paid invoices", payment_status="paid"),
+        "paid_amount": billed("paid invoices", total="amount_paid", payment_status="paid"),
         "overdue_invoices": invoices("overdue invoices", status="overdue"),
         "outstanding_balance": invoices("unpaid invoices", total="balance", status__in=OPEN_INVOICE),
         "overdue_balance": invoices("overdue invoices", total="balance", status="overdue"),
         "payments_received": payments_received(),
-    }, request)
+    }
+    for acc in banks:                                      # one card per bank: its balance, on the Accounts screen
+        links[f"bank_{acc.id.hex}"] = link("/finance/accounts", "/bank-accounts/", "bank account",
+                                           total="balance", id=str(acc.id))
+    return with_branch(links, request)
 
 
 def me(request):

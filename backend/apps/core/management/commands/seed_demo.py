@@ -292,6 +292,10 @@ class Command(BaseCommand):
         fin.issue(inv3, finance)
         p3 = fin.record_payment(finance, inv3, D("2000"), "bank_transfer", "BT-2040", d(-2), bank_account=mog_salaam)
         fin.reconcile_payment(p3, finance)
+        # Payment status examples: inv1 Partial (400 confirmed, 100 pending), inv2 Unpaid (and overdue),
+        # inv3 (the order path) Paid: the rest of its balance arrives in My Bank.
+        inv3.refresh_from_db()
+        fin.record_payment(finance, inv3, inv3.balance, "mobile_money", "MM-2041", d(-1), bank_account=mog_bank)
 
         self.project = project
         self.after_phase_a(locals())

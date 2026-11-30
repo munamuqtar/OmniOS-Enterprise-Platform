@@ -22,12 +22,12 @@ const DASHBOARDS = [
 // Status breakdowns are drawn as donuts. Money-by-stage stays a bar list.
 const variantFor = (key) => (/(by_status|by_stage|pipeline|reconciliation_status)$/.test(key) && !/value/.test(key) ? "donut" : "bars");
 
-function KpiGrid({ kpis, drilldown = {}, format = formatKpi }) {
+function KpiGrid({ kpis, drilldown = {}, labels = {}, format = formatKpi }) {
   const { hasRole } = useAuth();
   return (
     <div className="kpi-grid">
       {Object.entries(kpis).map(([k, v], i) => {
-        const label = titleCase(k);
+        const label = labels[k] ?? titleCase(k);            // bank cards are named by the server
         const link = cardLink(drilldown[k], v, label, hasRole);
         return <KpiCard key={k} name={k} index={i} label={label} value={format(v)} to={link?.to} ariaLabel={link?.ariaLabel} />;
       })}
@@ -44,10 +44,10 @@ function DashboardView({ endpoint, branch }) {
   });
   if (q.isLoading) return <KpiSkeleton />;
   if (q.error) return <ErrorBanner message={parseApiError(q.error).message} onRetry={q.refetch} />;
-  const { kpis, drilldown, ...sections } = q.data;
+  const { kpis, drilldown, labels, ...sections } = q.data;
   return (
     <>
-      <KpiGrid kpis={kpis} drilldown={drilldown} />
+      <KpiGrid kpis={kpis} drilldown={drilldown} labels={labels} />
       <div className="section-grid">
         {Object.entries(sections).map(([k, v]) => (
           <DashboardSection key={k} title={titleCase(k)} data={v} variant={variantFor(k)} />

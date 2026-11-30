@@ -67,8 +67,12 @@ const EXPECTED = {
     orders_to_invoice: ["/finance/orders", { status: "to_invoice" }],
     orders_to_invoice_value: ["/finance/orders", { status: "to_invoice" }],
     total_invoices: ["/finance/invoices", { status__in: "draft,issued,partially_paid,paid,overdue" }],
-    paid_invoices: ["/finance/invoices", { status: "paid" }],
-    partially_paid_invoices: ["/finance/invoices", { status: "partially_paid" }],
+    unpaid_invoices: ["/finance/invoices", { status__in: "issued,partially_paid,paid,overdue", payment_status: "unpaid" }],
+    unpaid_amount: ["/finance/invoices", { status__in: "issued,partially_paid,paid,overdue", payment_status: "unpaid" }],
+    partial_invoices: ["/finance/invoices", { status__in: "issued,partially_paid,paid,overdue", payment_status: "partial" }],
+    partial_balance: ["/finance/invoices", { status__in: "issued,partially_paid,paid,overdue", payment_status: "partial" }],
+    paid_invoices: ["/finance/invoices", { status__in: "issued,partially_paid,paid,overdue", payment_status: "paid" }],
+    paid_amount: ["/finance/invoices", { status__in: "issued,partially_paid,paid,overdue", payment_status: "paid" }],
     overdue_invoices: ["/finance/invoices", { status: "overdue" }],
     outstanding_balance: ["/finance/invoices", { status__in: "issued,partially_paid,overdue" }],
     overdue_balance: ["/finance/invoices", { status: "overdue" }],
@@ -128,15 +132,19 @@ describe("Dashboard cards link to the matching filtered list", () => {
     it(`${key}: every count and total card is a link to the right page and filters`, async () => {
       setup(key);
       await waitFor(() => expect(card(Object.keys(fixture.kpis)[0])).toBeInTheDocument());
+      const banks = Object.keys(fixture.kpis).filter((k) => k.startsWith("bank_"));
+      expect(banks.length > 0, "bank cards").toBe(key === "finance:finance");      // Finance role only, never employees
+      const withBanks = { ...expected, ...Object.fromEntries(banks.map((k) => [k, ["/finance/accounts", { id: fixture.drilldown[k].params.id }]])) };
+      banks.forEach((k) => expect(card(k)).toHaveTextContent(fixture.labels[k]));     // "My Bank", "Salaam Bank"
       Object.keys(fixture.kpis).forEach((kpi) => {
         const el = card(kpi);
-        if (!(kpi in expected)) {                                     // hours and leave balances: plain figures
+        if (!(kpi in withBanks)) {                                     // hours and leave balances: plain figures
           expect(el.tagName, kpi).toBe("DIV");
           return;
         }
         expect(el.tagName, kpi).toBe("A");
         const [path, query] = parse(el.getAttribute("href"));
-        const [wantPath, wantQuery] = expected[kpi];
+        const [wantPath, wantQuery] = withBanks[kpi];
         expect(path, kpi).toBe(wantPath);
         expect(routeExists(path), `${path} is a route`).toBe(true);
         expect(Object.keys(query).sort(), kpi).toEqual(Object.keys(wantQuery).sort());
