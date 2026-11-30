@@ -13,7 +13,7 @@ AUDITED = {
     "sales.Quote": "sales", "sales.Tax": "sales", "sales.SalesOrder": "sales",
     "projects.Project": "projects", "projects.ProjectMember": "projects", "projects.Task": "projects",
     "timesheets.Timesheet": "timesheets",
-    "finance.Invoice": "finance", "finance.Payment": "finance", "finance.FinanceOrder": "finance",
+    "finance.Invoice": "finance", "finance.Payment": "finance", "finance.FinanceOrder": "finance", "finance.BankAccount": "finance",
 }
 LOG_DELETE = {"accounts.UserRole", "accounts.UserBranch", "projects.ProjectMember", "crm.Activity"}
 

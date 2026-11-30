@@ -32,6 +32,7 @@ export default function InvoiceDetailPage() {
   if (invoice.error) return <ErrorBanner message={parseApiError(invoice.error).message} onRetry={invoice.refetch} />;
   const inv = invoice.data;
   const canWrite = hasRole("finance");
+  const canRecord = hasRole("finance", "finance_team");      // Finance employees record payments too (as Pending)
   const open = ["issued", "partially_paid", "overdue"].includes(inv.status);
   const money = (v) => formatMoney(v, inv.currency);
 
@@ -43,7 +44,7 @@ export default function InvoiceDetailPage() {
           <>
             <Link className="btn btn-ghost" to="/finance/invoices">Back</Link>
             {canWrite && inv.status === "draft" && <button className="btn btn-primary" onClick={() => setDialog("issue")}>Issue invoice</button>}
-            {canWrite && open && <button className="btn btn-primary" onClick={() => setDialog("pay")}>Record payment</button>}
+            {canRecord && open && <button className="btn btn-primary" onClick={() => setDialog("pay")}>Record payment</button>}
             {canWrite && (inv.status === "draft" || open) &&
               <button className="btn btn-danger" onClick={() => setDialog("cancel")}>Cancel invoice</button>}
           </>
@@ -90,7 +91,8 @@ export default function InvoiceDetailPage() {
               {payments.data.map((p) => (
                 <li key={p.id}>
                   <strong>{p.payment_number}</strong> <StatusBadge status={p.status} /> {formatMoney(p.amount, p.currency)}
-                  <small className="muted">{formatDate(p.payment_date)} · {p.method.replace("_", " ")} · ref {p.reference}</small>
+                  <small className="muted">{formatDate(p.payment_date)} · {p.method.replace("_", " ")} · ref {p.reference}
+                    {" · "}<span data-testid="payment-bank">{p.bank_account_name}</span></small>
                   {p.reject_reason && <small className="error-text">Rejected: {p.reject_reason}</small>}
                 </li>
               ))}

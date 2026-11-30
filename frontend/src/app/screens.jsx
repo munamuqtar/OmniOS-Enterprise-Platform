@@ -15,6 +15,8 @@ import InvoicesPage from "../pages/finance/InvoicesPage";
 import InvoiceFormPage from "../pages/finance/InvoiceFormPage";
 import InvoiceDetailPage from "../pages/finance/InvoiceDetailPage";
 import PaymentsPage from "../pages/finance/PaymentsPage";
+import AccountsPage from "../pages/finance/AccountsPage";
+import AccountDetailPage from "../pages/finance/AccountDetailPage";
 import EmployeesPage from "../pages/hr/EmployeesPage";
 import EmployeeDetailPage from "../pages/hr/EmployeeDetailPage";
 import RecruitmentPage from "../pages/hr/RecruitmentPage";
@@ -81,9 +83,10 @@ export const SCREENS = [
   { label: "Tasks", path: "/tasks", group: "Projects", roles: ["project_manager", "sales", "employee"], navRoles: ["project_manager"], element: <TasksPage /> },
   { label: "Timesheets", path: "/timesheets", group: "Projects", roles: ["employee", "project_manager", "hr", "finance"], navRoles: ["project_manager"], element: <TimesheetsPage /> },
 
-  { label: "Orders", path: "/finance/orders", group: "Finance", roles: ["finance", "finance_team"], element: <FinanceOrdersPage /> },
+  { label: "Accounts", path: "/finance/accounts", group: "Finance", roles: ["finance"], element: <AccountsPage /> },     // Super Admin and Finance role
   { label: "Invoices", path: "/finance/invoices", group: "Finance", roles: ["finance", "finance_team", "sales_manager", "project_manager"], navRoles: ["finance", "finance_team"], element: <InvoicesPage /> },
   { label: "Payments", path: "/finance/payments", group: "Finance", roles: ["finance", "finance_team"], element: <PaymentsPage /> },
+  { label: "Orders", path: "/finance/orders", group: "Finance", roles: ["finance", "finance_team"], element: <FinanceOrdersPage /> },
   { label: "Expenses", path: "/finance/expenses", group: "Finance", roles: ["finance"], element: <ExpensesPage mode="finance" /> },
   { label: "Payroll", path: "/finance/payroll", group: "Finance", roles: ["finance"], element: <PayrollPage mode="finance" /> },
 
@@ -106,6 +109,7 @@ export const EXTRA_ROUTES = [
   { path: "/sales/quotations/:id", roles: ["sales", "finance"], element: <QuoteDetailPage /> },
   { path: "/projects/:id", roles: ["project_manager", "sales", "finance", "employee"], element: <ProjectDetailPage /> },
   { path: "/finance/invoices/new", roles: ["finance"], element: <InvoiceFormPage /> },
+  { path: "/finance/accounts/:id", roles: ["finance"], element: <AccountDetailPage /> },
   { path: "/finance/invoices/:id", roles: ["finance", "finance_team", "sales_manager", "project_manager"], element: <InvoiceDetailPage /> },
   { path: "/hr/employees/:id", roles: null, element: <EmployeeDetailPage /> },
   { path: "/hr/recruitment/applications/:id", roles: ["hr"], element: <ApplicationDetailPage /> },

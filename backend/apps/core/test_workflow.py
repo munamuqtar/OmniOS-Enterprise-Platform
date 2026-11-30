@@ -4,6 +4,7 @@ from django.test import TestCase
 from apps.audit.models import AuditLog
 from apps.branches.models import Branch
 from apps.core.testing import make_user, api_client
+from apps.finance.models import BankAccount, Invoice
 from apps.hr.models import Employee
 from apps.notifications.models import Notification
 from apps.organizations.models import Organization
@@ -24,6 +25,12 @@ def wrapped(res, code=200):        # action responses: {"success", "message", "d
 
 def kinds(user):
     return set(Notification.objects.filter(recipient=user).values_list("kind", flat=True))
+
+
+def bank_for(invoice_id):
+    """A bank account in the invoice's branch and currency (payments must name one)."""
+    inv = Invoice.objects.get(pk=invoice_id)
+    return str(BankAccount.objects.get_or_create(branch=inv.branch, name="My Bank", defaults={"currency": inv.currency})[0].id)
 
 class WorkflowTests(TestCase):
     def setUp(self):
@@ -107,10 +114,11 @@ class WorkflowTests(TestCase):
         self.assertEqual(wrapped(f.post(f"/api/v1/invoices/{iid}/issue/"))["status"], "issued")
 
         # 8. Payments recorded and reconciled
-        pay1 = wrapped(f.post("/api/v1/payments/", {"invoice": iid, "amount": "400", "method": "bank_transfer",
+        bank = bank_for(iid)
+        pay1 = wrapped(f.post("/api/v1/payments/", {"invoice": iid, "amount": "400", "method": "bank_transfer", "bank_account": bank,
                         "reference": "BT-1", "payment_date": TODAY_ISO}, format="json"), 201)
         self.assertEqual(plain(f.get(f"/api/v1/invoices/{iid}/"))["status"], "partially_paid")
-        pay2 = wrapped(f.post("/api/v1/payments/", {"invoice": iid, "amount": "480", "method": "bank_transfer",
+        pay2 = wrapped(f.post("/api/v1/payments/", {"invoice": iid, "amount": "480", "method": "bank_transfer", "bank_account": bank,
                         "reference": "BT-2", "payment_date": TODAY_ISO}, format="json"), 201)
         for pay in (pay1, pay2):
             wrapped(f.post(f"/api/v1/payments/{pay['id']}/reconcile/"))
@@ -199,6 +207,7 @@ class WorkflowTests(TestCase):
         self.assertEqual(f.post(f"/api/v1/finance-orders/{fo[0]['id']}/create-invoice/").status_code, 400)  # only once
         wrapped(f.post(f"/api/v1/invoices/{inv['id']}/issue/"))
         pay = wrapped(f.post("/api/v1/payments/", {"invoice": inv["id"], "amount": "1550", "method": "bank_transfer",
+                      "bank_account": bank_for(inv["id"]),
                       "reference": "BT-77", "payment_date": TODAY_ISO}, format="json"), 201)
         wrapped(f.post(f"/api/v1/payments/{pay['id']}/reconcile/"))
         final = plain(f.get(f"/api/v1/invoices/{inv['id']}/"))

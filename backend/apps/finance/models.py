@@ -5,6 +5,25 @@ from apps.organizations.models import TimeStampedModel
 
 ZERO = Decimal("0")
 
+class BankAccount(TimeStampedModel):
+    """Where a branch receives money ("My Bank", "Salaam Bank"). The balance is never stored: it is the opening
+    balance plus the confirmed and reconciled payments into this account (see services.bank_balances)."""
+    name = models.CharField(max_length=100)
+    account_number = models.CharField(max_length=50, blank=True)
+    currency = models.CharField(max_length=3)
+    branch = models.ForeignKey("branches.Branch", on_delete=models.PROTECT, related_name="bank_accounts")
+    opening_balance = models.DecimalField(max_digits=14, decimal_places=2, default=ZERO)
+    active = models.BooleanField(default=True)
+    created_by = models.ForeignKey("accounts.User", null=True, on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        ordering = ["branch__name", "name"]
+        constraints = [models.UniqueConstraint(fields=["branch", "name"], name="uniq_bank_account_name_per_branch")]
+
+    def __str__(self):
+        return f"{self.name} ({self.currency})"
+
+
 class FinanceOrder(TimeStampedModel):
     """Finance's copy of a confirmed sales order: what is waiting to be invoiced. Lines are the sales order's."""
     class Status(models.TextChoices):
@@ -106,6 +125,7 @@ class Payment(TimeStampedModel):
     payment_number = models.CharField(max_length=30, unique=True, editable=False)
     invoice = models.ForeignKey(Invoice, on_delete=models.PROTECT, related_name="payments")
     client = models.ForeignKey("crm.Client", on_delete=models.PROTECT, related_name="payments")
+    bank_account = models.ForeignKey(BankAccount, on_delete=models.PROTECT, related_name="payments")
     amount = models.DecimalField(max_digits=14, decimal_places=2)
     method = models.CharField(max_length=14, choices=Method.choices)
     reference = models.CharField(max_length=100)

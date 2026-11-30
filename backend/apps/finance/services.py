@@ -2,12 +2,13 @@ import datetime
 from collections import defaultdict
 from decimal import Decimal
 from django.db import transaction
-from django.db.models import Sum
+from django.db.models import DecimalField, ExpressionWrapper, F, Q, Sum, Value
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 from apps.core.money import money, line_tax, taxed_totals
 from apps.timesheets.models import Timesheet
-from .models import FinanceOrder, Invoice, InvoiceItem, InvoiceStatusHistory, Payment
+from .models import BankAccount, FinanceOrder, Invoice, InvoiceItem, InvoiceStatusHistory, Payment
 from apps.notifications import events      
 
 ZERO = Decimal("0")
@@ -191,12 +192,50 @@ def mark_overdue():
         _set_status(inv, "overdue", None, "Past due date")
         inv.save()
 
+# ---------- bank accounts ----------
+
+def with_balance(accounts):
+    """Annotates received (confirmed and reconciled payments into the account) and balance (opening + received).
+    Pending and rejected payments never count. Nothing is stored: it is always computed from the payments."""
+    money_field = DecimalField(max_digits=16, decimal_places=2)
+    return accounts.annotate(
+        received=Coalesce(Sum("payments__amount", filter=Q(payments__status__in=COUNTED)), Value(ZERO),
+                          output_field=money_field),
+    ).annotate(balance=ExpressionWrapper(F("opening_balance") + F("received"), output_field=money_field))
+
+
+def _check_bank(bank, inv):
+    """The money goes into an active account of the invoice's branch, in the invoice's currency (no conversion)."""
+    if bank is None:
+        raise ValidationError({"bank_account": ["Choose the bank account that received the money."]})
+    errors = []
+    if not bank.active:
+        errors.append("This bank account is inactive.")
+    if bank.branch_id != inv.branch_id:
+        errors.append("The bank account must belong to the invoice's branch.")
+    if bank.currency != inv.currency:
+        errors.append(f"The bank account is in {bank.currency} but the invoice is in {inv.currency}. "
+                      "Pick an account in the invoice's currency.")
+    if errors:
+        raise ValidationError({"bank_account": errors})
+
+
 # ---------- payments ----------
 
-def _check_capacity(inv, amount, user, allow_overpayment):
-    if amount > inv.balance and not (user.is_super_admin and allow_overpayment):
+def _pending_total(inv, exclude=None):
+    qs = inv.payments.filter(status="pending")
+    if exclude is not None:
+        qs = qs.exclude(pk=exclude.pk)
+    return qs.aggregate(s=Sum("amount"))["s"] or ZERO
+
+
+def _check_capacity(inv, amount, pending=ZERO):
+    """Never more than the outstanding balance, counting payments that are still waiting for confirmation."""
+    room = money(inv.balance - pending)
+    if amount > room:
+        detail = f" ({pending} more is already recorded and waiting for confirmation)" if pending else ""
         raise ValidationError({"amount": [
-            f"Amount exceeds the outstanding balance ({inv.balance}). Only a Super Admin can authorize an overpayment."]})
+            f"Amount exceeds the outstanding balance of {room} {inv.currency}{detail}. Overpayments are not allowed."]})
 
 def _lock_payable(invoice):
     inv = Invoice.objects.select_for_update().get(pk=invoice.pk)
@@ -205,14 +244,16 @@ def _lock_payable(invoice):
     return inv
 
 @transaction.atomic
-def record_payment(user, invoice, amount, method, reference, payment_date,
-                   notes="", initial_status="confirmed", allow_overpayment=False):
+def record_payment(user, invoice, amount, method, reference, payment_date, bank_account=None,
+                   notes="", initial_status="confirmed"):
     inv = _lock_payable(invoice)
+    _check_bank(bank_account, inv)
     if Payment.objects.filter(invoice=inv, reference__iexact=reference).exclude(status="rejected").exists():
         raise ValidationError({"reference": ["This reference was already recorded on this invoice."]})
-    _check_capacity(inv, amount, user, allow_overpayment)
+    _check_capacity(inv, amount, _pending_total(inv))
     payment = Payment.objects.create(
         payment_number=_next_number(Payment, "payment_number", "PAY"), invoice=inv, client=inv.client,
+        bank_account=bank_account,
         amount=money(amount), method=method, reference=reference, payment_date=payment_date,
         status=initial_status, notes=notes, recorded_by=user)
     if initial_status == "confirmed":
@@ -221,12 +262,12 @@ def record_payment(user, invoice, amount, method, reference, payment_date,
     return payment
 
 @transaction.atomic
-def confirm_payment(payment, user, allow_overpayment=False):
+def confirm_payment(payment, user):
     payment = Payment.objects.select_for_update().get(pk=payment.pk)
     if payment.status != "pending":
         raise ValidationError({"status": ["Only pending payments can be confirmed."]})
     inv = _lock_payable(payment.invoice)
-    _check_capacity(inv, payment.amount, user, allow_overpayment)
+    _check_capacity(inv, payment.amount)
     payment.status = "confirmed"
     payment.save()
     recalc_invoice(inv, user, f"Payment {payment.payment_number} confirmed")

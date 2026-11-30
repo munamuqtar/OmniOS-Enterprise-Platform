@@ -43,9 +43,9 @@ describe("role-based navigation", () => {
     ["My attendance", "My time off", "My expenses", "My payslips"].forEach((n) => expect(shows(n)).toBe(true));
     ["My tasks", "My timesheets", "Invoices", "Projects", "Employees", "Taxes"].forEach((n) => expect(shows(n)).toBe(false));
   });
-  it("shows a Finance employee the finance screens (read only) and no CRM", () => {
+  it("shows a Finance employee invoices, payments and orders, but no Accounts and no CRM", () => {
     renderFor(["employee"], "/", "finance");
-    expect(linksIn("Finance")).toEqual(["Orders", "Invoices", "Payments"]);       // not Expenses or Payroll
+    expect(linksIn("Finance")).toEqual(["Invoices", "Payments", "Orders"]);       // no Accounts, Expenses or Payroll
     ["Leads", "Quotations", "My tasks", "Projects"].forEach((n) => expect(shows(n)).toBe(false));
     expect(shows("My payslips")).toBe(true);
   });
@@ -61,7 +61,7 @@ describe("role-based navigation", () => {
   });
   it("shows finance orders to invoice, invoices and payments", () => {
     renderFor(["finance"]);
-    expect(linksIn("Finance")).toEqual(["Orders", "Invoices", "Payments", "Expenses", "Payroll"]);
+    expect(linksIn("Finance")).toEqual(["Accounts", "Invoices", "Payments", "Orders", "Expenses", "Payroll"]);
     ["Leads", "Recruitment", "Users", "Quotations", "Customers", "Projects"].forEach((n) => expect(shows(n)).toBe(false));
   });
   it("shows a project manager the hand-over list", () => {

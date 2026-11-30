@@ -47,6 +47,8 @@ READ = {
     V + "timesheets/": {"super_admin", "hr", "finance", "project_manager", "employee", "sales", "project_employee", "finance_employee"},
     V + "invoices/": {"super_admin", "finance", "sales_manager", "project_manager", "finance_employee"},
     V + "payments/": {"super_admin", "finance", "finance_employee"},
+    V + "bank-accounts/": {"super_admin", "finance"},                 # balances: never Finance employees
+    V + "bank-accounts/selector/": {"super_admin", "finance", "finance_employee"},
     V + "audit-logs/": {"super_admin", "hr", "finance", "project_manager"},
     V + "notifications/": ALL,
     V + "auth/me/": ALL,
@@ -82,7 +84,8 @@ WRITE = {
     V + "tasks/": {"super_admin", "project_manager"},
     V + "timesheets/": {"super_admin", "employee", "project_manager", "sales", "project_employee", "finance_employee"},
     V + "invoices/": {"super_admin", "finance"},
-    V + "payments/": {"super_admin", "finance"},
+    V + "payments/": {"super_admin", "finance", "finance_employee"},   # employees: recorded as Pending
+    V + "bank-accounts/": ADMIN,
 }
 
 class PermissionMatrixTests(TestCase):

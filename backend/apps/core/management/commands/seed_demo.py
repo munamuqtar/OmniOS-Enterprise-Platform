@@ -11,7 +11,7 @@ from apps.branches.models import Branch
 from apps.crm import services as crm
 from apps.crm.models import Activity, Lead, Opportunity
 from apps.finance import services as fin
-from apps.finance.models import FinanceOrder
+from apps.finance.models import BankAccount, FinanceOrder
 from apps.core.money import money
 from apps.hr import services as hrs
 from apps.hr.models import Attendance, Department, Employee, Expense
@@ -264,13 +264,24 @@ class Command(BaseCommand):
             tsv.approve(ts, pm)
         tsv.submit(sheets[5], employee)           # waiting for review; sheets[6] stays a draft
 
-        # ---- Finance: the timesheet path and the order path ----
+        # ---- Finance: bank accounts, then the timesheet path and the order path ----
+        banks = {}
+        openings = {"Mogadishu": ("12500.00", "4800.00"), "Hargeisa": ("3200.00", "1500.00"), "Nairobi": ("2100.00", "900.00")}
+        for branch in Branch.objects.all():
+            my_bank, salaam = openings.get(branch.name, ("1000.00", "500.00"))
+            for name, number, opening in (("My Bank", f"MB-{branch.branch_code}-0001", my_bank),
+                                          ("Salaam Bank", f"SB-{branch.branch_code}-0001", salaam)):
+                banks[(branch.name, name)] = BankAccount.objects.create(
+                    name=name, account_number=number, currency="USD", branch=branch,
+                    opening_balance=D(opening), created_by=admin)
+        mog_bank, mog_salaam = banks[("Mogadishu", "My Bank")], banks[("Mogadishu", "Salaam Bank")]
         inv1 = fin.create_invoice(finance, [sheets[0].id, sheets[1].id, sheets[2].id], D("60.00"), project=project,
                                   due_date=d(20), currency="USD", tax_rate=D("5"), notes="Extra hours, phase 1")
         fin.issue(inv1, finance)
-        paid = fin.record_payment(finance, inv1, D("400"), "bank_transfer", "BT-1001", d(-1))
+        paid = fin.record_payment(finance, inv1, D("400"), "bank_transfer", "BT-1001", d(-1), bank_account=mog_bank)
         fin.reconcile_payment(paid, finance)
-        fin.record_payment(finance, inv1, D("100"), "mobile_money", "MM-77", d(0), initial_status="pending")
+        fin.record_payment(finance, inv1, D("100"), "mobile_money", "MM-77", d(0), bank_account=mog_salaam,
+                           initial_status="pending")
         inv2 = fin.create_invoice(finance, [sheets[3].id, sheets[4].id], D("60.00"), project=project,
                                   issue_date=d(-45), due_date=d(-15), currency="USD", notes="Overdue example")
         fin.issue(inv2, finance)
@@ -279,7 +290,7 @@ class Command(BaseCommand):
         portal_fo = FinanceOrder.objects.get(sales_order__quote=portal)
         inv3 = fin.create_invoice_from_order(portal_fo, finance, due_date=d(25), notes="Customer portal, as ordered")
         fin.issue(inv3, finance)
-        p3 = fin.record_payment(finance, inv3, D("2000"), "bank_transfer", "BT-2040", d(-2))
+        p3 = fin.record_payment(finance, inv3, D("2000"), "bank_transfer", "BT-2040", d(-2), bank_account=mog_salaam)
         fin.reconcile_payment(p3, finance)
 
         self.project = project

@@ -5,7 +5,7 @@ from rest_framework.test import APIClient
 from apps.branches.models import Branch
 from apps.core.testing import make_user, api_client
 from apps.crm.models import Client, Lead, Opportunity
-from apps.finance.models import Invoice, Payment
+from apps.finance.models import BankAccount, Invoice, Payment
 from apps.hr.models import Employee
 from apps.organizations.models import Organization
 from apps.projects.models import Project, Task
@@ -67,6 +67,7 @@ class DashboardTests(TestCase):
                                       due_date=TODAY, total=Decimal("50"), amount_paid=Decimal("50"),
                                       balance=Decimal("0"), status="paid")
         Payment.objects.create(payment_number="PAY-1", invoice=paid, client=client_a, amount=Decimal("50"),
+                               bank_account=BankAccount.objects.create(name="My Bank", currency="USD", branch=self.a),
                                method="cash", reference="R1", payment_date=TODAY, status="confirmed")
 
     def test_executive_dashboard_reflects_live_data(self):
