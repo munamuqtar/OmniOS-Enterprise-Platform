@@ -7,7 +7,7 @@ import { AuthContext, makeHasRole } from "../../app/providers/auth-context";
 import { canOpen } from "../../app/screens";
 import { api } from "../../services/api/client";
 import AccountsPage from "./AccountsPage";
-import RecordPaymentDialog from "./RecordPaymentDialog";
+import RegisterPaymentDialog from "./RegisterPaymentDialog";
 import InvoiceDetailPage from "./InvoiceDetailPage";
 
 vi.mock("../../services/api/client", () => ({ api: { get: vi.fn(), post: vi.fn(), put: vi.fn() }, unwrap: (res) => res.data }));
@@ -99,39 +99,37 @@ describe("The bank selector in the payment form", () => {
   });
 
   async function fill(dlg) {
-    await userEvent.type(dlg.getByLabelText(/^Transaction reference/), "BT-9");
+    await userEvent.type(dlg.getByLabelText(/^Reference/), "BT-9");
   }
 
-  it("a Finance employee picks the bank (no balances), it is required, and the payment is sent as Pending", async () => {
-    wrap(<RecordPaymentDialog invoice={INVOICE} onClose={() => {}} />, "clerk");
+  it("a Finance employee picks the bank (no balances); it is required", async () => {
+    wrap(<RegisterPaymentDialog invoice={INVOICE} onClose={() => {}} />, "clerk");
     const dlg = within(screen.getByRole("dialog"));
     await waitFor(() => expect(api.get).toHaveBeenCalledWith("/bank-accounts/selector/", { params: { branch: "b1", currency: "USD" } }));
     const select = dlg.getByLabelText(/^Bank account/);
     await waitFor(() => expect([...select.options].map((o) => o.textContent)).toEqual(["— choose the bank —", "My Bank", "Salaam Bank"]));
     expect(dlg.queryByText(/12,500|balance/i, { selector: "option" })).toBeNull();
-    expect(dlg.queryByLabelText(/^Status/)).toBeNull();
-    expect(dlg.getByRole("note")).toHaveTextContent("Recorded as Pending");
+    expect(dlg.queryByLabelText(/^Status/)).toBeNull();                  // registered payments are confirmed at once
     await fill(dlg);
-    await userEvent.click(screen.getByRole("button", { name: "Record payment" }));
+    await userEvent.click(screen.getByRole("button", { name: "Register payment" }));
     expect(await dlg.findByText("Choose the bank account that received the money.")).toBeInTheDocument();
     expect(api.post).not.toHaveBeenCalled();
     await userEvent.selectOptions(select, "k2");
-    await userEvent.click(screen.getByRole("button", { name: "Record payment" }));
-    await waitFor(() => expect(api.post).toHaveBeenCalledWith("/payments/", expect.objectContaining(
-      { invoice: "i1", bank_account: "k2", initial_status: "pending", amount: "500.00" })));
+    await userEvent.click(screen.getByRole("button", { name: "Register payment" }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith("/invoices/i1/register-payment/", expect.objectContaining(
+      { bank_account: "k2", amount: "500.00", idempotency_key: expect.any(String) })));
   });
 
-  it("the Finance manager also chooses whether it counts now, and overpaying is stopped before sending", async () => {
-    wrap(<RecordPaymentDialog invoice={INVOICE} onClose={() => {}} />, "finance");
+  it("overpaying is stopped before sending", async () => {
+    wrap(<RegisterPaymentDialog invoice={INVOICE} onClose={() => {}} />, "finance");
     const dlg = within(screen.getByRole("dialog"));
-    expect(dlg.getByLabelText(/^Status/)).toHaveValue("confirmed");
     expect(dlg.queryByText(/Authorize an overpayment/)).toBeNull();
     await waitFor(() => expect(dlg.getByLabelText(/^Bank account/).options.length).toBe(3));
     await userEvent.selectOptions(dlg.getByLabelText(/^Bank account/), "k1");
     await fill(dlg);
     await userEvent.clear(dlg.getByLabelText(/^Amount/));
     await userEvent.type(dlg.getByLabelText(/^Amount/), "500.01");
-    await userEvent.click(screen.getByRole("button", { name: "Record payment" }));
+    await userEvent.click(screen.getByRole("button", { name: "Register payment" }));
     expect(await dlg.findByText(/Overpayments are not allowed/)).toBeInTheDocument();
     expect(api.post).not.toHaveBeenCalled();
   });
@@ -139,12 +137,12 @@ describe("The bank selector in the payment form", () => {
   it("server errors on the bank appear on the bank field", async () => {
     api.post.mockRejectedValue({ response: { status: 400, data: { message: "Validation failed",
       errors: { bank_account: ["The bank account is in KES but the invoice is in USD. Pick an account in the invoice's currency."] } } } });
-    wrap(<RecordPaymentDialog invoice={INVOICE} onClose={() => {}} />, "finance");
+    wrap(<RegisterPaymentDialog invoice={INVOICE} onClose={() => {}} />, "finance");
     const dlg = within(screen.getByRole("dialog"));
     await waitFor(() => expect(dlg.getByLabelText(/^Bank account/).options.length).toBe(3));
     await userEvent.selectOptions(dlg.getByLabelText(/^Bank account/), "k1");
     await fill(dlg);
-    await userEvent.click(screen.getByRole("button", { name: "Record payment" }));
+    await userEvent.click(screen.getByRole("button", { name: "Register payment" }));
     expect(await dlg.findAllByText(/The bank account is in KES/)).not.toHaveLength(0);
   });
 
@@ -155,7 +153,7 @@ describe("The bank selector in the payment form", () => {
         : [] }));
     wrap(<InvoiceDetailPage />, "clerk", "/finance/invoices/i1");
     expect(await screen.findByTestId("payment-bank")).toHaveTextContent("Salaam Bank");
-    expect(screen.getByRole("button", { name: "Record payment" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Register payment" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Cancel invoice" })).toBeNull();
   });
 });

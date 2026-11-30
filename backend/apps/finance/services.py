@@ -266,21 +266,50 @@ def _lock_payable(invoice):
 
 @transaction.atomic
 def record_payment(user, invoice, amount, method, reference, payment_date, bank_account=None,
-                   notes="", initial_status="confirmed"):
+                   notes="", initial_status="confirmed", idempotency_key=None):
     inv = _lock_payable(invoice)
     _check_bank(bank_account, inv)
-    if Payment.objects.filter(invoice=inv, reference__iexact=reference).exclude(status="rejected").exists():
+    reference = (reference or "").strip()
+    if reference and Payment.objects.filter(invoice=inv, reference__iexact=reference).exclude(status="rejected").exists():
         raise ValidationError({"reference": ["This reference was already recorded on this invoice."]})
     _check_capacity(inv, amount, _pending_total(inv))
     payment = Payment.objects.create(
         payment_number=_next_number(Payment, "payment_number", "PAY"), invoice=inv, client=inv.client,
         bank_account=bank_account,
         amount=money(amount), method=method, reference=reference, payment_date=payment_date,
-        status=initial_status, notes=notes, recorded_by=user)
+        status=initial_status, notes=notes, recorded_by=user, idempotency_key=idempotency_key or None)
     if initial_status == "confirmed":
         recalc_invoice(inv, user, f"Payment {payment.payment_number} recorded")
     events.payment_recorded(payment, user)
     return payment
+
+ALREADY_PAID = "This invoice is already paid."
+ALREADY_REGISTERED = "This payment was already registered (the request was sent twice)."
+
+
+@transaction.atomic
+def register_payment(user, invoice, amount, method, payment_date, bank_account=None, reference="", notes="",
+                     idempotency_key=None):
+    """"Register payment" on an invoice: record the payment and confirm it in one transaction, so the invoice is at
+    once Partial or Paid. The invoice row is locked first, so two clicks or a resent request are handled one after
+    the other: the second finds its key (or a paid invoice) and records nothing."""
+    inv = Invoice.objects.select_for_update().get(pk=invoice.pk)
+    if idempotency_key and Payment.objects.filter(idempotency_key=idempotency_key).exists():
+        raise ValidationError({"payment": [ALREADY_REGISTERED]})
+    if inv.status == "paid" or (inv.status in PAYABLE and inv.balance <= 0):
+        raise ValidationError({"amount": [ALREADY_PAID]})
+    if amount is None or amount <= 0:
+        raise ValidationError({"amount": ["Amount must be greater than zero."]})
+    payment = record_payment(user, inv, amount, method, reference, payment_date, bank_account=bank_account,
+                             notes=notes, initial_status="confirmed", idempotency_key=idempotency_key)
+    inv.refresh_from_db()
+    return payment, inv
+
+
+def payment_message(inv):
+    """The success message: "Paid in full" or "Partial: 500.00 USD remaining"."""
+    return "Paid in full" if payment_status(inv) == "paid" else f"Partial: {inv.balance} {inv.currency} remaining"
+
 
 @transaction.atomic
 def confirm_payment(payment, user):

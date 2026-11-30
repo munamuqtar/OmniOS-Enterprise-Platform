@@ -1,3 +1,4 @@
+import datetime
 import uuid
 import django_filters
 from decimal import Decimal
@@ -13,7 +14,7 @@ from apps.timesheets.models import Timesheet
 from .models import BankAccount, FinanceOrder, Invoice, Payment
 from .serializers import (InvoiceSerializer, CancelSerializer, InvoiceHistorySerializer, PaymentSerializer,
                           FinanceOrderSerializer, InvoiceFromOrderSerializer, BankAccountSerializer,
-                          BankOptionSerializer)
+                          BankOptionSerializer, RegisterPaymentSerializer)
 from . import services
 
 def is_finance(u):
@@ -114,6 +115,24 @@ class InvoiceViewSet(ListTotalsMixin, BranchScopedMixin, viewsets.ModelViewSet):
     @action(detail=True, methods=["get"])
     def history(self, request, pk=None):
         return ok(InvoiceHistorySerializer(self.get_object().history.all(), many=True).data)
+
+    @action(detail=True, methods=["post"], url_path="register-payment", permission_classes=[FinanceOrTeam])
+    def register_payment(self, request, pk=None):
+        """Register a payment on an Unpaid or Partial invoice: recorded and confirmed at once. Finance, the Super Admin
+        and Finance-department employees (who may record payments); other roles 403, other branches 404."""
+        invoice = self.get_object()
+        s = RegisterPaymentSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        d = s.validated_data
+        payment, inv = services.register_payment(
+            request.user, invoice, d["amount"], d["method"], d.get("payment_date") or datetime.date.today(),
+            bank_account=d["bank_account"], reference=d.get("reference", ""), notes=d.get("notes", ""),
+            idempotency_key=d.get("idempotency_key") or None)
+        inv = self.get_queryset().get(pk=inv.pk)
+        message = services.payment_message(inv)
+        return ok({"invoice": InvoiceSerializer(inv, context={"request": request}).data,
+                   "payment": PaymentSerializer(payment, context={"request": request}).data, "message": message},
+                  message, status=201)
 
     @action(detail=True, methods=["get"])
     def payments(self, request, pk=None):

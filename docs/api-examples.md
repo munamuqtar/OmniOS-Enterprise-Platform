@@ -91,6 +91,9 @@ curl -sk "$API/payments/" -H "$(H $FIN)" -H 'Content-Type: application/json' -d 
   "bank_account": "'$BANK'"}'
 curl -sk -X POST "$API/payments/$PAYMENT/reconcile/" -H "$(H $FIN)"
 curl -sk "$API/invoices/?payment_status=paid" -H "$(H $FIN)"                 # unpaid | partial | paid
+curl -sk "$API/invoices/$INVOICE/register-payment/" -H "$(H $FIN)" -H 'Content-Type: application/json' -d '{
+  "amount": "500.00", "method": "cash", "bank_account": "'$BANK'", "idempotency_key": "one-key-per-dialog"}'
+# -> {"invoice": {..."payment_status": "partial"...}, "payment": {..."status": "confirmed"...}, "message": "Partial: 1050.00 USD remaining"}
 curl -sk "$API/bank-accounts/" -H "$(H $FIN)"                                  # balances: Finance role and Super Admin only
 curl -sk "$API/bank-accounts/$BANK/transactions/" -H "$(H $FIN)"
 # Only a Super Admin creates or changes bank accounts (Finance gets 403):

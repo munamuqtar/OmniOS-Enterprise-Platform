@@ -154,7 +154,8 @@ class FinanceTests(TestCase):
     def test_payment_validation(self):
         iid = self.make_invoice()
         self.assertEqual(self.pay(iid, 0).status_code, 400)
-        self.assertEqual(self.pay(iid, 10, reference="").status_code, 400)
+        self.assertEqual(self.pay(iid, 10, reference="").status_code, 201)          # the reference is optional
+        self.assertEqual(self.pay(iid, 10, reference="").status_code, 201)          # and blank ones never clash
         self.assertEqual(self.pay(iid, 10, payment_date=days(1).isoformat()).status_code, 400)
         self.assertEqual(self.pay(iid, 10, reference="DUP1").status_code, 201)
         self.assertEqual(self.pay(iid, 10, reference="DUP1").status_code, 400)

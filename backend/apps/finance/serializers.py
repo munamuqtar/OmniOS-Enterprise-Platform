@@ -105,9 +105,7 @@ class PaymentSerializer(serializers.ModelSerializer):
         return v
 
     def validate_reference(self, v):
-        if not v.strip():
-            raise serializers.ValidationError("A transaction reference is required.")
-        return v.strip()
+        return (v or "").strip()                     # optional
 
     def validate_payment_date(self, v):
         if v > datetime.date.today():
@@ -125,6 +123,30 @@ class PaymentSerializer(serializers.ModelSerializer):
         if not user.is_super_admin and bank.branch_id not in user.branch_ids():
             raise serializers.ValidationError("The bank account must belong to the invoice's branch.")
         return bank
+
+
+class RegisterPaymentSerializer(serializers.Serializer):
+    """The "Register payment" dialog. The bank account is required (accounts exist); the service checks it."""
+    amount = serializers.DecimalField(max_digits=14, decimal_places=2, error_messages={
+        "required": "Enter the amount.", "invalid": "Enter an amount."})
+    payment_date = serializers.DateField(required=False)
+    method = serializers.ChoiceField(choices=Payment.Method.choices, error_messages={"invalid_choice": "Pick a payment method."})
+    reference = serializers.CharField(required=False, allow_blank=True, default="", max_length=100)
+    notes = serializers.CharField(required=False, allow_blank=True, default="")
+    bank_account = serializers.PrimaryKeyRelatedField(queryset=BankAccount.objects.all(), error_messages={
+        "required": "Choose the bank account that received the money.", "null": "Choose the bank account that received the money.",
+        "does_not_exist": "This bank account does not exist."})
+    idempotency_key = serializers.CharField(required=False, allow_blank=True, max_length=64)
+
+    def validate_amount(self, v):
+        if v <= 0:
+            raise serializers.ValidationError("Amount must be greater than zero.")
+        return v
+
+    def validate_payment_date(self, v):
+        if v > datetime.date.today():
+            raise serializers.ValidationError("Payment date cannot be in the future.")
+        return v
 
 
 class BankAccountSerializer(serializers.ModelSerializer):

@@ -128,7 +128,7 @@ class Payment(TimeStampedModel):
     bank_account = models.ForeignKey(BankAccount, on_delete=models.PROTECT, related_name="payments")
     amount = models.DecimalField(max_digits=14, decimal_places=2)
     method = models.CharField(max_length=14, choices=Method.choices)
-    reference = models.CharField(max_length=100)
+    reference = models.CharField(max_length=100, blank=True)
     payment_date = models.DateField()
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.CONFIRMED)
     notes = models.TextField(blank=True)
@@ -137,9 +137,11 @@ class Payment(TimeStampedModel):
     reconciled_by = models.ForeignKey("accounts.User", null=True, blank=True,
                                       on_delete=models.SET_NULL, related_name="+")
     reconciled_at = models.DateTimeField(null=True, blank=True)
+    # One "Register payment" dialog = one key: a double click or a resent request finds it and records nothing.
+    idempotency_key = models.CharField(max_length=64, null=True, blank=True, unique=True)
 
     class Meta:
         indexes = [models.Index(fields=["invoice", "status"])]
         constraints = [models.UniqueConstraint(
-            fields=["invoice", "reference"], condition=~models.Q(status="rejected"),
+            fields=["invoice", "reference"], condition=~models.Q(status="rejected") & ~models.Q(reference=""),
             name="uniq_active_payment_reference")]

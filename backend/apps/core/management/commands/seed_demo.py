@@ -313,6 +313,11 @@ class Command(BaseCommand):
         # inv3 (the order path) Paid: the rest of its balance arrives in My Bank.
         inv3.refresh_from_db()
         fin.record_payment(finance, inv3, inv3.balance, "mobile_money", "MM-2041", d(-1), bank_account=mog_bank)
+        # Hargeisa: the confirmed billing-integration order is invoiced and issued, not paid yet (Unpaid, not overdue)
+        hga_fo = FinanceOrder.objects.get(sales_order__quote=hq)
+        inv4 = fin.create_invoice_from_order(hga_fo, self.users["finance_hargeisa"], due_date=d(30),
+                                             notes="Billing integration, as ordered")
+        fin.issue(inv4, self.users["finance_hargeisa"])
 
         self.project = project
         self.after_phase_a(locals())

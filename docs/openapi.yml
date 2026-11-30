@@ -2365,6 +2365,43 @@ paths:
               schema:
                 $ref: '#/components/schemas/Invoice'
           description: ''
+  /api/v1/invoices/{id}/register-payment/:
+    post:
+      operationId: invoices_register_payment_create
+      description: |-
+        Register a payment on an Unpaid or Partial invoice: recorded and confirmed at once. Finance, the Super Admin
+        and Finance-department employees (who may record payments); other roles 403, other branches 404.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this invoice.
+        required: true
+      tags:
+      - invoices
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Invoice'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Invoice'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Invoice'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invoice'
+          description: ''
   /api/v1/invoices/billable/:
     get:
       operationId: invoices_billable_retrieve
@@ -9363,6 +9400,7 @@ components:
           $ref: '#/components/schemas/MethodEnum'
         reference:
           type: string
+          default: ''
           maxLength: 100
         payment_date:
           type: string
@@ -9424,7 +9462,6 @@ components:
       - reconciled_at
       - reconciled_by
       - recorded_by
-      - reference
       - reject_reason
       - status
     PaymentStatusEnum:

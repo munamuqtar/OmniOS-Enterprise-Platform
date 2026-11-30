@@ -54,6 +54,7 @@ Each of these users also has an employee record (department, salary and working 
 - **Bank accounts**: "My Bank" and "Salaam Bank" (USD) in every branch. Opening balances: Mogadishu 12,500 and 4,800, Hargeisa 3,200 and 1,500, Nairobi 2,100 and 900. Mogadishu's accounts receive the demo payments.
 - Two invoices from approved timesheets: one **Partial** (a reconciled payment into My Bank and a pending one into Salaam Bank), one **Unpaid** and overdue.
 - One invoice from an order (the customer portal), **Paid**.
+- Hargeisa: the billing-integration order is invoiced and issued, due in 30 days, **Unpaid** (try "Register payment" as `finance_hargeisa`).
 
 ## HR
 

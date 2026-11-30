@@ -851,6 +851,7 @@ erDiagram
 | `recorded_by_id` | uuid | yes | FK to `accounts_user` (SET_NULL) |
 | `reconciled_by_id` | uuid | yes | FK to `accounts_user` (SET_NULL) |
 | `reconciled_at` | timestamptz | yes |  |
+| `idempotency_key` | varchar(64) | yes | unique |
 
 - constraint `uniq_active_payment_reference`: unique on invoice, reference (partial, ignores rejected rows)
 - index: invoice, status
