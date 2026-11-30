@@ -53,7 +53,7 @@ export default function FinanceOrdersPage() {
   const navigate = useNavigate();
   const [invoicing, setInvoicing] = useState(null);
   const { hasRole } = useAuth();
-  const canInvoice = hasRole("finance");          // Finance-department employees read only
+  const canInvoice = hasRole("finance", "finance_team");     // Finance employees create invoices from orders too
   const columns = [
     { key: "number", header: "Order" },
     { key: "client_name", header: "Customer" },

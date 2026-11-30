@@ -15,7 +15,7 @@ PostgreSQL schema of the OmniOS Enterprise Platform. This file is **generated fr
 - **Integrity in the database, not only in code.** Unique numbers (invoice, payment, quotation, project, employee), composite unique keys (candidate and vacancy, user and role, user and branch, project and employee), a partial unique constraint that stops one payment reference being recorded twice on the same invoice, and indexes on branch and status columns.
 - **Concurrency.** Approvals, conversions and payments run inside transactions with row locks (`SELECT ... FOR UPDATE`), so two people cannot approve or convert the same record twice.
 
-_Generated on 2026-11-28. 43 tables._
+_Generated on 2026-11-30. 46 tables._
 
 ## Tables by module
 
@@ -26,11 +26,11 @@ _Generated on 2026-11-28. 43 tables._
 | Audit log | `audit_auditlog` |
 | Branches | `branches_branch` |
 | CRM (leads, clients, opportunities) | `crm_activity`, `crm_client`, `crm_lead`, `crm_leadactivity`, `crm_leadstatushistory`, `crm_opportunity`, `crm_opportunitystagehistory` |
-| Finance (finance orders, invoices and payments) | `finance_financeorder`, `finance_invoice`, `finance_invoiceitem`, `finance_invoicestatushistory`, `finance_payment` |
+| Finance (finance orders, invoices and payments) | `finance_bankaccount`, `finance_financeorder`, `finance_invoice`, `finance_invoiceitem`, `finance_invoicestatushistory`, `finance_payment` |
 | HR (employees, attendance, time off, expenses, payroll) | `hr_attendance`, `hr_department`, `hr_employee`, `hr_expense`, `hr_payslip`, `hr_timeoffrequest` |
 | Notifications | `notifications_notification` |
 | Organization | `organizations_organization` |
-| Projects and tasks | `projects_project`, `projects_projectmember`, `projects_task` |
+| Projects and tasks | `projects_project`, `projects_projectmember`, `projects_projectstage`, `projects_task`, `projects_taskstagehistory` |
 | Recruitment | `recruitment_applicationstagehistory`, `recruitment_candidate`, `recruitment_jobvacancy`, `recruitment_recruitmentapplication`, `recruitment_recruitmentnote` |
 | Sales (taxes, quotations, approvals, sales orders) | `sales_quote`, `sales_quoteapproval`, `sales_quoteitem`, `sales_salesorder`, `sales_salesorderline`, `sales_tax` |
 | Timesheets | `timesheets_timesheet`, `timesheets_timesheetapproval` |
@@ -167,6 +167,9 @@ erDiagram
 
 ```mermaid
 erDiagram
+    BANKACCOUNT {
+        uuid id PK
+    }
     BRANCH {
         uuid id PK
     }
@@ -197,6 +200,8 @@ erDiagram
     USER {
         uuid id PK
     }
+    BRANCH ||--o{ BANKACCOUNT : "branch"
+    USER |o--o{ BANKACCOUNT : "created_by"
     SALESORDER ||--o| FINANCEORDER : "sales_order"
     CLIENT ||--o{ FINANCEORDER : "client"
     BRANCH ||--o{ FINANCEORDER : "branch"
@@ -212,6 +217,7 @@ erDiagram
     USER |o--o{ INVOICESTATUSHISTORY : "changed_by"
     INVOICE ||--o{ PAYMENT : "invoice"
     CLIENT ||--o{ PAYMENT : "client"
+    BANKACCOUNT ||--o{ PAYMENT : "bank_account"
     USER |o--o{ PAYMENT : "recorded_by"
     USER |o--o{ PAYMENT : "reconciled_by"
 ```
@@ -312,7 +318,13 @@ erDiagram
     PROJECTMEMBER {
         uuid id PK
     }
+    PROJECTSTAGE {
+        uuid id PK
+    }
     TASK {
+        uuid id PK
+    }
+    TASKSTAGEHISTORY {
         uuid id PK
     }
     USER {
@@ -324,9 +336,14 @@ erDiagram
     USER |o--o{ PROJECT : "created_by"
     PROJECT ||--o{ PROJECTMEMBER : "project"
     EMPLOYEE ||--o{ PROJECTMEMBER : "employee"
+    PROJECT ||--o{ PROJECTSTAGE : "project"
     PROJECT ||--o{ TASK : "project"
     EMPLOYEE |o--o{ TASK : "assigned_employee"
+    PROJECTSTAGE |o--o{ TASK : "stage"
+    TASK |o--o{ TASK : "parent"
     USER |o--o{ TASK : "created_by"
+    TASK ||--o{ TASKSTAGEHISTORY : "task"
+    USER |o--o{ TASKSTAGEHISTORY : "changed_by"
 ```
 
 ### Recruitment
@@ -588,14 +605,14 @@ erDiagram
 | `opportunity_id` | uuid | no | FK to `crm_opportunity` (CASCADE) |
 | `type` | varchar(10) | no | default: Activity.Type.TODO; values: call, email, meeting, todo |
 | `summary` | varchar(255) | no |  |
-| `due_date` | date | yes |  |
+| `due_at` | timestamptz | yes |  |
 | `status` | varchar(10) | no | default: Activity.Status.PLANNED; values: planned, done |
 | `created_by_id` | uuid | yes | FK to `accounts_user` (SET_NULL) |
 | `assigned_to_id` | uuid | yes | FK to `accounts_user` (SET_NULL) |
 | `done_at` | timestamptz | yes |  |
 
 - index: opportunity, status
-- index: assigned_to, status, due_date
+- index: assigned_to, status, due_at
 
 #### `crm_client` (Client)
 
@@ -713,6 +730,23 @@ erDiagram
 
 ### Finance (finance orders, invoices and payments)
 
+#### `finance_bankaccount` (BankAccount)
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `id` | uuid | no | PK; default: generated |
+| `created_at` | timestamptz | no |  |
+| `updated_at` | timestamptz | no |  |
+| `name` | varchar(100) | no |  |
+| `account_number` | varchar(50) | no |  |
+| `currency` | varchar(3) | no |  |
+| `branch_id` | uuid | no | FK to `branches_branch` (PROTECT) |
+| `opening_balance` | decimal(14,2) | no | default: Decimal('0') |
+| `active` | boolean | no | default: True |
+| `created_by_id` | uuid | yes | FK to `accounts_user` (SET_NULL) |
+
+- constraint `uniq_bank_account_name_per_branch`: unique on branch, name
+
 #### `finance_financeorder` (FinanceOrder)
 
 | Column | Type | Null | Notes |
@@ -806,6 +840,7 @@ erDiagram
 | `payment_number` | varchar(30) | no | unique |
 | `invoice_id` | uuid | no | FK to `finance_invoice` (PROTECT) |
 | `client_id` | uuid | no | FK to `crm_client` (PROTECT) |
+| `bank_account_id` | uuid | no | FK to `finance_bankaccount` (PROTECT) |
 | `amount` | decimal(14,2) | no |  |
 | `method` | varchar(14) | no | values: bank_transfer, cash, mobile_money, card, cheque |
 | `reference` | varchar(100) | no |  |
@@ -816,6 +851,7 @@ erDiagram
 | `recorded_by_id` | uuid | yes | FK to `accounts_user` (SET_NULL) |
 | `reconciled_by_id` | uuid | yes | FK to `accounts_user` (SET_NULL) |
 | `reconciled_at` | timestamptz | yes |  |
+| `idempotency_key` | varchar(64) | yes | unique |
 
 - constraint `uniq_active_payment_reference`: unique on invoice, reference (partial, ignores rejected rows)
 - index: invoice, status
@@ -1014,11 +1050,12 @@ erDiagram
 | `client_id` | uuid | no | FK to `crm_client` (PROTECT) |
 | `branch_id` | uuid | no | FK to `branches_branch` (PROTECT) |
 | `description` | text | no |  |
-| `start_date` | date | no |  |
-| `end_date` | date | no |  |
+| `start_date` | date | yes |  |
+| `end_date` | date | yes |  |
+| `planning_notes` | text | no | default: '' |
 | `budget` | decimal(14,2) | yes |  |
 | `manager_id` | uuid | yes | FK to `accounts_user` (PROTECT) |
-| `status` | varchar(12) | no | default: Project.Status.DRAFT; values: draft, planned, active, on_hold, completed, cancelled |
+| `status` | varchar(12) | no | default: Project.Status.DRAFT; values: to_plan, draft, planned, active, on_hold, completed, cancelled |
 | `created_by_id` | uuid | yes | FK to `accounts_user` (SET_NULL) |
 
 - index: branch, status
@@ -1036,6 +1073,21 @@ erDiagram
 
 - unique together: project, employee
 
+#### `projects_projectstage` (ProjectStage)
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `id` | uuid | no | PK; default: generated |
+| `created_at` | timestamptz | no |  |
+| `updated_at` | timestamptz | no |  |
+| `project_id` | uuid | no | FK to `projects_project` (CASCADE) |
+| `name` | varchar(60) | no |  |
+| `sequence` | integer (>= 0) | no | default: 0 |
+| `folded` | boolean | no | default: False |
+| `status` | varchar(12) | no | default: '' |
+
+- constraint `uniq_stage_name_per_project`: unique on project, name
+
 #### `projects_task` (Task)
 
 | Column | Type | Null | Notes |
@@ -1049,13 +1101,30 @@ erDiagram
 | `assigned_employee_id` | uuid | yes | FK to `hr_employee` (SET_NULL) |
 | `start_date` | date | yes |  |
 | `due_date` | date | no |  |
+| `deadline` | timestamptz | yes |  |
 | `estimated_hours` | decimal(6,2) | yes |  |
 | `priority` | varchar(10) | no | default: Task.Priority.MEDIUM; values: low, medium, high, urgent |
 | `status` | varchar(12) | no | default: Task.Status.TODO; values: todo, in_progress, review, completed |
+| `stage_id` | uuid | yes | FK to `projects_projectstage` (PROTECT) |
+| `parent_id` | uuid | yes | FK to `projects_task` (CASCADE) |
 | `created_by_id` | uuid | yes | FK to `accounts_user` (SET_NULL) |
 
 - index: project, status
 - index: due_date
+
+#### `projects_taskstagehistory` (TaskStageHistory)
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `id` | uuid | no | PK; default: generated |
+| `created_at` | timestamptz | no |  |
+| `updated_at` | timestamptz | no |  |
+| `task_id` | uuid | no | FK to `projects_task` (CASCADE) |
+| `from_stage` | varchar(60) | no |  |
+| `to_stage` | varchar(60) | no |  |
+| `from_status` | varchar(12) | no |  |
+| `to_status` | varchar(12) | no |  |
+| `changed_by_id` | uuid | yes | FK to `accounts_user` (SET_NULL) |
 
 ### Recruitment
 

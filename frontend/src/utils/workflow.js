@@ -1,4 +1,5 @@
 export const PROJECT_NEXT = {
+  to_plan: ["cancelled"],               // planned through "Plan project", which sets the dates
   draft: ["planned", "cancelled"],
   planned: ["active", "on_hold", "cancelled"],
   active: ["on_hold", "completed", "cancelled"],

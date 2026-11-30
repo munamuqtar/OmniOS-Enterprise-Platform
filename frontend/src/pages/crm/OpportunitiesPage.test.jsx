@@ -13,7 +13,7 @@ vi.mock("../../services/api/client", () => ({
 }));
 
 const card = { id: "o1", name: "Fleet deal", contact_name: "Ayaan", expected_revenue: "3000", stage: "new", quote_count: 0,
-               priority: 2, next_activity: { type: "call", summary: "Call Ayaan", due_date: "2020-01-01", overdue: true } };
+               priority: 2, next_activity: { type: "call", summary: "Call Ayaan", due_at: "2020-01-01T06:00:00Z", overdue: true } };
 const board = {
   lost_count: 0,
   columns: [
@@ -117,7 +117,8 @@ describe("Opportunities kanban", () => {
 
   it("shows the next planned activity on the card, red when overdue", async () => {
     setup();
-    const badge = await screen.findByLabelText(/Next activity: Call Ayaan, due .*, overdue/);
-    expect(badge).toHaveClass("overdue");
+    const icon = await screen.findByRole("button", { name: /^Next activity\. Call: Call Ayaan, due .* \(overdue\)\. Open activities$/ });
+    expect(icon).toHaveClass("overdue");
+    expect(icon.getAttribute("title")).toMatch(/^Call: Call Ayaan, due Jan 1, 2020, \d{1,2}:\d{2} [AP]M \(overdue\)$/);
   });
 });

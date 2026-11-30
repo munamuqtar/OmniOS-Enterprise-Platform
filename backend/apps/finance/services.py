@@ -2,12 +2,13 @@ import datetime
 from collections import defaultdict
 from decimal import Decimal
 from django.db import transaction
-from django.db.models import Sum
+from django.db.models import DecimalField, ExpressionWrapper, F, Q, Sum, Value
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 from apps.core.money import money, line_tax, taxed_totals
 from apps.timesheets.models import Timesheet
-from .models import FinanceOrder, Invoice, InvoiceItem, InvoiceStatusHistory, Payment
+from .models import BankAccount, FinanceOrder, Invoice, InvoiceItem, InvoiceStatusHistory, Payment
 from apps.notifications import events      
 
 ZERO = Decimal("0")
@@ -31,7 +32,7 @@ def _set_status(inv, new, user=None, reason=""):
 
 def build_items(inv, timesheet_ids, hourly_rate):
     ids = set(timesheet_ids)
-    sheets = list(Timesheet.objects.select_for_update().filter(id__in=ids).select_related("task"))
+    sheets = list(Timesheet.objects.select_for_update(of=("self",)).filter(id__in=ids).select_related("task__parent"))
     if len(sheets) != len(ids):
         raise ValidationError({"timesheet_ids": ["One or more timesheets do not exist."]})
     for s in sheets:
@@ -42,12 +43,12 @@ def build_items(inv, timesheet_ids, hourly_rate):
         if s.invoice_item_id:
             raise ValidationError({"timesheet_ids": ["A timesheet is already billed on another invoice."]})
     groups = defaultdict(list)
-    for s in sheets:
-        groups[s.task_id].append(s)
+    for s in sheets:                       # one line per task: a subtask's hours go on its parent task's line
+        groups[s.task.parent_id or s.task_id].append(s)
     for group in groups.values():
         hours = sum((s.hours for s in group), ZERO)
         item = InvoiceItem.objects.create(
-            invoice=inv, description=f"{group[0].task.title} ({len(group)} approved timesheet entries)",
+            invoice=inv, description=f"{(group[0].task.parent or group[0].task).title} ({len(group)} approved timesheet entries)",
             quantity=hours, unit_price=hourly_rate, line_total=money(hours * hourly_rate))
         Timesheet.objects.filter(id__in=[s.id for s in group]).update(invoice_item=item)
 
@@ -183,6 +184,22 @@ def recalc_invoice(inv, user=None, reason=""):
     _set_status(inv, derive_status(inv), user, reason)
     inv.save()
 
+# Payment status of an invoice, from the money only (its workflow status is separate):
+# Unpaid = nothing confirmed yet, Partial = some confirmed and a balance left, Paid = nothing left to pay.
+PAYMENT_STATUSES = ("unpaid", "partial", "paid")
+PAYMENT_STATUS_Q = {
+    "unpaid": Q(amount_paid__lte=0),
+    "partial": Q(amount_paid__gt=0, balance__gt=0),
+    "paid": Q(amount_paid__gt=0, balance__lte=0),
+}
+
+
+def payment_status(inv):
+    if inv.amount_paid <= 0:
+        return "unpaid"
+    return "paid" if inv.balance <= 0 else "partial"
+
+
 def mark_overdue():
     """Called on invoice requests and by the `mark_overdue` command (run it daily from cron)."""
     due = Invoice.objects.filter(status__in=("issued", "partially_paid"),
@@ -191,12 +208,55 @@ def mark_overdue():
         _set_status(inv, "overdue", None, "Past due date")
         inv.save()
 
+# ---------- bank accounts ----------
+
+def sees_bank_balances(user):
+    """The Finance role and the Super Admin see bank accounts and balances; Finance-department Employees do not."""
+    return user.is_super_admin or "finance" in user.role_codes
+
+
+def with_balance(accounts):
+    """Annotates received (confirmed and reconciled payments into the account) and balance (opening + received).
+    Pending and rejected payments never count. Nothing is stored: it is always computed from the payments."""
+    money_field = DecimalField(max_digits=16, decimal_places=2)
+    return accounts.annotate(
+        received=Coalesce(Sum("payments__amount", filter=Q(payments__status__in=COUNTED)), Value(ZERO),
+                          output_field=money_field),
+    ).annotate(balance=ExpressionWrapper(F("opening_balance") + F("received"), output_field=money_field))
+
+
+def _check_bank(bank, inv):
+    """The money goes into an active account of the invoice's branch, in the invoice's currency (no conversion)."""
+    if bank is None:
+        raise ValidationError({"bank_account": ["Choose the bank account that received the money."]})
+    errors = []
+    if not bank.active:
+        errors.append("This bank account is inactive.")
+    if bank.branch_id != inv.branch_id:
+        errors.append("The bank account must belong to the invoice's branch.")
+    if bank.currency != inv.currency:
+        errors.append(f"The bank account is in {bank.currency} but the invoice is in {inv.currency}. "
+                      "Pick an account in the invoice's currency.")
+    if errors:
+        raise ValidationError({"bank_account": errors})
+
+
 # ---------- payments ----------
 
-def _check_capacity(inv, amount, user, allow_overpayment):
-    if amount > inv.balance and not (user.is_super_admin and allow_overpayment):
+def _pending_total(inv, exclude=None):
+    qs = inv.payments.filter(status="pending")
+    if exclude is not None:
+        qs = qs.exclude(pk=exclude.pk)
+    return qs.aggregate(s=Sum("amount"))["s"] or ZERO
+
+
+def _check_capacity(inv, amount, pending=ZERO):
+    """Never more than the outstanding balance, counting payments that are still waiting for confirmation."""
+    room = money(inv.balance - pending)
+    if amount > room:
+        detail = f" ({pending} more is already recorded and waiting for confirmation)" if pending else ""
         raise ValidationError({"amount": [
-            f"Amount exceeds the outstanding balance ({inv.balance}). Only a Super Admin can authorize an overpayment."]})
+            f"Amount exceeds the outstanding balance of {room} {inv.currency}{detail}. Overpayments are not allowed."]})
 
 def _lock_payable(invoice):
     inv = Invoice.objects.select_for_update().get(pk=invoice.pk)
@@ -205,28 +265,59 @@ def _lock_payable(invoice):
     return inv
 
 @transaction.atomic
-def record_payment(user, invoice, amount, method, reference, payment_date,
-                   notes="", initial_status="confirmed", allow_overpayment=False):
+def record_payment(user, invoice, amount, method, reference, payment_date, bank_account=None,
+                   notes="", initial_status="confirmed", idempotency_key=None):
     inv = _lock_payable(invoice)
-    if Payment.objects.filter(invoice=inv, reference__iexact=reference).exclude(status="rejected").exists():
+    _check_bank(bank_account, inv)
+    reference = (reference or "").strip()
+    if reference and Payment.objects.filter(invoice=inv, reference__iexact=reference).exclude(status="rejected").exists():
         raise ValidationError({"reference": ["This reference was already recorded on this invoice."]})
-    _check_capacity(inv, amount, user, allow_overpayment)
+    _check_capacity(inv, amount, _pending_total(inv))
     payment = Payment.objects.create(
         payment_number=_next_number(Payment, "payment_number", "PAY"), invoice=inv, client=inv.client,
+        bank_account=bank_account,
         amount=money(amount), method=method, reference=reference, payment_date=payment_date,
-        status=initial_status, notes=notes, recorded_by=user)
+        status=initial_status, notes=notes, recorded_by=user, idempotency_key=idempotency_key or None)
     if initial_status == "confirmed":
         recalc_invoice(inv, user, f"Payment {payment.payment_number} recorded")
     events.payment_recorded(payment, user)
     return payment
 
+ALREADY_PAID = "This invoice is already paid."
+ALREADY_REGISTERED = "This payment was already registered (the request was sent twice)."
+
+
 @transaction.atomic
-def confirm_payment(payment, user, allow_overpayment=False):
+def register_payment(user, invoice, amount, method, payment_date, bank_account=None, reference="", notes="",
+                     idempotency_key=None):
+    """"Register payment" on an invoice: record the payment and confirm it in one transaction, so the invoice is at
+    once Partial or Paid. The invoice row is locked first, so two clicks or a resent request are handled one after
+    the other: the second finds its key (or a paid invoice) and records nothing."""
+    inv = Invoice.objects.select_for_update().get(pk=invoice.pk)
+    if idempotency_key and Payment.objects.filter(idempotency_key=idempotency_key).exists():
+        raise ValidationError({"payment": [ALREADY_REGISTERED]})
+    if inv.status == "paid" or (inv.status in PAYABLE and inv.balance <= 0):
+        raise ValidationError({"amount": [ALREADY_PAID]})
+    if amount is None or amount <= 0:
+        raise ValidationError({"amount": ["Amount must be greater than zero."]})
+    payment = record_payment(user, inv, amount, method, reference, payment_date, bank_account=bank_account,
+                             notes=notes, initial_status="confirmed", idempotency_key=idempotency_key)
+    inv.refresh_from_db()
+    return payment, inv
+
+
+def payment_message(inv):
+    """The success message: "Paid in full" or "Partial: 500.00 USD remaining"."""
+    return "Paid in full" if payment_status(inv) == "paid" else f"Partial: {inv.balance} {inv.currency} remaining"
+
+
+@transaction.atomic
+def confirm_payment(payment, user):
     payment = Payment.objects.select_for_update().get(pk=payment.pk)
     if payment.status != "pending":
         raise ValidationError({"status": ["Only pending payments can be confirmed."]})
     inv = _lock_payable(payment.invoice)
-    _check_capacity(inv, payment.amount, user, allow_overpayment)
+    _check_capacity(inv, payment.amount)
     payment.status = "confirmed"
     payment.save()
     recalc_invoice(inv, user, f"Payment {payment.payment_number} confirmed")

@@ -50,15 +50,20 @@ const EXPECTED = {
     pending_approvals: ["/sales/quotations", { status: "pending_approval" }],
     confirmed_orders: ["/sales/orders", {}],
     orders_value: ["/sales/orders", {}],
-    my_activities_due_today: ["/crm/activities", { mine: "true", status: "planned", due_date: "<date>" }],
-    my_activities_overdue: ["/crm/activities", { mine: "true", status: "planned", due_before: "<date>" }],
+    my_activities_due_today: ["/crm/opportunities", { view: "list", activity_due: "today", activity_mine: "true" }],
+    my_activities_overdue: ["/crm/opportunities", { view: "list", activity_due: "overdue", activity_mine: "true" }],
     quotations_to_confirm: ["/sales/quotations", { to_confirm: "true" }],
   },
   "pm:projects": {
     active_projects: ["/projects", { managed_by_me: "true", status: "active" }],
     completed_projects: ["/projects", { managed_by_me: "true", status: "completed" }],
-    total_tasks: ["/tasks", { managed_by_me: "true" }],
-    overdue_tasks: ["/tasks", { managed_by_me: "true", status__in: "todo,in_progress,review", due_before: "<date>" }],
+    projects_to_plan: ["/projects", { status: "to_plan" }],
+    total_tasks: ["/tasks", { managed_by_me: "true", parent__isnull: "true" }],
+    tasks_to_do: ["/tasks", { managed_by_me: "true", parent__isnull: "true", status: "todo" }],
+    tasks_in_progress: ["/tasks", { managed_by_me: "true", parent__isnull: "true", status: "in_progress" }],
+    tasks_in_review: ["/tasks", { managed_by_me: "true", parent__isnull: "true", status: "review" }],
+    tasks_done: ["/tasks", { managed_by_me: "true", parent__isnull: "true", status: "completed" }],
+    overdue_tasks: ["/tasks", { managed_by_me: "true", overdue: "true" }],
     pending_timesheets: ["/timesheets", { managed_by_me: "true", status: "submitted" }],
     approved_timesheets: ["/timesheets", { managed_by_me: "true", status: "approved" }],
     approved_hours: ["/timesheets", { managed_by_me: "true", status: "approved" }],
@@ -67,8 +72,12 @@ const EXPECTED = {
     orders_to_invoice: ["/finance/orders", { status: "to_invoice" }],
     orders_to_invoice_value: ["/finance/orders", { status: "to_invoice" }],
     total_invoices: ["/finance/invoices", { status__in: "draft,issued,partially_paid,paid,overdue" }],
-    paid_invoices: ["/finance/invoices", { status: "paid" }],
-    partially_paid_invoices: ["/finance/invoices", { status: "partially_paid" }],
+    unpaid_invoices: ["/finance/invoices", { status__in: "issued,partially_paid,paid,overdue", payment_status: "unpaid" }],
+    unpaid_amount: ["/finance/invoices", { status__in: "issued,partially_paid,paid,overdue", payment_status: "unpaid" }],
+    partial_invoices: ["/finance/invoices", { status__in: "issued,partially_paid,paid,overdue", payment_status: "partial" }],
+    partial_balance: ["/finance/invoices", { status__in: "issued,partially_paid,paid,overdue", payment_status: "partial" }],
+    paid_invoices: ["/finance/invoices", { status__in: "issued,partially_paid,paid,overdue", payment_status: "paid" }],
+    paid_amount: ["/finance/invoices", { status__in: "issued,partially_paid,paid,overdue", payment_status: "paid" }],
     overdue_invoices: ["/finance/invoices", { status: "overdue" }],
     outstanding_balance: ["/finance/invoices", { status__in: "issued,partially_paid,overdue" }],
     overdue_balance: ["/finance/invoices", { status: "overdue" }],
@@ -76,7 +85,7 @@ const EXPECTED = {
   },
   "employee:me": {
     open_tasks: ["/my/tasks", { mine: "true", status__in: "todo,in_progress,review" }],
-    overdue_tasks: ["/my/tasks", { mine: "true", status__in: "todo,in_progress,review", due_before: "<date>" }],
+    overdue_tasks: ["/my/tasks", { mine: "true", overdue: "true" }],
     pending_expenses: ["/me/expenses", { mine: "true", status: "submitted" }],
   },
 };
@@ -128,15 +137,25 @@ describe("Dashboard cards link to the matching filtered list", () => {
     it(`${key}: every count and total card is a link to the right page and filters`, async () => {
       setup(key);
       await waitFor(() => expect(card(Object.keys(fixture.kpis)[0])).toBeInTheDocument());
+      const banks = Object.keys(fixture.kpis).filter((k) => k.startsWith("bank_"));
+      expect(banks.length > 0, "bank cards").toBe(key === "finance:finance");      // Finance role only, never employees
+      const people = Object.keys(fixture.kpis).filter((k) => k.startsWith("employee_"));
+      expect(people.length > 0, "employee cards").toBe(key === "pm:projects");
+      people.forEach((k) => expect(card(k)).toHaveTextContent(fixture.labels[k]));    // "Open tasks · Hodan Ali"
+      const withBanks = { ...expected,
+        ...Object.fromEntries(banks.map((k) => [k, ["/finance/accounts", { id: fixture.drilldown[k].params.id }]])),
+        ...Object.fromEntries(people.map((k) => [k, ["/tasks", { managed_by_me: "true", status__in: "todo,in_progress,review",
+                                                                 assigned_employee: fixture.drilldown[k].params.assigned_employee }]])) };
+      banks.forEach((k) => expect(card(k)).toHaveTextContent(fixture.labels[k]));     // "My Bank", "Salaam Bank"
       Object.keys(fixture.kpis).forEach((kpi) => {
         const el = card(kpi);
-        if (!(kpi in expected)) {                                     // hours and leave balances: plain figures
+        if (!(kpi in withBanks)) {                                     // hours and leave balances: plain figures
           expect(el.tagName, kpi).toBe("DIV");
           return;
         }
         expect(el.tagName, kpi).toBe("A");
         const [path, query] = parse(el.getAttribute("href"));
-        const [wantPath, wantQuery] = expected[kpi];
+        const [wantPath, wantQuery] = withBanks[kpi];
         expect(path, kpi).toBe(wantPath);
         expect(routeExists(path), `${path} is a route`).toBe(true);
         expect(Object.keys(query).sort(), kpi).toEqual(Object.keys(wantQuery).sort());

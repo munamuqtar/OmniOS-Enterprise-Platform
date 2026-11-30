@@ -32,7 +32,8 @@ curl -sk "$API/opportunities/$OPP/history/" -H "$(H $SALES)"
 
 # Activities on an opportunity, and the star rating
 curl -sk "$API/activities/" -H "$(H $SALES)" -H 'Content-Type: application/json' -d '{
-  "opportunity": "'$OPP'", "type": "call", "summary": "Call about the proposal", "due_date": "2026-12-02"}'
+  "opportunity": "'$OPP'", "type": "call", "summary": "Call about the proposal", "due_at": "2026-12-02T14:30:00+03:00"}'
+curl -sk "$API/opportunities/?activity_due=today&activity_mine=true" -H "$(H $SALES)"   # also activity_due=overdue
 curl -sk -X POST "$API/activities/$ACTIVITY/done/" -H "$(H $SALES)"
 curl -sk -X DELETE "$API/activities/$ACTIVITY/" -H "$(H $SALES)"           # planned ones only
 curl -sk "$API/activities/?mine=true&status=planned" -H "$(H $SALES)"
@@ -84,9 +85,20 @@ curl -sk -X POST "$API/projects/$PROJECT/take-over/" -H "$(H $PM)"
 curl -sk "$API/finance-orders/?status=to_invoice" -H "$(H $FIN)"
 curl -sk "$API/finance-orders/$FO/create-invoice/" -H "$(H $FIN)" -H 'Content-Type: application/json' -d '{"due_date":"2027-01-31"}'
 curl -sk -X POST "$API/invoices/$INVOICE/issue/" -H "$(H $FIN)"
+BANK=$(curl -sk "$API/bank-accounts/selector/?currency=USD" -H "$(H $FIN)" | python3 -c 'import sys,json;print(json.load(sys.stdin)["data"][0]["id"])')
 curl -sk "$API/payments/" -H "$(H $FIN)" -H 'Content-Type: application/json' -d '{
-  "invoice": "'$INVOICE'", "amount": "1550", "method": "bank_transfer", "reference": "BT-77", "payment_date": "2026-11-28"}'
+  "invoice": "'$INVOICE'", "amount": "1550", "method": "bank_transfer", "reference": "BT-77", "payment_date": "2026-11-28",
+  "bank_account": "'$BANK'"}'
 curl -sk -X POST "$API/payments/$PAYMENT/reconcile/" -H "$(H $FIN)"
+curl -sk "$API/invoices/?payment_status=paid" -H "$(H $FIN)"                 # unpaid | partial | paid
+curl -sk "$API/invoices/$INVOICE/register-payment/" -H "$(H $FIN)" -H 'Content-Type: application/json' -d '{
+  "amount": "500.00", "method": "cash", "bank_account": "'$BANK'", "idempotency_key": "one-key-per-dialog"}'
+# -> {"invoice": {..."payment_status": "partial"...}, "payment": {..."status": "confirmed"...}, "message": "Partial: 1050.00 USD remaining"}
+curl -sk "$API/bank-accounts/" -H "$(H $FIN)"                                  # balances: Finance role and Super Admin only
+curl -sk "$API/bank-accounts/$BANK/transactions/" -H "$(H $FIN)"
+# Only a Super Admin creates or changes bank accounts (Finance gets 403):
+curl -sk "$API/bank-accounts/" -H "$(H $ADMIN)" -H 'Content-Type: application/json' -d '{
+  "name": "Dahabshiil", "currency": "USD", "branch": "<branch id>", "opening_balance": "0"}'
 ```
 
 The timesheet path still works: `GET /invoices/billable/?project=…` then `POST /invoices/` with `timesheet_ids` and `hourly_rate`.
@@ -154,4 +166,22 @@ curl -sk "$API/payslips/generate/" -H "$(H $HR)" -H 'Content-Type: application/j
 curl -sk -X PUT "$API/payslips/$SLIP/" -H "$(H $HR)" -H 'Content-Type: application/json' -d '{"allowances":"100","deductions":"20"}'
 curl -sk -X POST "$API/payslips/$SLIP/confirm/" -H "$(H $HR)"
 curl -sk -X POST "$API/payslips/$SLIP/pay/"     -H "$(H $FIN)"         # simulated; reference SIM-PAY-…
+```
+
+## Projects: plan, board, tasks and subtasks
+
+```bash
+curl -sk "$API/projects/handovers/?needs_planning=1" -H "$(H $PM)"
+curl -sk -X POST "$API/projects/$PROJECT/plan/" -H "$(H $PM)" -H 'Content-Type: application/json' -d '{
+  "start_date": "2026-12-01", "end_date": "2027-03-31", "notes": "Kick-off on Monday"}'
+curl -sk "$API/projects/$PROJECT/board/" -H "$(H $PM)"                           # stages with their cards
+curl -sk "$API/project-stages/" -H "$(H $PM)" -H 'Content-Type: application/json' -d '{"project": "'$PROJECT'", "name": "Testing"}'
+curl -sk "$API/tasks/" -H "$(H $PM)" -H 'Content-Type: application/json' -d '{
+  "project": "'$PROJECT'", "title": "Build API", "start_date": "2026-12-01", "deadline": "2026-12-20T14:30:00+03:00",
+  "estimated_hours": "20", "assigned_employee": "'$EMPLOYEE'"}'
+curl -sk "$API/tasks/" -H "$(H $PM)" -H 'Content-Type: application/json' -d '{
+  "parent": "'$TASK'", "title": "Endpoints", "deadline": "2026-12-15T10:00:00+03:00", "estimated_hours": "6"}'
+curl -sk -X POST "$API/tasks/$TASK/move/" -H "$(H $PM)" -H 'Content-Type: application/json' -d '{"stage": "'$STAGE'"}'
+curl -sk -X POST "$API/tasks/$SUBTASK/done/" -H "$(H $EMP)" -H 'Content-Type: application/json' -d '{"done": true}'
+curl -sk "$API/projects/$PROJECT/time-budget/" -H "$(H $PM)"
 ```

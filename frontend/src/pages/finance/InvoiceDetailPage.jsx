@@ -14,7 +14,7 @@ import ErrorBanner from "../../components/common/ErrorBanner";
 import EmptyState from "../../components/common/EmptyState";
 import { Spinner } from "../../components/common/Spinner";
 import ConfirmDialog from "../../components/modals/ConfirmDialog";
-import RecordPaymentDialog from "./RecordPaymentDialog";
+import RegisterPaymentDialog from "./RegisterPaymentDialog";
 
 export default function InvoiceDetailPage() {
   const { id } = useParams();
@@ -24,6 +24,7 @@ export default function InvoiceDetailPage() {
   const payments = useDetail("/invoices/", id, "payments/");
   const history = useDetail("/invoices/", id, "history/");
   const [dialog, setDialog] = useState(null);           // "issue" | "cancel" | "pay"
+  const [paid, setPaid] = useState(null);               // the success message after registering a payment
   const refresh = () => qc.invalidateQueries({ queryKey: ["/invoices/"] });
   const issue = useApiAction(async () => unwrap(await api.post(`/invoices/${id}/issue/`)), { onSuccess: refresh });
   const cancel = useApiAction(async (reason) => unwrap(await api.post(`/invoices/${id}/cancel/`, { reason })), { onSuccess: refresh });
@@ -32,23 +33,26 @@ export default function InvoiceDetailPage() {
   if (invoice.error) return <ErrorBanner message={parseApiError(invoice.error).message} onRetry={invoice.refetch} />;
   const inv = invoice.data;
   const canWrite = hasRole("finance");
+  const canRecord = hasRole("finance", "finance_team");      // Finance employees record payments too (as Pending)
   const open = ["issued", "partially_paid", "overdue"].includes(inv.status);
+  const payable = open && ["unpaid", "partial"].includes(inv.payment_status);
   const money = (v) => formatMoney(v, inv.currency);
 
   return (
     <>
-      <PageHeader title={<>{inv.invoice_number} <StatusBadge status={inv.status} /></>}
+      <PageHeader title={<>{inv.invoice_number} <StatusBadge status={inv.status} /> <StatusBadge status={inv.payment_status} /></>}
         subtitle={<>{inv.client_name} · <Link to={`/projects/${inv.project}`}>{inv.project_code}</Link></>}
         actions={
           <>
             <Link className="btn btn-ghost" to="/finance/invoices">Back</Link>
             {canWrite && inv.status === "draft" && <button className="btn btn-primary" onClick={() => setDialog("issue")}>Issue invoice</button>}
-            {canWrite && open && <button className="btn btn-primary" onClick={() => setDialog("pay")}>Record payment</button>}
+            {canRecord && payable && <button className="btn btn-primary" onClick={() => { setPaid(null); setDialog("pay"); }}>Register payment</button>}
             {canWrite && (inv.status === "draft" || open) &&
               <button className="btn btn-danger" onClick={() => setDialog("cancel")}>Cancel invoice</button>}
           </>
         } />
       <ErrorBanner message={issue.error?.message} />
+      {paid && <div className="banner success" role="status">Payment registered. {paid}</div>}
       {inv.status === "cancelled" && <div className="banner error">Cancelled: {inv.cancel_reason}</div>}
       {inv.status === "overdue" && <div className="banner error">This invoice is past its due date ({formatDate(inv.due_date)}).</div>}
 
@@ -90,7 +94,8 @@ export default function InvoiceDetailPage() {
               {payments.data.map((p) => (
                 <li key={p.id}>
                   <strong>{p.payment_number}</strong> <StatusBadge status={p.status} /> {formatMoney(p.amount, p.currency)}
-                  <small className="muted">{formatDate(p.payment_date)} · {p.method.replace("_", " ")} · ref {p.reference}</small>
+                  <small className="muted">{formatDate(p.payment_date)} · {p.method.replace("_", " ")} · ref {p.reference}
+                    {" · "}<span data-testid="payment-bank">{p.bank_account_name}</span></small>
                   {p.reject_reason && <small className="error-text">Rejected: {p.reject_reason}</small>}
                 </li>
               ))}
@@ -121,7 +126,7 @@ export default function InvoiceDetailPage() {
                      message="The billed timesheets become available for invoicing again. An invoice with payments must have those payments rejected first."
                      error={cancel.error?.message} onCancel={() => setDialog(null)}
                      onConfirm={async (reason) => { const r = await cancel.run(reason); if (r.ok) setDialog(null); }} />
-      {dialog === "pay" && <RecordPaymentDialog invoice={inv} onClose={() => setDialog(null)} />}
+      {dialog === "pay" && <RegisterPaymentDialog invoice={inv} onPaid={(r) => setPaid(r.message)} onClose={() => setDialog(null)} />}
     </>
   );
 }

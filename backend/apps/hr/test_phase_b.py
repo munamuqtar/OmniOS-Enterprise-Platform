@@ -76,7 +76,7 @@ class EmployeeLoginTests(HRBase):
         self.assertIn("username", res.data["errors"])
         res = self.new_employee(username="new1", email="ali@acme.test")
         self.assertIn("email", res.data["errors"])
-        res = self.new_employee(username="new2", email="n2@acme.test", password="123")
+        res = self.new_employee(username="new2", email="n2@acme.test", password="12")
         self.assertIn("password", res.data["errors"])
         res = self.hr.post("/api/v1/employees/", {"full_name": "No Login", "email": "x@acme.test",
                            "branch": str(self.a.id), "hire_date": "2025-01-01"}, format="json")
@@ -100,7 +100,7 @@ class EmployeeLoginTests(HRBase):
 
     def test_reset_password_and_deactivate(self):
         emp, _ = self.employee()
-        weak = self.hr.post(f"/api/v1/employees/{emp.id}/reset-password/", {"password": "short"}, format="json")
+        weak = self.hr.post(f"/api/v1/employees/{emp.id}/reset-password/", {"password": "12"}, format="json")
         self.assertEqual(weak.status_code, 400)
         self.assertIn("password", weak.data["errors"])
         wrapped(self.hr.post(f"/api/v1/employees/{emp.id}/reset-password/", {"password": "N3w!Passw0rd"}, format="json"))

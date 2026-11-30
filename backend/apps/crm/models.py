@@ -136,7 +136,7 @@ class Activity(TimeStampedModel):
     opportunity = models.ForeignKey(Opportunity, on_delete=models.CASCADE, related_name="activities")
     type = models.CharField(max_length=10, choices=Type.choices, default=Type.TODO)
     summary = models.CharField(max_length=255)
-    due_date = models.DateField(null=True, blank=True)
+    due_at = models.DateTimeField(null=True, blank=True)         # date and time (stored in UTC)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.PLANNED)
     created_by = models.ForeignKey("accounts.User", null=True, on_delete=models.SET_NULL, related_name="+")
     assigned_to = models.ForeignKey("accounts.User", null=True, blank=True, on_delete=models.SET_NULL,
@@ -144,8 +144,8 @@ class Activity(TimeStampedModel):
     done_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
-        ordering = ["status", models.F("due_date").asc(nulls_last=True), "created_at"]
-        indexes = [models.Index(fields=["opportunity", "status"]), models.Index(fields=["assigned_to", "status", "due_date"])]
+        ordering = ["status", models.F("due_at").asc(nulls_last=True), "created_at"]
+        indexes = [models.Index(fields=["opportunity", "status"]), models.Index(fields=["assigned_to", "status", "due_at"])]
         verbose_name_plural = "activities"
 
     def __str__(self):

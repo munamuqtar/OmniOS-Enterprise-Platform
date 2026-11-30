@@ -17,7 +17,7 @@ Horizon Group Ltd with three branches: **Mogadishu** (MOG), **Hargeisa** (HGA) a
 | `sales_manager` | Sales Manager | Mogadishu | The team's pipeline and quotations, confirming them; time off as branch manager |
 | `sales`, `sales2` | Employee (Sales) | Mogadishu | Own opportunities, activities and quotations |
 | `finance` | Finance | Mogadishu | Orders to invoice, invoices, payments, reimbursements, paying payslips |
-| `finance_clerk` | Employee (Finance) | Mogadishu | The same finance screens, read only |
+| `finance_clerk` | Employee (Finance) | Mogadishu | Invoices, payments and orders; creates invoices from orders and records payments (Pending); no bank balances |
 | `pm` | Project Manager | Mogadishu | Hand-overs, projects, task assignment, timesheet review, project expenses |
 | `employee` | Employee (Project) | Mogadishu | My tasks (with dates and estimated hours), timesheets and the self-service menu |
 | `hr_hargeisa`, `sm_hargeisa`, `finance_hargeisa`, `pm_hargeisa` | HR, Sales Manager, Finance, PM | Hargeisa | Branch isolation; `sm_hargeisa` confirmed the Hargeisa quotation and `pm_hargeisa` runs its project |
@@ -38,20 +38,23 @@ Each of these users also has an employee record (department, salary and working 
 ## CRM and Sales
 
 - **Kanban** (Mogadishu): two cards in New, one in Qualified, one in Proposition, three in Approved (Foods ERP, Energy monitoring, Fleet tracking), and one Lost with its reason. Hargeisa and Nairobi have their own cards.
-- **Activities** on the cards: calls, emails, meetings and to-dos for the coming days, two due today, one overdue (School portal) and one done (Foods ERP). **Stars** from 0 to 5 on the cards.
+- **Activities** on the cards: calls, emails, meetings and to-dos with a date and time: two later today (whenever the seed runs), others in the coming days at set times, one overdue (School portal) and one done (Foods ERP). **Stars** from 0 to 5 on the cards.
 - **Customers** were created by approving those opportunities, plus *Kaah Express*, created from the quotation form together with its draft quotation (the Approved column; those are linked to their opportunity).
 - **Quotations in every status**: Draft (Fleet), Waiting approval (Energy sensors), Rejected with a reason, Expired, and Confirmed.
 - **Confirmed quotations and their hand-overs**:
   - *Foods ERP*: the PM took the project over, staffed it and made it active, with tasks and timesheets (5 approved, 1 waiting for review, 1 draft).
-  - *Customer portal* (Energy): invoiced from its finance order, issued, and partly paid with a reconciled payment.
-  - *Fleet tracking rollout*: waiting in **Finance > Orders** as To invoice, and in the PM's **Hand-overs** list without a manager.
+  - *Customer portal* (Energy): invoiced from its finance order, issued, and fully paid (a reconciled payment into Salaam Bank and the rest into My Bank): **Paid**.
+  - *Fleet tracking rollout*: waiting in **Finance > Orders** as To invoice, and in the PM's **Hand-overs** list without a manager, **To plan**.
+  - The *Customer portal* project is taken over by `pm` but still **To plan** (no dates). The *ERP* project is planned (30 days ago to 60 days ahead) with its board: To do, In progress, Review, Done and a **Testing** stage the PM added (one card in it, still in Review); its tasks have deadlines with a time, and two have subtasks ("Data migration" 1/3 done, "Requirements workshop" 2/2).
   - *Telecom billing* (Hargeisa), confirmed by the Super Admin.
 - **Leads** in New, Contacted and Unqualified (qualify and convert one to try the lead path).
 
 ## Finance
 
-- Two invoices from approved timesheets: one partly paid (one reconciled and one pending payment), one overdue.
-- One invoice from an order (the customer portal), partly paid and reconciled.
+- **Bank accounts**: "My Bank" and "Salaam Bank" (USD) in every branch. Opening balances: Mogadishu 12,500 and 4,800, Hargeisa 3,200 and 1,500, Nairobi 2,100 and 900. Mogadishu's accounts receive the demo payments.
+- Two invoices from approved timesheets: one **Partial** (a reconciled payment into My Bank and a pending one into Salaam Bank), one **Unpaid** and overdue.
+- One invoice from an order (the customer portal), **Paid**.
+- Hargeisa: the billing-integration order is invoiced and issued, due in 30 days, **Unpaid** (try "Register payment" as `finance_hargeisa`).
 
 ## HR
 

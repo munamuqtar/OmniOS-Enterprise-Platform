@@ -2,7 +2,6 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../app/providers/auth-context";
 import { useBranchOptions } from "../../hooks/useBranchOptions";
-import { useDepartments } from "../../hooks/useDepartments";
 import { usePaginatedList } from "../../hooks/usePaginatedList";
 import { parseApiError } from "../../utils/errors";
 import { formatDate } from "../../utils/format";
@@ -22,7 +21,6 @@ export default function EmployeesPage() {
   const onlyEmployee = user.roles.length === 1 && user.roles[0] === "employee";
   const list = usePaginatedList("/employees/", {}, { urlState: true });
   const branches = useBranchOptions();
-  const departments = useDepartments();
   const navigate = useNavigate();
   const [dialog, setDialog] = useState(null);           // "new" | "departments"
 
@@ -31,7 +29,6 @@ export default function EmployeesPage() {
     { key: "name", header: "Name", render: (r) => `${r.first_name} ${r.last_name}` },
     { key: "email", header: "Email" },
     { key: "work_department", header: "Department", render: (r) => r.work_department_label ?? departmentLabel(r.work_department) },
-    { key: "department_name", header: "Org. unit" },
     { key: "position", header: "Position" },
     { key: "branch_name", header: "Branch" },
     { key: "hire_date", header: "Hired", render: (r) => formatDate(r.hire_date) },
@@ -53,9 +50,6 @@ export default function EmployeesPage() {
           <SearchBox value={list.searchInput} onChange={list.setSearchInput} placeholder="Search name, number, email, position…" />
           <FilterSelect label="Department" allLabel="All departments" value={list.filters.work_department ?? ""}
                         onChange={(v) => list.setFilter("work_department", v)} options={DEPARTMENTS} />
-          <FilterSelect label="Org. unit" allLabel="All org. units" value={list.filters.department ?? ""}
-                        onChange={(v) => list.setFilter("department", v)}
-                        options={departments.map((d) => ({ value: d.id, label: d.name }))} />
           <FilterSelect label="Status" allLabel="All statuses" value={list.filters.status ?? ""}
                         onChange={(v) => list.setFilter("status", v)} options={EMPLOYEE_STATUSES} />
           {branches.length > 1 && (

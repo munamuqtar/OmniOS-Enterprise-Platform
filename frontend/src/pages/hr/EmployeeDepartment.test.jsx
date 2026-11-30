@@ -50,4 +50,41 @@ describe("Employee department", () => {
     await waitFor(() => expect(api.get).toHaveBeenLastCalledWith("/employees/", { params: { page: 1, work_department: "project" } }));
     expect(within(filters).getAllByRole("option").map((o) => o.textContent)).toContain("Finance");
   });
+
+  it("has no Org. unit field when creating or editing, and does not send or clear it", async () => {
+    wrap(<EmployeeFormModal onClose={() => {}} onSaved={() => {}} />);
+    expect(screen.queryByLabelText(/Org\. unit/)).not.toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText(/^Full name/), "Sagal Warsame");
+    await userEvent.type(screen.getByLabelText(/^Email/), "sagal@x.test");
+    await userEvent.selectOptions(screen.getByLabelText(/^Department/), "hr");
+    await userEvent.type(screen.getByLabelText(/^Username/), "sagal");
+    await userEvent.type(screen.getByLabelText(/^Initial password/), "Str0ng!Passw0rd");
+    await userEvent.click(screen.getByRole("button", { name: "Create employee and login" }));
+    await waitFor(() => expect(api.post).toHaveBeenCalled());
+    expect(api.post.mock.calls[0][1]).not.toHaveProperty("department");
+  });
+
+  it("editing an employee with an org. unit neither shows it nor sends it, so the server keeps it", async () => {
+    api.put.mockResolvedValue({ data: { id: "e1" } });
+    const employee = { id: "e1", first_name: "Ali", last_name: "Hassan", email: "a@x.test", department: "u1", department_name: "Engineering",
+                       work_department: "project", branch: "b1", hire_date: "2025-01-01", status: "active", user: "u9",
+                       work_start: "08:00:00", work_end: "16:00:00", hours_per_day: "8", working_days: [0, 1, 2, 3, 4] };
+    wrap(<EmployeeFormModal employee={employee} onClose={() => {}} onSaved={() => {}} />);
+    expect(screen.queryByLabelText(/Org\. unit/)).not.toBeInTheDocument();
+    expect(screen.queryByText("Engineering")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Save employee" }));
+    await waitFor(() => expect(api.put).toHaveBeenCalled());
+    expect(api.put.mock.calls[0][1]).not.toHaveProperty("department");
+  });
+
+  it("the employee list has no Org. unit column or filter", async () => {
+    api.get.mockResolvedValue({ data: { count: 1, results: [{ id: "e1", employee_number: "E1", first_name: "Ali", last_name: "Hassan",
+      department_name: "Engineering", work_department: "project", work_department_label: "Project", status: "active" }] } });
+    wrap(<EmployeesPage />);
+    await screen.findByText("Ali Hassan");
+    expect(screen.queryByRole("columnheader", { name: "Org. unit" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Org. unit")).not.toBeInTheDocument();
+    expect(screen.queryByText("Engineering")).not.toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "Department" })).toBeInTheDocument();
+  });
 });

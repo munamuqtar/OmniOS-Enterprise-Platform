@@ -18,6 +18,7 @@ import InfoGrid from "../../components/common/InfoGrid";
 import StatusBadge from "../../components/common/StatusBadge";
 import ErrorBanner from "../../components/common/ErrorBanner";
 import { Spinner } from "../../components/common/Spinner";
+import { EMPLOYEE_PASSWORD_HINT, employeePasswordError } from "../../utils/passwords";
 import EmployeeFormModal from "./EmployeeFormModal";
 
 function ResetPassword({ employee, onClose }) {
@@ -26,6 +27,8 @@ function ResetPassword({ employee, onClose }) {
   const reset = useApiAction(async (body) => unwrap(await api.post(`/employees/${employee.id}/reset-password/`, body)));
   async function submit(e) {
     e.preventDefault();
+    const tooShort = employeePasswordError(form.values.password);
+    if (tooShort) { form.setErrors({ password: tooShort }); return; }
     const r = await reset.run(form.values);
     if (r.ok) setDone(true); else form.setErrors(r.error.fields);
   }
@@ -34,7 +37,8 @@ function ResetPassword({ employee, onClose }) {
                 error={reset.error && firstError(reset.error)} onClose={onClose} submitLabel="Reset password" disabled={done}>
       {done ? <div className="banner success">Password changed. Give it to the employee now; it is not shown again.</div> : (
         <form id="reset-form" onSubmit={submit}>
-          <TextField form={form} name="password" label="New password" type="password" required autoComplete="new-password" />
+          <TextField form={form} name="password" label="New password" type="password" required autoComplete="new-password"
+                     hint={`${EMPLOYEE_PASSWORD_HINT}. A login with another role needs a strong password.`} />
         </form>
       )}
     </FormDialog>
@@ -93,7 +97,7 @@ export default function EmployeeDetailPage() {
         <section className="card">
           <h3>Details</h3>
           <InfoGrid items={[["Email", e.email], ["Phone", e.phone || null], ["Address", e.address || null],
-            ["Department", e.work_department_label], ["Org. unit", e.department_name], ["Position", e.position || null], ["Branch", e.branch_name],
+            ["Department", e.work_department_label], ["Position", e.position || null], ["Branch", e.branch_name],
             ["Hire date", formatDate(e.hire_date)],
             ["Login account", e.user_name ? `${e.user_name}${e.account_active ? "" : " (deactivated)"}` : null]]} />
         </section>

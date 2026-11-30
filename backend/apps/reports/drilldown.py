@@ -21,6 +21,7 @@ OPEN_INVOICE = "issued,partially_paid,overdue"
 COUNTED_PAYMENT = "confirmed,reconciled"
 OPEN_PIPELINE = "new,qualified,proposition"
 NOT_CANCELLED_INVOICE = ",".join(s for s, _ in Invoice.Status.choices if s != "cancelled")
+BILLED = ("issued", "partially_paid", "paid", "overdue")       # invoices that can be unpaid, partial or paid
 
 
 def link(path, endpoint, noun, total=None, view=None, **params):
@@ -95,9 +96,7 @@ def hr(request):
 
 
 def sales(request, team):
-    d = today()
     leads = partial(link, "/crm/leads", "/leads/")
-    activities = partial(link, "/crm/activities", "/activities/", mine="true", status="planned")
     links = {
         "leads": leads("leads"),
         "qualified_leads": leads("qualified leads", status="qualified"),
@@ -109,51 +108,69 @@ def sales(request, team):
         "pending_approvals": quotations("quotations waiting for approval", status="pending_approval"),
         "confirmed_orders": link("/sales/orders", "/sales-orders/", "orders"),
         "orders_value": link("/sales/orders", "/sales-orders/", "orders", total="total"),
-        "my_activities_due_today": activities("activities due today", due_date=d),
-        "my_activities_overdue": activities("overdue activities", due_before=d),
+        "my_activities_due_today": opportunities("opportunities with my activity due today",
+                                                 activity_due="today", activity_mine="true"),
+        "my_activities_overdue": opportunities("opportunities with my overdue activity",
+                                               activity_due="overdue", activity_mine="true"),
     }
     if team:
         links["quotations_to_confirm"] = quotations("quotations to confirm", to_confirm="true")
     return with_branch(links, request)
 
 
-def projects(request):
+def projects(request, employees=()):
     mine = {} if request.user.is_super_admin else {"managed_by_me": "true"}   # a PM's dashboard covers their projects
-    d = today()
     projects_ = partial(link, "/projects", "/projects/", **mine)
     tasks = partial(link, "/tasks", "/tasks/", **mine)
+    top = partial(tasks, parent__isnull="true")
     sheets = partial(link, "/timesheets", "/timesheets/", **mine)
-    return with_branch({
+    links = {
+        "projects_to_plan": link("/projects", "/projects/", "projects to plan", status="to_plan"),
         "active_projects": projects_("active projects", status="active"),
         "completed_projects": projects_("completed projects", status="completed"),
-        "total_tasks": tasks("tasks"),
-        "overdue_tasks": tasks("overdue tasks", status__in=OPEN_TASK, due_before=d),
+        "total_tasks": top("tasks"),
+        "tasks_to_do": top("tasks to do", status="todo"),
+        "tasks_in_progress": top("tasks in progress", status="in_progress"),
+        "tasks_in_review": top("tasks in review", status="review"),
+        "tasks_done": top("tasks done", status="completed"),
+        "overdue_tasks": tasks("overdue tasks", overdue="true"),
         "pending_timesheets": sheets("timesheets waiting for approval", status="submitted"),
         "approved_timesheets": sheets("approved timesheets", status="approved"),
         "approved_hours": sheets("approved timesheets", total="hours", status="approved"),
-    }, request)
+    }
+    for emp_id in employees:
+        links[f"employee_{emp_id.hex}"] = tasks("open tasks", assigned_employee=str(emp_id), status__in=OPEN_TASK)
+    return with_branch(links, request)
 
 
-def finance(request):
+def finance(request, banks=()):
     orders = partial(link, "/finance/orders", "/finance-orders/", "orders to invoice", status="to_invoice")
-    return with_branch({
+    billed = partial(invoices, status__in=",".join(BILLED))
+    links = {
         "orders_to_invoice": orders(),
         "orders_to_invoice_value": orders(total="total"),
         "total_invoices": invoices(status__in=NOT_CANCELLED_INVOICE),
-        "paid_invoices": invoices("paid invoices", status="paid"),
-        "partially_paid_invoices": invoices("partially paid invoices", status="partially_paid"),
+        "unpaid_invoices": billed("unpaid invoices", payment_status="unpaid"),
+        "unpaid_amount": billed("unpaid invoices", total="balance", payment_status="unpaid"),
+        "partial_invoices": billed("partially paid invoices", payment_status="partial"),
+        "partial_balance": billed("partially paid invoices", total="balance", payment_status="partial"),
+        "paid_invoices": billed("paid invoices", payment_status="paid"),
+        "paid_amount": billed("paid invoices", total="amount_paid", payment_status="paid"),
         "overdue_invoices": invoices("overdue invoices", status="overdue"),
         "outstanding_balance": invoices("unpaid invoices", total="balance", status__in=OPEN_INVOICE),
         "overdue_balance": invoices("overdue invoices", total="balance", status="overdue"),
         "payments_received": payments_received(),
-    }, request)
+    }
+    for acc in banks:                                      # one card per bank: its balance, on the Accounts screen
+        links[f"bank_{acc.id.hex}"] = link("/finance/accounts", "/bank-accounts/", "bank account",
+                                           total="balance", id=str(acc.id))
+    return with_branch(links, request)
 
 
 def me(request):
-    d = today()
-    tasks = partial(link, "/my/tasks", "/tasks/", mine="true", status__in=OPEN_TASK)
+    tasks = partial(link, "/my/tasks", "/tasks/", mine="true")
     return {
-        "open_tasks": tasks("open tasks"),
-        "overdue_tasks": tasks("overdue tasks", due_before=d),
+        "open_tasks": tasks("open tasks", status__in=OPEN_TASK),
+        "overdue_tasks": tasks("overdue tasks", overdue="true"),
         "pending_expenses": link("/me/expenses", "/expenses/", "submitted expenses", mine="true", status="submitted"),
     }

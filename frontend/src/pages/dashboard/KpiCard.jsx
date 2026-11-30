@@ -1,13 +1,13 @@
 import { Link } from "react-router-dom";
 import {
   Activity, Banknote, Building2, Clock, Flag, FolderKanban, FileText, Handshake, Hourglass,
-  Layers, ListChecks, Receipt, Target, TrendingUp, Trophy, UserCheck, Users, Wallet,
+  Landmark, Layers, ListChecks, Receipt, Target, TrendingUp, Trophy, UserCheck, Users, Wallet,
 } from "lucide-react";
 
 // The first rule that matches the KPI's name decides its icon. The icons are created once, here,
 // not while the component renders.
 const RULES = [
-  [/overdue/, Hourglass], [/won/, Trophy], [/lost/, Flag], [/employee/, Users], [/branch/, Building2],
+  [/^bank_/, Landmark], [/overdue/, Hourglass], [/won/, Trophy], [/lost/, Flag], [/employee/, Users], [/branch/, Building2],
   [/client/, Handshake], [/lead/, Target], [/opportunit/, TrendingUp], [/project/, FolderKanban],
   [/quotation|pending_approval/, FileText], [/invoice/, Receipt], [/outstanding|balance/, Wallet],
   [/payment|received/, Banknote], [/task/, ListChecks], [/timesheet|hours/, Clock], [/pipeline/, Layers],

@@ -1,7 +1,8 @@
 import datetime
 from decimal import Decimal
 from rest_framework import serializers
-from .models import FinanceOrder, Invoice, InvoiceItem, InvoiceStatusHistory, Payment
+from .models import BankAccount, FinanceOrder, Invoice, InvoiceItem, InvoiceStatusHistory, Payment
+from .services import payment_status
 
 class InvoiceItemSerializer(serializers.ModelSerializer):
     class Meta:
@@ -20,6 +21,7 @@ class InvoiceSerializer(serializers.ModelSerializer):
     hourly_rate = serializers.DecimalField(max_digits=10, decimal_places=2, write_only=True,
                                            required=False, min_value=Decimal("0.01"))
     order_number = serializers.CharField(source="order.number", read_only=True, default=None)
+    payment_status = serializers.SerializerMethodField()
 
     class Meta:
         model = Invoice
@@ -27,10 +29,13 @@ class InvoiceSerializer(serializers.ModelSerializer):
                   "project_code", "issue_date", "due_date", "currency", "items", "subtotal", "discount",
                   "tax_rate", "tax", "total", "amount_paid", "balance", "status", "cancel_reason",
                   "notes", "invoice_source", "order", "order_number", "timesheet_ids", "hourly_rate",
-                  "created_at", "updated_at"]
+                  "payment_status", "created_at", "updated_at"]
         read_only_fields = ["id", "invoice_number", "client", "branch", "subtotal", "tax", "total",
                             "amount_paid", "balance", "status", "cancel_reason", "invoice_source", "order",
                             "created_at", "updated_at"]
+
+    def get_payment_status(self, obj):
+        return payment_status(obj)
 
     def validate_discount(self, v):
         if v < 0:
@@ -77,15 +82,20 @@ class PaymentSerializer(serializers.ModelSerializer):
     invoice_number = serializers.CharField(source="invoice.invoice_number", read_only=True)
     client_name = serializers.CharField(source="client.name", read_only=True)
     initial_status = serializers.ChoiceField(choices=["pending", "confirmed"], default="confirmed", write_only=True)
-    allow_overpayment = serializers.BooleanField(default=False, write_only=True)
     currency = serializers.CharField(source="invoice.currency", read_only=True)
+    bank_account = serializers.PrimaryKeyRelatedField(
+        queryset=BankAccount.objects.all(), error_messages={
+            "required": "Choose the bank account that received the money.",
+            "null": "Choose the bank account that received the money.",
+            "does_not_exist": "This bank account does not exist."})
+    bank_account_name = serializers.CharField(source="bank_account.name", read_only=True)
 
     class Meta:
         model = Payment
         fields = ["id", "payment_number", "invoice", "invoice_number", "client", "client_name", "amount",
                   "currency", "method", "reference", "payment_date", "status", "notes", "reject_reason",
-                  "recorded_by", "reconciled_by", "reconciled_at", "initial_status", "allow_overpayment",
-                  "created_at"]
+                  "recorded_by", "reconciled_by", "reconciled_at", "initial_status", "bank_account",
+                  "bank_account_name", "created_at"]
         read_only_fields = ["id", "payment_number", "client", "status", "reject_reason", "recorded_by",
                             "reconciled_by", "reconciled_at", "created_at"]
 
@@ -95,9 +105,7 @@ class PaymentSerializer(serializers.ModelSerializer):
         return v
 
     def validate_reference(self, v):
-        if not v.strip():
-            raise serializers.ValidationError("A transaction reference is required.")
-        return v.strip()
+        return (v or "").strip()                     # optional
 
     def validate_payment_date(self, v):
         if v > datetime.date.today():
@@ -109,6 +117,88 @@ class PaymentSerializer(serializers.ModelSerializer):
         if not user.is_super_admin and inv.branch_id not in user.branch_ids():
             raise serializers.ValidationError("You do not have access to this invoice's branch.")
         return inv
+
+    def validate_bank_account(self, bank):
+        user = self.context["request"].user
+        if not user.is_super_admin and bank.branch_id not in user.branch_ids():
+            raise serializers.ValidationError("The bank account must belong to the invoice's branch.")
+        return bank
+
+
+class RegisterPaymentSerializer(serializers.Serializer):
+    """The "Register payment" dialog. The bank account is required (accounts exist); the service checks it."""
+    amount = serializers.DecimalField(max_digits=14, decimal_places=2, error_messages={
+        "required": "Enter the amount.", "invalid": "Enter an amount."})
+    payment_date = serializers.DateField(required=False)
+    method = serializers.ChoiceField(choices=Payment.Method.choices, error_messages={"invalid_choice": "Pick a payment method."})
+    reference = serializers.CharField(required=False, allow_blank=True, default="", max_length=100)
+    notes = serializers.CharField(required=False, allow_blank=True, default="")
+    bank_account = serializers.PrimaryKeyRelatedField(queryset=BankAccount.objects.all(), error_messages={
+        "required": "Choose the bank account that received the money.", "null": "Choose the bank account that received the money.",
+        "does_not_exist": "This bank account does not exist."})
+    idempotency_key = serializers.CharField(required=False, allow_blank=True, max_length=64)
+
+    def validate_amount(self, v):
+        if v <= 0:
+            raise serializers.ValidationError("Amount must be greater than zero.")
+        return v
+
+    def validate_payment_date(self, v):
+        if v > datetime.date.today():
+            raise serializers.ValidationError("Payment date cannot be in the future.")
+        return v
+
+
+class BankAccountSerializer(serializers.ModelSerializer):
+    """Balances are computed (services.with_balance), never written."""
+    branch_name = serializers.CharField(source="branch.name", read_only=True)
+    received = serializers.DecimalField(max_digits=16, decimal_places=2, read_only=True)
+    balance = serializers.DecimalField(max_digits=16, decimal_places=2, read_only=True)
+
+    class Meta:
+        model = BankAccount
+        fields = ["id", "name", "account_number", "currency", "branch", "branch_name", "opening_balance", "received",
+                  "balance", "active", "created_at", "updated_at"]
+        read_only_fields = ["id", "created_at", "updated_at"]
+        validators = []                              # the (branch, name) check below gives a field error instead
+
+    def validate_name(self, v):
+        if not v.strip():
+            raise serializers.ValidationError("Enter the account name.")
+        return v.strip()
+
+    def validate_currency(self, v):
+        v = v.strip().upper()
+        if len(v) != 3 or not v.isalpha():
+            raise serializers.ValidationError("Use a three-letter currency code, for example USD.")
+        return v
+
+    def validate_opening_balance(self, v):
+        if v < 0:
+            raise serializers.ValidationError("The opening balance cannot be negative.")
+        return v
+
+    def validate(self, attrs):
+        get = lambda k: attrs.get(k, getattr(self.instance, k, None))
+        branch, name = get("branch"), get("name")
+        clash = BankAccount.objects.filter(branch=branch, name__iexact=name)
+        if self.instance:
+            clash = clash.exclude(pk=self.instance.pk)
+        if clash.exists():
+            raise serializers.ValidationError({"name": [f"{branch.name} already has an account named \"{name}\"."]})
+        if self.instance and self.instance.payments.exists():
+            for field in ("branch", "currency"):
+                if field in attrs and attrs[field] != getattr(self.instance, field):
+                    raise serializers.ValidationError({field: [
+                        "This account already received payments, so its branch and currency cannot change."]})
+        return attrs
+
+
+class BankOptionSerializer(serializers.ModelSerializer):
+    """The bank selector in the payment form: no balances."""
+    class Meta:
+        model = BankAccount
+        fields = ["id", "name"]
 
 class OrderLineSerializer(serializers.Serializer):
     description = serializers.CharField()

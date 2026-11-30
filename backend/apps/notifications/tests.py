@@ -5,7 +5,7 @@ from apps.branches.models import Branch
 from apps.core.testing import make_user, api_client
 from apps.crm.models import Client
 from apps.finance import services as fin
-from apps.finance.models import Invoice, InvoiceItem
+from apps.finance.models import BankAccount, Invoice, InvoiceItem
 from apps.hr.models import Employee
 from apps.organizations.models import Organization
 from apps.projects.models import Project, ProjectMember, Task
@@ -111,6 +111,7 @@ class WorkNotificationTests(TestCase):
         InvoiceItem.objects.create(invoice=inv, description="x", quantity=1, unit_price=100, line_total=100)
         fin.issue(inv, fin1)
         self.assertEqual(kinds(self.pm), ["invoice_issued"])
-        fin.record_payment(fin1, inv, Decimal("40"), "cash", "R1", TODAY)
+        fin.record_payment(fin1, inv, Decimal("40"), "cash", "R1", TODAY,
+                           bank_account=BankAccount.objects.create(name="My Bank", currency="USD", branch=self.a))
         self.assertEqual(kinds(fin2), ["payment_recorded"])
         self.assertEqual(kinds(fin1), [])                 # the person who recorded it is not notified

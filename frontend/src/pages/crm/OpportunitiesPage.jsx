@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "../../services/api/client";
@@ -21,9 +21,8 @@ import DataTable from "../../components/tables/DataTable";
 import ListSummary, { ListTotals } from "../../components/tables/ListSummary";
 import { usePaginatedList } from "../../hooks/usePaginatedList";
 import { LookupField, SelectField, TextAreaField, TextField } from "../../components/forms/fields";
-import ActivitiesPanel from "./ActivitiesPanel";
+import { ActivityTrigger } from "./ActivityPopover";
 import StarRating from "../../components/forms/StarRating";
-import ActivityIcon from "./ActivityIcon";
 
 const BOARD_KEY = ["/opportunities/", "board"];
 const STAR_FILTERS = [1, 2, 3, 4, 5].map((n) => ({ value: String(n), label: `${n}+ star${n > 1 ? "s" : ""}` }));
@@ -96,7 +95,6 @@ function OpportunityForm({ opp, onClose }) {
         ) : opp?.owner_name && <p className="muted">Owner: {opp.owner_name}</p>}
         <TextAreaField form={form} name="notes" label="Notes" />
       </form>
-      {opp && <ActivitiesPanel opportunity={opp} />}
       {opp && (
         <section className="panel-gap">
           <h3>Stage history</h3>
@@ -118,20 +116,12 @@ function OpportunityForm({ opp, onClose }) {
   );
 }
 
-function NextActivity({ activity: a }) {
-  const when = a.due_date ? formatDate(a.due_date) : "no date";
-  return (
-    <small className={`next-activity ${a.overdue ? "overdue" : ""}`} title={a.summary}
-           aria-label={`Next activity: ${a.summary}, ${a.due_date ? `due ${when}` : "no due date"}${a.overdue ? ", overdue" : ""}`}>
-      <ActivityIcon type={a.type} size={13} /> {when}
-    </small>
-  );
-}
-
 function Card({ card, onMove, onOpen, onDragStart, busy }) {
   const stars = useRating(card);
+  const pressingActivity = useRef(false);        // set while the activity icon is pressed: that never drags the card
   return (
-    <article className="kanban-card" draggable={!busy} onDragStart={(e) => onDragStart(e, card)}
+    <article className="kanban-card" draggable={!busy}
+             onDragStart={(e) => { if (pressingActivity.current) { e.preventDefault(); return; } onDragStart(e, card); }}
              aria-label={`${card.name}, ${card.contact_name}, ${formatNumber(card.expected_revenue)}`}>
       <button type="button" className="kanban-card-title" onClick={() => onOpen(card)}>{card.name}</button>
       <span className="muted">{card.contact_name}</span>
@@ -145,8 +135,10 @@ function Card({ card, onMove, onOpen, onDragStart, busy }) {
           <option value="lost">Mark lost…</option>
         </select>
       </div>
-      {card.next_activity && <NextActivity activity={card.next_activity} />}
-      {card.quote_count > 0 && <small className="muted">{card.quote_count} quotation(s)</small>}
+      <div className="kanban-card-meta">
+        <ActivityTrigger opportunity={card} pressRef={pressingActivity} />
+        {card.quote_count > 0 && <small className="muted">{card.quote_count} quotation(s)</small>}
+      </div>
     </article>
   );
 }
@@ -266,6 +258,7 @@ function OpportunityList() {
     { key: "branch_name", header: "Branch" },
     { key: "expected_revenue", header: "Expected revenue", render: (r) => formatNumber(r.expected_revenue) },
     { key: "stage", header: "Stage", render: (r) => <StatusBadge status={r.stage} /> },
+    { key: "activity", header: "Activity", render: (r) => <ActivityTrigger opportunity={r} /> },
     { key: "created_at", header: "Created", render: (r) => formatDate(r.created_at) },
   ];
   return (

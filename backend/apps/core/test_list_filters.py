@@ -94,11 +94,12 @@ class ListFilterTests(TestCase):
         data = self.same(c, "/opportunities/", open_, stage__in="new,qualified,proposition")
         self.assertEqual(Decimal(str(data["totals"]["expected_revenue"])), open_.aggregate(t=Sum("expected_revenue"))["t"])
 
-    def test_activity_branch_due_date_and_due_before(self):
+    def test_activity_branch_due_on_and_due_before(self):
         c = self.as_user("admin")
-        self.same(c, "/activities/", Activity.objects.filter(due_date__lt=self.today), due_before=self.today.isoformat())
-        day = Activity.objects.exclude(due_date=None).values_list("due_date", flat=True).first()
-        self.same(c, "/activities/", Activity.objects.filter(due_date=day), due_date=day.isoformat())
+        now = timezone.now()
+        self.same(c, "/activities/", Activity.objects.filter(due_at__lt=now), due_before=now.isoformat())
+        day = timezone.localtime(Activity.objects.exclude(due_at=None).values_list("due_at", flat=True).first()).date()
+        self.same(c, "/activities/", Activity.objects.filter(due_at__date=day), due_on=day.isoformat())
         self.same(c, "/activities/", Activity.objects.filter(opportunity__branch=self.hga), branch=self.hga.id)
         s = self.as_user("sales")
         self.same(s, "/activities/", Activity.objects.filter(assigned_to=self.user, status="planned"), narrows=False,

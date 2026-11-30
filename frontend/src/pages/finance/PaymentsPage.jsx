@@ -43,7 +43,7 @@ function ReconciliationTiles({ filters }) {
 
 export default function PaymentsPage() {
   const { hasRole } = useAuth();
-  const canWrite = hasRole("finance");          // Finance-department employees read only
+  const canWrite = hasRole("finance");          // confirm, reject, reconcile: the Finance role only
   const qc = useQueryClient();
   const list = usePaginatedList("/payments/", {}, { urlState: true });
   const [rejecting, setRejecting] = useState(null);
@@ -58,6 +58,7 @@ export default function PaymentsPage() {
     { key: "invoice_number", header: "Invoice" },
     { key: "client_name", header: "Client" },
     { key: "amount", header: "Amount", render: (r) => formatMoney(r.amount, r.currency) },
+    { key: "bank_account_name", header: "Bank" },
     { key: "method", header: "Method", render: (r) => titleCase(r.method) },
     { key: "reference", header: "Reference" },
     { key: "payment_date", header: "Date", render: (r) => formatDate(r.payment_date) },

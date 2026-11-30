@@ -36,10 +36,18 @@ def project_member_added(project, employee, actor):
     notify([employee.user], "project_assigned", f"You were added to project {project.project_code}",
            f"You are now a member of {project.name}.", actor, project, project.branch_id)
 
+def _when(task):
+    from django.utils import timezone
+    if task.deadline is None:
+        return str(task.due_date)
+    return timezone.localtime(task.deadline).strftime("%b %d, %Y %H:%M").replace(" 0", " ")
+
+
 def task_assigned(task, actor):
     if task.assigned_employee:
         notify([task.assigned_employee.user], "task_assigned", f"New task: {task.title}",
-               f"Due {task.due_date} on project {task.project.project_code}.", actor, task, task.project.branch_id)
+               f"Deadline {_when(task)} on project {task.project.project_code}"
+               f"{f' ({task.stage.name})' if task.stage_id else ''}.", actor, task, task.project.branch_id)
 
 def timesheet_submitted(ts, actor):
     notify([ts.project.manager], "timesheet_submitted", "Timesheet waiting for review",
@@ -65,9 +73,10 @@ def payment_recorded(payment, actor):
 
 def order_handed_over(order, project, finance_order, actor):
     notify(_role_users("project_manager", order.branch_id), "project_handover",
-           f"New project to take over: {project.project_code}",
+           f"New project to plan: {project.project_code}",
            f"Quotation {order.quote.quote_number} was confirmed for {order.client.name}. "
-           f"Take over project {project.name} from the hand-over list.", actor, project, order.branch_id)
+           f"Plan project {project.name} from the hand-over list: set its planned start and end dates.",
+           actor, project, order.branch_id)
     notify(_finance_users(order.branch_id), "order_to_invoice", f"Order {finance_order.number} is ready to invoice",
            f"Total {order.total} {order.currency} for {order.client.name}.", actor, finance_order, order.branch_id)
 

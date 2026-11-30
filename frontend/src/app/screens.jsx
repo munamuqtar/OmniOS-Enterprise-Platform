@@ -4,7 +4,6 @@ import LeadDetailPage from "../pages/crm/LeadDetailPage";
 import ClientsPage from "../pages/crm/ClientsPage";
 import ClientDetailPage from "../pages/crm/ClientDetailPage";
 import OpportunitiesPage from "../pages/crm/OpportunitiesPage";
-import ActivitiesPage from "../pages/crm/ActivitiesPage";
 import QuotationsPage from "../pages/sales/QuotationsPage";
 import QuoteFormPage from "../pages/sales/QuoteFormPage";
 import QuoteDetailPage from "../pages/sales/QuoteDetailPage";
@@ -16,6 +15,8 @@ import InvoicesPage from "../pages/finance/InvoicesPage";
 import InvoiceFormPage from "../pages/finance/InvoiceFormPage";
 import InvoiceDetailPage from "../pages/finance/InvoiceDetailPage";
 import PaymentsPage from "../pages/finance/PaymentsPage";
+import AccountsPage from "../pages/finance/AccountsPage";
+import AccountDetailPage from "../pages/finance/AccountDetailPage";
 import EmployeesPage from "../pages/hr/EmployeesPage";
 import EmployeeDetailPage from "../pages/hr/EmployeeDetailPage";
 import RecruitmentPage from "../pages/hr/RecruitmentPage";
@@ -72,7 +73,6 @@ export const SCREENS = [
 
   { label: "Leads", path: "/crm/leads", group: "CRM", roles: ["sales"], element: <LeadsPage /> },
   { label: "Opportunities", path: "/crm/opportunities", group: "CRM", roles: ["sales"], element: <OpportunitiesPage /> },
-  { label: "Activities", path: "/crm/activities", group: "CRM", roles: ["sales"], element: <ActivitiesPage /> },
 
   { label: "Quotations", path: "/sales/quotations", group: "Sales", roles: ["sales", "finance"], navRoles: ["sales"], element: <QuotationsPage /> },
   { label: "Orders", path: "/sales/orders", group: "Sales", roles: ["sales", "finance", "project_manager"], navRoles: ["sales"], element: <OrdersPage /> },
@@ -83,9 +83,10 @@ export const SCREENS = [
   { label: "Tasks", path: "/tasks", group: "Projects", roles: ["project_manager", "sales", "employee"], navRoles: ["project_manager"], element: <TasksPage /> },
   { label: "Timesheets", path: "/timesheets", group: "Projects", roles: ["employee", "project_manager", "hr", "finance"], navRoles: ["project_manager"], element: <TimesheetsPage /> },
 
-  { label: "Orders", path: "/finance/orders", group: "Finance", roles: ["finance", "finance_team"], element: <FinanceOrdersPage /> },
+  { label: "Accounts", path: "/finance/accounts", group: "Finance", roles: ["finance"], element: <AccountsPage /> },     // Super Admin and Finance role
   { label: "Invoices", path: "/finance/invoices", group: "Finance", roles: ["finance", "finance_team", "sales_manager", "project_manager"], navRoles: ["finance", "finance_team"], element: <InvoicesPage /> },
   { label: "Payments", path: "/finance/payments", group: "Finance", roles: ["finance", "finance_team"], element: <PaymentsPage /> },
+  { label: "Orders", path: "/finance/orders", group: "Finance", roles: ["finance", "finance_team"], element: <FinanceOrdersPage /> },
   { label: "Expenses", path: "/finance/expenses", group: "Finance", roles: ["finance"], element: <ExpensesPage mode="finance" /> },
   { label: "Payroll", path: "/finance/payroll", group: "Finance", roles: ["finance"], element: <PayrollPage mode="finance" /> },
 
@@ -108,6 +109,7 @@ export const EXTRA_ROUTES = [
   { path: "/sales/quotations/:id", roles: ["sales", "finance"], element: <QuoteDetailPage /> },
   { path: "/projects/:id", roles: ["project_manager", "sales", "finance", "employee"], element: <ProjectDetailPage /> },
   { path: "/finance/invoices/new", roles: ["finance"], element: <InvoiceFormPage /> },
+  { path: "/finance/accounts/:id", roles: ["finance"], element: <AccountDetailPage /> },
   { path: "/finance/invoices/:id", roles: ["finance", "finance_team", "sales_manager", "project_manager"], element: <InvoiceDetailPage /> },
   { path: "/hr/employees/:id", roles: null, element: <EmployeeDetailPage /> },
   { path: "/hr/recruitment/applications/:id", roles: ["hr"], element: <ApplicationDetailPage /> },

@@ -1,3 +1,4 @@
+import datetime
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
@@ -147,6 +148,21 @@ def change_opp_stage(opp, new_stage, user, reason=""):
 
 # ---------------------------------------------------------------- opportunity activities
 
+DUE_KINDS = ("today", "overdue")
+
+
+def due_activities(kind, now=None):
+    """Planned activities that are overdue (the due moment has passed) or due later today (local time).
+    The two never overlap. The dashboard cards and the opportunity filters both use this."""
+    now = now or timezone.now()
+    planned = Activity.objects.filter(status="planned")
+    if kind == "overdue":
+        return planned.filter(due_at__lt=now)
+    local = timezone.localtime(now)
+    tomorrow = (local + datetime.timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    return planned.filter(due_at__gte=now, due_at__lt=tomorrow)
+
+
 def _check_assignee(user, branch_id):
     if "sales" not in user.access or not user.is_active:
         raise ValidationError({"assigned_to": ["Assign the activity to an active Sales user."]})
@@ -155,19 +171,22 @@ def _check_assignee(user, branch_id):
 
 
 @transaction.atomic
-def schedule_activity(opp, user, type, summary, due_date=None, assigned_to=None):
+def schedule_activity(opp, user, type, summary, due_at=None, assigned_to=None):
     opp = Opportunity.objects.select_for_update().get(pk=opp.pk)
     if opp.stage == "lost":
         raise ValidationError({"opportunity": ["Activities cannot be scheduled on a lost opportunity."]})
+    errors = {}
     if not (summary or "").strip():
-        raise ValidationError({"summary": ["Describe the activity."]})
-    if due_date is not None and due_date < timezone.localdate():
-        raise ValidationError({"due_date": ["The due date cannot be in the past."]})
+        errors["summary"] = ["Describe the activity."]
+    if due_at is not None and due_at < timezone.now():
+        errors["due_at"] = ["The due date and time cannot be in the past."]
+    if errors:
+        raise ValidationError(errors)
     if assigned_to is None:
         assigned_to = user if "sales" in user.access else None
     if assigned_to is not None:
         _check_assignee(assigned_to, opp.branch_id)
-    return Activity.objects.create(opportunity=opp, type=type, summary=summary.strip(), due_date=due_date,
+    return Activity.objects.create(opportunity=opp, type=type, summary=summary.strip(), due_at=due_at,
                                    assigned_to=assigned_to, created_by=user)
 
 

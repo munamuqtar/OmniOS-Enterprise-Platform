@@ -5,6 +5,7 @@ from django.test import TestCase
 from apps.branches.models import Branch
 from apps.core.testing import make_user, api_client
 from apps.crm.models import Client
+from apps.finance.models import BankAccount
 from apps.hr.models import Employee
 from apps.organizations.models import Organization
 from apps.projects.models import Project, Task
@@ -26,6 +27,7 @@ class FinanceTests(TestCase):
         self.pm2 = make_user("pm2", "project_manager", [self.a])
         self.admin = make_user("root", "super_admin", [])
         self.client_rec = Client.objects.create(name="Cli", email="c@x.com", branch=self.a)
+        self.bank = BankAccount.objects.create(name="My Bank", currency="USD", branch=self.a)
         self.project = self._project("P1", self.pm)
         self.project2 = self._project("P2", self.pm2)
         self.emp = Employee.objects.create(work_department="project", employee_number="E1", first_name="Eva", last_name="One",
@@ -68,7 +70,7 @@ class FinanceTests(TestCase):
         return iid
 
     def pay(self, iid, amount, client=None, **over):
-        body = {"invoice": iid, "amount": str(amount), "method": "bank_transfer",
+        body = {"invoice": iid, "amount": str(amount), "method": "bank_transfer", "bank_account": str(self.bank.id),
                 "reference": uuid.uuid4().hex[:10], "payment_date": TODAY.isoformat()}
         body.update(over)
         return (client or self.f).post("/api/v1/payments/", body, format="json")
@@ -136,19 +138,24 @@ class FinanceTests(TestCase):
         d = self.invoice(iid)
         self.assertEqual((d["status"], Decimal(d["balance"])), ("paid", Decimal("0.00")))
 
-    def test_overpayment_needs_super_admin_authorization(self):
+    def test_overpayment_is_never_allowed_not_even_for_a_super_admin(self):
         iid = self.make_invoice()
-        self.assertEqual(self.pay(iid, 900).status_code, 400)
-        self.assertEqual(self.pay(iid, 900, allow_overpayment=True).status_code, 400)   # finance cannot authorize
-        res = self.pay(iid, 900, client=api_client(self.admin), allow_overpayment=True)
-        self.assertEqual(res.status_code, 201, res.data)
+        for client in (self.f, api_client(self.admin)):
+            res = self.pay(iid, 900, client=client, allow_overpayment=True)       # the old flag is ignored
+            self.assertEqual(res.status_code, 400)
+            self.assertIn("Overpayments are not allowed", res.data["errors"]["amount"][0])
+        self.assertEqual(self.pay(iid, 800, initial_status="pending").status_code, 201)
+        res = self.pay(iid, 30)                                                     # 825 due, 800 already pending
+        self.assertIn("waiting for confirmation", res.data["errors"]["amount"][0])
+        self.assertEqual(self.pay(iid, 25).status_code, 201)                        # exactly what is left
         d = self.invoice(iid)
-        self.assertEqual((d["status"], Decimal(d["balance"])), ("paid", Decimal("0.00")))
+        self.assertEqual((d["status"], Decimal(d["balance"])), ("partially_paid", Decimal("800.00")))  # 800 still pending
 
     def test_payment_validation(self):
         iid = self.make_invoice()
         self.assertEqual(self.pay(iid, 0).status_code, 400)
-        self.assertEqual(self.pay(iid, 10, reference="").status_code, 400)
+        self.assertEqual(self.pay(iid, 10, reference="").status_code, 201)          # the reference is optional
+        self.assertEqual(self.pay(iid, 10, reference="").status_code, 201)          # and blank ones never clash
         self.assertEqual(self.pay(iid, 10, payment_date=days(1).isoformat()).status_code, 400)
         self.assertEqual(self.pay(iid, 10, reference="DUP1").status_code, 201)
         self.assertEqual(self.pay(iid, 10, reference="DUP1").status_code, 400)

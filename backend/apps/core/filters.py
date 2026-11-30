@@ -18,10 +18,9 @@ def total_of(qs, field, currency_field=None):
 
 
 class ListTotalsMixin:
-    """
-    Adds "totals" to a paginated list: the sums of `totals_fields` over every row that matches the filters,
-    not only the current page. totals_fields = (("balance", "currency"), ("hours", None), ...).
-    """
+    # Adds "totals" to a paginated list: the sums of `totals_fields` over every row that matches the filters,
+    # not only the current page. totals_fields = (("balance", "currency"), ("hours", None), ...).
+    # (A comment, not a docstring: drf-spectacular would show a mixin's docstring as the endpoint description.)
     totals_fields = ()
 
     def list(self, request, *args, **kwargs):

@@ -8,17 +8,17 @@
    "total_opportunities": 13,
    "active_projects": 2,
    "pending_quotations": 1,
-   "total_invoices": 3,
+   "total_invoices": 4,
    "outstanding_balance": [
     {
      "currency": "USD",
-     "amount": 5517.0
+     "amount": 6797.0
     }
    ],
    "payments_received": [
     {
      "currency": "USD",
-     "amount": 2400.0
+     "amount": 5845.0
     }
    ]
   },
@@ -115,7 +115,8 @@
      "status__in": "confirmed,reconciled"
     }
    }
-  }
+  },
+  "labels": {}
  },
  "admin:executive:branch": {
   "kpis": {
@@ -130,13 +131,13 @@
    "outstanding_balance": [
     {
      "currency": "USD",
-     "amount": 5517.0
+     "amount": 2072.0
     }
    ],
    "payments_received": [
     {
      "currency": "USD",
-     "amount": 2400.0
+     "amount": 5845.0
     }
    ]
   },
@@ -148,7 +149,7 @@
     "total": null,
     "view": {},
     "params": {
-     "branch": "b6dde6ce-e469-4af7-83a8-a96c18af7e80"
+     "branch": "b90f3978-6163-4c2d-bd00-bf81f0af0e60"
     }
    },
    "total_branches": {
@@ -158,7 +159,7 @@
     "total": null,
     "view": {},
     "params": {
-     "branch": "b6dde6ce-e469-4af7-83a8-a96c18af7e80"
+     "branch": "b90f3978-6163-4c2d-bd00-bf81f0af0e60"
     }
    },
    "total_clients": {
@@ -168,7 +169,7 @@
     "total": null,
     "view": {},
     "params": {
-     "branch": "b6dde6ce-e469-4af7-83a8-a96c18af7e80"
+     "branch": "b90f3978-6163-4c2d-bd00-bf81f0af0e60"
     }
    },
    "total_leads": {
@@ -178,7 +179,7 @@
     "total": null,
     "view": {},
     "params": {
-     "branch": "b6dde6ce-e469-4af7-83a8-a96c18af7e80"
+     "branch": "b90f3978-6163-4c2d-bd00-bf81f0af0e60"
     }
    },
    "total_opportunities": {
@@ -190,7 +191,7 @@
      "view": "list"
     },
     "params": {
-     "branch": "b6dde6ce-e469-4af7-83a8-a96c18af7e80"
+     "branch": "b90f3978-6163-4c2d-bd00-bf81f0af0e60"
     }
    },
    "active_projects": {
@@ -201,7 +202,7 @@
     "view": {},
     "params": {
      "status": "active",
-     "branch": "b6dde6ce-e469-4af7-83a8-a96c18af7e80"
+     "branch": "b90f3978-6163-4c2d-bd00-bf81f0af0e60"
     }
    },
    "pending_quotations": {
@@ -212,7 +213,7 @@
     "view": {},
     "params": {
      "status": "pending_approval",
-     "branch": "b6dde6ce-e469-4af7-83a8-a96c18af7e80"
+     "branch": "b90f3978-6163-4c2d-bd00-bf81f0af0e60"
     }
    },
    "total_invoices": {
@@ -223,7 +224,7 @@
     "view": {},
     "params": {
      "status__in": "draft,issued,partially_paid,paid,overdue",
-     "branch": "b6dde6ce-e469-4af7-83a8-a96c18af7e80"
+     "branch": "b90f3978-6163-4c2d-bd00-bf81f0af0e60"
     }
    },
    "outstanding_balance": {
@@ -234,7 +235,7 @@
     "view": {},
     "params": {
      "status__in": "issued,partially_paid,overdue",
-     "branch": "b6dde6ce-e469-4af7-83a8-a96c18af7e80"
+     "branch": "b90f3978-6163-4c2d-bd00-bf81f0af0e60"
     }
    },
    "payments_received": {
@@ -245,10 +246,11 @@
     "view": {},
     "params": {
      "status__in": "confirmed,reconciled",
-     "branch": "b6dde6ce-e469-4af7-83a8-a96c18af7e80"
+     "branch": "b90f3978-6163-4c2d-bd00-bf81f0af0e60"
     }
    }
-  }
+  },
+  "labels": {}
  },
  "hr:hr": {
   "kpis": {
@@ -355,7 +357,8 @@
      "stage": "hired"
     }
    }
-  }
+  },
+  "labels": {}
  },
  "sales_manager:sales": {
   "kpis": {
@@ -478,27 +481,29 @@
     "params": {}
    },
    "my_activities_due_today": {
-    "path": "/crm/activities",
-    "endpoint": "/activities/",
-    "noun": "activities due today",
+    "path": "/crm/opportunities",
+    "endpoint": "/opportunities/",
+    "noun": "opportunities with my activity due today",
     "total": null,
-    "view": {},
+    "view": {
+     "view": "list"
+    },
     "params": {
-     "mine": "true",
-     "status": "planned",
-     "due_date": "2026-11-30"
+     "activity_due": "today",
+     "activity_mine": "true"
     }
    },
    "my_activities_overdue": {
-    "path": "/crm/activities",
-    "endpoint": "/activities/",
-    "noun": "overdue activities",
+    "path": "/crm/opportunities",
+    "endpoint": "/opportunities/",
+    "noun": "opportunities with my overdue activity",
     "total": null,
-    "view": {},
+    "view": {
+     "view": "list"
+    },
     "params": {
-     "mine": "true",
-     "status": "planned",
-     "due_before": "2026-11-30"
+     "activity_due": "overdue",
+     "activity_mine": "true"
     }
    },
    "quotations_to_confirm": {
@@ -511,7 +516,8 @@
      "to_confirm": "true"
     }
    }
-  }
+  },
+  "labels": {}
  },
  "sales:sales": {
   "kpis": {
@@ -633,42 +639,62 @@
     "params": {}
    },
    "my_activities_due_today": {
-    "path": "/crm/activities",
-    "endpoint": "/activities/",
-    "noun": "activities due today",
+    "path": "/crm/opportunities",
+    "endpoint": "/opportunities/",
+    "noun": "opportunities with my activity due today",
     "total": null,
-    "view": {},
+    "view": {
+     "view": "list"
+    },
     "params": {
-     "mine": "true",
-     "status": "planned",
-     "due_date": "2026-11-30"
+     "activity_due": "today",
+     "activity_mine": "true"
     }
    },
    "my_activities_overdue": {
-    "path": "/crm/activities",
-    "endpoint": "/activities/",
-    "noun": "overdue activities",
+    "path": "/crm/opportunities",
+    "endpoint": "/opportunities/",
+    "noun": "opportunities with my overdue activity",
     "total": null,
-    "view": {},
+    "view": {
+     "view": "list"
+    },
     "params": {
-     "mine": "true",
-     "status": "planned",
-     "due_before": "2026-11-30"
+     "activity_due": "overdue",
+     "activity_mine": "true"
     }
    }
-  }
+  },
+  "labels": {}
  },
  "pm:projects": {
   "kpis": {
+   "projects_to_plan": 2,
    "active_projects": 1,
    "completed_projects": 0,
    "total_tasks": 4,
+   "tasks_to_do": 1,
+   "tasks_in_progress": 1,
+   "tasks_in_review": 1,
+   "tasks_done": 1,
    "overdue_tasks": 1,
    "pending_timesheets": 1,
    "approved_timesheets": 5,
-   "approved_hours": 40.0
+   "approved_hours": 40.0,
+   "employee_f976f97b7e344d8d91a8d3507078cd91": 1,
+   "employee_fd2f88e5f8b445a881bde68e92f7c15c": 4
   },
   "drilldown": {
+   "projects_to_plan": {
+    "path": "/projects",
+    "endpoint": "/projects/",
+    "noun": "projects to plan",
+    "total": null,
+    "view": {},
+    "params": {
+     "status": "to_plan"
+    }
+   },
    "active_projects": {
     "path": "/projects",
     "endpoint": "/projects/",
@@ -698,7 +724,56 @@
     "total": null,
     "view": {},
     "params": {
-     "managed_by_me": "true"
+     "managed_by_me": "true",
+     "parent__isnull": "true"
+    }
+   },
+   "tasks_to_do": {
+    "path": "/tasks",
+    "endpoint": "/tasks/",
+    "noun": "tasks to do",
+    "total": null,
+    "view": {},
+    "params": {
+     "managed_by_me": "true",
+     "parent__isnull": "true",
+     "status": "todo"
+    }
+   },
+   "tasks_in_progress": {
+    "path": "/tasks",
+    "endpoint": "/tasks/",
+    "noun": "tasks in progress",
+    "total": null,
+    "view": {},
+    "params": {
+     "managed_by_me": "true",
+     "parent__isnull": "true",
+     "status": "in_progress"
+    }
+   },
+   "tasks_in_review": {
+    "path": "/tasks",
+    "endpoint": "/tasks/",
+    "noun": "tasks in review",
+    "total": null,
+    "view": {},
+    "params": {
+     "managed_by_me": "true",
+     "parent__isnull": "true",
+     "status": "review"
+    }
+   },
+   "tasks_done": {
+    "path": "/tasks",
+    "endpoint": "/tasks/",
+    "noun": "tasks done",
+    "total": null,
+    "view": {},
+    "params": {
+     "managed_by_me": "true",
+     "parent__isnull": "true",
+     "status": "completed"
     }
    },
    "overdue_tasks": {
@@ -709,8 +784,7 @@
     "view": {},
     "params": {
      "managed_by_me": "true",
-     "status__in": "todo,in_progress,review",
-     "due_before": "2026-11-30"
+     "overdue": "true"
     }
    },
    "pending_timesheets": {
@@ -745,7 +819,35 @@
      "managed_by_me": "true",
      "status": "approved"
     }
+   },
+   "employee_f976f97b7e344d8d91a8d3507078cd91": {
+    "path": "/tasks",
+    "endpoint": "/tasks/",
+    "noun": "open tasks",
+    "total": null,
+    "view": {},
+    "params": {
+     "managed_by_me": "true",
+     "assigned_employee": "f976f97b-7e34-4d8d-91a8-d3507078cd91",
+     "status__in": "todo,in_progress,review"
+    }
+   },
+   "employee_fd2f88e5f8b445a881bde68e92f7c15c": {
+    "path": "/tasks",
+    "endpoint": "/tasks/",
+    "noun": "open tasks",
+    "total": null,
+    "view": {},
+    "params": {
+     "managed_by_me": "true",
+     "assigned_employee": "fd2f88e5-f8b4-45a8-81bd-e68e92f7c15c",
+     "status__in": "todo,in_progress,review"
+    }
    }
+  },
+  "labels": {
+   "employee_f976f97b7e344d8d91a8d3507078cd91": "Open tasks \u00b7 Deeq Abdi",
+   "employee_fd2f88e5f8b445a881bde68e92f7c15c": "Open tasks \u00b7 Eman Employee"
   }
  },
  "finance:finance": {
@@ -758,13 +860,32 @@
     }
    ],
    "total_invoices": 3,
-   "paid_invoices": 0,
-   "partially_paid_invoices": 2,
+   "unpaid_invoices": 1,
+   "unpaid_amount": [
+    {
+     "currency": "USD",
+     "amount": 960.0
+    }
+   ],
+   "partial_invoices": 1,
+   "partial_balance": [
+    {
+     "currency": "USD",
+     "amount": 1112.0
+    }
+   ],
+   "paid_invoices": 1,
+   "paid_amount": [
+    {
+     "currency": "USD",
+     "amount": 5445.0
+    }
+   ],
    "overdue_invoices": 1,
    "outstanding_balance": [
     {
      "currency": "USD",
-     "amount": 5517.0
+     "amount": 2072.0
     }
    ],
    "overdue_balance": [
@@ -776,7 +897,19 @@
    "payments_received": [
     {
      "currency": "USD",
-     "amount": 2400.0
+     "amount": 5845.0
+    }
+   ],
+   "bank_a915635318db4654a54f616c56107191": [
+    {
+     "currency": "USD",
+     "amount": 16345.0
+    }
+   ],
+   "bank_11e689b753734410b6b5741af0f06313": [
+    {
+     "currency": "USD",
+     "amount": 6800.0
     }
    ]
   },
@@ -811,6 +944,50 @@
      "status__in": "draft,issued,partially_paid,paid,overdue"
     }
    },
+   "unpaid_invoices": {
+    "path": "/finance/invoices",
+    "endpoint": "/invoices/",
+    "noun": "unpaid invoices",
+    "total": null,
+    "view": {},
+    "params": {
+     "status__in": "issued,partially_paid,paid,overdue",
+     "payment_status": "unpaid"
+    }
+   },
+   "unpaid_amount": {
+    "path": "/finance/invoices",
+    "endpoint": "/invoices/",
+    "noun": "unpaid invoices",
+    "total": "balance",
+    "view": {},
+    "params": {
+     "status__in": "issued,partially_paid,paid,overdue",
+     "payment_status": "unpaid"
+    }
+   },
+   "partial_invoices": {
+    "path": "/finance/invoices",
+    "endpoint": "/invoices/",
+    "noun": "partially paid invoices",
+    "total": null,
+    "view": {},
+    "params": {
+     "status__in": "issued,partially_paid,paid,overdue",
+     "payment_status": "partial"
+    }
+   },
+   "partial_balance": {
+    "path": "/finance/invoices",
+    "endpoint": "/invoices/",
+    "noun": "partially paid invoices",
+    "total": "balance",
+    "view": {},
+    "params": {
+     "status__in": "issued,partially_paid,paid,overdue",
+     "payment_status": "partial"
+    }
+   },
    "paid_invoices": {
     "path": "/finance/invoices",
     "endpoint": "/invoices/",
@@ -818,17 +995,19 @@
     "total": null,
     "view": {},
     "params": {
-     "status": "paid"
+     "status__in": "issued,partially_paid,paid,overdue",
+     "payment_status": "paid"
     }
    },
-   "partially_paid_invoices": {
+   "paid_amount": {
     "path": "/finance/invoices",
     "endpoint": "/invoices/",
-    "noun": "partially paid invoices",
-    "total": null,
+    "noun": "paid invoices",
+    "total": "amount_paid",
     "view": {},
     "params": {
-     "status": "partially_paid"
+     "status__in": "issued,partially_paid,paid,overdue",
+     "payment_status": "paid"
     }
    },
    "overdue_invoices": {
@@ -870,7 +1049,31 @@
     "params": {
      "status__in": "confirmed,reconciled"
     }
+   },
+   "bank_a915635318db4654a54f616c56107191": {
+    "path": "/finance/accounts",
+    "endpoint": "/bank-accounts/",
+    "noun": "bank account",
+    "total": "balance",
+    "view": {},
+    "params": {
+     "id": "a9156353-18db-4654-a54f-616c56107191"
+    }
+   },
+   "bank_11e689b753734410b6b5741af0f06313": {
+    "path": "/finance/accounts",
+    "endpoint": "/bank-accounts/",
+    "noun": "bank account",
+    "total": "balance",
+    "view": {},
+    "params": {
+     "id": "11e689b7-5373-4410-b6b5-741af0f06313"
+    }
    }
+  },
+  "labels": {
+   "bank_a915635318db4654a54f616c56107191": "My Bank",
+   "bank_11e689b753734410b6b5741af0f06313": "Salaam Bank"
   }
  },
  "finance_clerk:finance": {
@@ -883,13 +1086,32 @@
     }
    ],
    "total_invoices": 3,
-   "paid_invoices": 0,
-   "partially_paid_invoices": 2,
+   "unpaid_invoices": 1,
+   "unpaid_amount": [
+    {
+     "currency": "USD",
+     "amount": 960.0
+    }
+   ],
+   "partial_invoices": 1,
+   "partial_balance": [
+    {
+     "currency": "USD",
+     "amount": 1112.0
+    }
+   ],
+   "paid_invoices": 1,
+   "paid_amount": [
+    {
+     "currency": "USD",
+     "amount": 5445.0
+    }
+   ],
    "overdue_invoices": 1,
    "outstanding_balance": [
     {
      "currency": "USD",
-     "amount": 5517.0
+     "amount": 2072.0
     }
    ],
    "overdue_balance": [
@@ -901,7 +1123,7 @@
    "payments_received": [
     {
      "currency": "USD",
-     "amount": 2400.0
+     "amount": 5845.0
     }
    ]
   },
@@ -936,6 +1158,50 @@
      "status__in": "draft,issued,partially_paid,paid,overdue"
     }
    },
+   "unpaid_invoices": {
+    "path": "/finance/invoices",
+    "endpoint": "/invoices/",
+    "noun": "unpaid invoices",
+    "total": null,
+    "view": {},
+    "params": {
+     "status__in": "issued,partially_paid,paid,overdue",
+     "payment_status": "unpaid"
+    }
+   },
+   "unpaid_amount": {
+    "path": "/finance/invoices",
+    "endpoint": "/invoices/",
+    "noun": "unpaid invoices",
+    "total": "balance",
+    "view": {},
+    "params": {
+     "status__in": "issued,partially_paid,paid,overdue",
+     "payment_status": "unpaid"
+    }
+   },
+   "partial_invoices": {
+    "path": "/finance/invoices",
+    "endpoint": "/invoices/",
+    "noun": "partially paid invoices",
+    "total": null,
+    "view": {},
+    "params": {
+     "status__in": "issued,partially_paid,paid,overdue",
+     "payment_status": "partial"
+    }
+   },
+   "partial_balance": {
+    "path": "/finance/invoices",
+    "endpoint": "/invoices/",
+    "noun": "partially paid invoices",
+    "total": "balance",
+    "view": {},
+    "params": {
+     "status__in": "issued,partially_paid,paid,overdue",
+     "payment_status": "partial"
+    }
+   },
    "paid_invoices": {
     "path": "/finance/invoices",
     "endpoint": "/invoices/",
@@ -943,17 +1209,19 @@
     "total": null,
     "view": {},
     "params": {
-     "status": "paid"
+     "status__in": "issued,partially_paid,paid,overdue",
+     "payment_status": "paid"
     }
    },
-   "partially_paid_invoices": {
+   "paid_amount": {
     "path": "/finance/invoices",
     "endpoint": "/invoices/",
-    "noun": "partially paid invoices",
-    "total": null,
+    "noun": "paid invoices",
+    "total": "amount_paid",
     "view": {},
     "params": {
-     "status": "partially_paid"
+     "status__in": "issued,partially_paid,paid,overdue",
+     "payment_status": "paid"
     }
    },
    "overdue_invoices": {
@@ -996,13 +1264,14 @@
      "status__in": "confirmed,reconciled"
     }
    }
-  }
+  },
+  "labels": {}
  },
  "employee:me": {
   "kpis": {
    "attendance_hours_this_week": 0.0,
    "timesheet_hours_this_week": 0.0,
-   "open_tasks": 2,
+   "open_tasks": 4,
    "overdue_tasks": 1,
    "annual_leave_remaining": 18.0,
    "sick_leave_remaining": 10.0,
@@ -1028,8 +1297,7 @@
     "view": {},
     "params": {
      "mine": "true",
-     "status__in": "todo,in_progress,review",
-     "due_before": "2026-11-30"
+     "overdue": "true"
     }
    },
    "pending_expenses": {
@@ -1043,10 +1311,11 @@
      "status": "submitted"
     }
    }
-  }
+  },
+  "labels": {}
  },
  "_branch": {
-  "id": "b6dde6ce-e469-4af7-83a8-a96c18af7e80",
+  "id": "b90f3978-6163-4c2d-bd00-bf81f0af0e60",
   "name": "Mogadishu"
  }
 }

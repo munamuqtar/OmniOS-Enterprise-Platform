@@ -16,6 +16,7 @@ import FormDialog from "../../components/modals/FormDialog";
 import DataTable from "../../components/tables/DataTable";
 import SearchBox, { FilterSelect } from "../../components/forms/SearchBox";
 import { CheckboxGroup, SelectField, TextField } from "../../components/forms/fields";
+import { EMPLOYEE_PASSWORD_HINT, employeePasswordError } from "../../utils/passwords";
 import { DEPARTMENTS, ROLE_ORDER, departmentLabel } from "../../utils/roles";
 
 function useRoleOptions() {
@@ -46,6 +47,7 @@ function UserForm({ account, onClose }) {
     if (!role) errors.role = "Pick a role.";
     if (role === "employee" && !work_department) errors.work_department = "Pick the employee's department.";
     if (role === "employee" && rest.branch_ids.length !== 1) errors.branch_ids = "An employee belongs to exactly one branch.";
+    if (role === "employee" && (password || !account) && employeePasswordError(password)) errors.password = employeePasswordError(password);
     if (Object.keys(errors).length) { form.setErrors(errors); return; }
     const body = { ...rest, role_codes: [role], ...(role === "employee" ? { work_department } : {}), ...(password ? { password } : {}) };
     const r = await save.run(body);
@@ -62,7 +64,9 @@ function UserForm({ account, onClose }) {
         <TextField form={form} name="first_name" label="First name" />
         <TextField form={form} name="last_name" label="Last name" />
         <TextField form={form} name="password" label="Password" type="password" autoComplete="new-password"
-                   required={!account} hint={account ? "Leave empty to keep the current password." : "At least 10 characters, not a common password."} />
+                   required={!account} hint={[account && "Leave empty to keep the current password.",
+                                              form.values.role === "employee" ? `${EMPLOYEE_PASSWORD_HINT}.` : !account && "At least 10 characters, not a common password."]
+                                             .filter(Boolean).join(" ")} />
         <SelectField form={form} name="role" label="Role" required options={roleOptions}
                      hint="Super Admin, HR, Sales Manager, Finance and Project Manager are created here only. Employees can also be created by HR." />
         {isEmployee && (

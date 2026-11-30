@@ -11,7 +11,7 @@ from apps.branches.models import Branch
 from apps.crm import services as crm
 from apps.crm.models import Activity, Lead, Opportunity
 from apps.finance import services as fin
-from apps.finance.models import FinanceOrder
+from apps.finance.models import BankAccount, FinanceOrder
 from apps.core.money import money
 from apps.hr import services as hrs
 from apps.hr.models import Attendance, Department, Employee, Expense
@@ -227,7 +227,8 @@ class Command(BaseCommand):
         erp.refresh_from_db()
         portal.refresh_from_db()
         project = proj.take_over(erp.converted_project, pm)
-        proj.take_over(portal.converted_project, pm)
+        project = proj.plan_project(project, pm, d(-30), d(60), notes="Phase 1 by the end of next month.")
+        proj.take_over(portal.converted_project, pm)              # taken over, still to plan (no dates yet)
         proj.add_member(project, emps["employee"], "Developer")
         proj.add_member(project, dev2, "Developer")
         project = proj.change_project_status(project, "active", pm)
@@ -245,11 +246,27 @@ class Command(BaseCommand):
             proj.change_task_status(tasks[2], status, pm)
         for status in ("in_progress", "review"):
             proj.change_task_status(tasks[3], status, pm)
+        # Deadlines with a time, subtasks and a custom stage on the ERP board
+        for task, (days, hour) in zip(tasks, ((-5, 16), (20, 12), (10, 17), (40, 10))):
+            task.refresh_from_db()                         # statuses and stages were changed by the services above
+            task.deadline = timezone.make_aware(datetime.datetime.combine(d(days), datetime.time(hour, 0)))
+            task.save(update_fields=["deadline", "updated_at"])
+        for parent, subs in ((tasks[1], (("Map customer fields", 6, "8", True), ("Write import scripts", 12, "16", False),
+                                        ("Dry run on a copy", 18, "6", False))),
+                             (tasks[0], (("Interview the warehouse team", -9, "4", True), ("Write the summary", -6, "3", True)))):
+            for title, days, hours, done in subs:
+                Task.objects.create(project=project, parent=parent, title=title, assigned_employee=parent.assigned_employee,
+                                    start_date=parent.start_date, estimated_hours=D(hours), priority=parent.priority,
+                                    deadline=timezone.make_aware(datetime.datetime.combine(d(days), datetime.time(15, 0))),
+                                    status="completed" if done else "todo", created_by=pm)
+        testing = proj.add_stage(project, pm, "Testing")                      # a stage the PM added
+        proj.move_task(tasks[3], testing, pm)                                 # keeps its status (review)
         self.project, self.tasks = project, tasks
         # Hargeisa: its PM takes over the confirmed quotation and assigns work to the branch's project employee
         hq.refresh_from_db()
         pm_h, dev_h = self.users["pm_hargeisa"], self.emps["dev_hargeisa"]
         hp = proj.take_over(hq.converted_project, pm_h)
+        hp = proj.plan_project(hp, pm_h, d(-15), d(45))
         proj.add_member(hp, dev_h, "Developer")
         hp = proj.change_project_status(hp, "active", pm_h)
         for title, start, due, hours in (("Billing data mapping", -10, -1, "20"), ("Integration tests", 0, 12, "30")):
@@ -264,13 +281,24 @@ class Command(BaseCommand):
             tsv.approve(ts, pm)
         tsv.submit(sheets[5], employee)           # waiting for review; sheets[6] stays a draft
 
-        # ---- Finance: the timesheet path and the order path ----
+        # ---- Finance: bank accounts, then the timesheet path and the order path ----
+        banks = {}
+        openings = {"Mogadishu": ("12500.00", "4800.00"), "Hargeisa": ("3200.00", "1500.00"), "Nairobi": ("2100.00", "900.00")}
+        for branch in Branch.objects.all():
+            my_bank, salaam = openings.get(branch.name, ("1000.00", "500.00"))
+            for name, number, opening in (("My Bank", f"MB-{branch.branch_code}-0001", my_bank),
+                                          ("Salaam Bank", f"SB-{branch.branch_code}-0001", salaam)):
+                banks[(branch.name, name)] = BankAccount.objects.create(
+                    name=name, account_number=number, currency="USD", branch=branch,
+                    opening_balance=D(opening), created_by=admin)
+        mog_bank, mog_salaam = banks[("Mogadishu", "My Bank")], banks[("Mogadishu", "Salaam Bank")]
         inv1 = fin.create_invoice(finance, [sheets[0].id, sheets[1].id, sheets[2].id], D("60.00"), project=project,
                                   due_date=d(20), currency="USD", tax_rate=D("5"), notes="Extra hours, phase 1")
         fin.issue(inv1, finance)
-        paid = fin.record_payment(finance, inv1, D("400"), "bank_transfer", "BT-1001", d(-1))
+        paid = fin.record_payment(finance, inv1, D("400"), "bank_transfer", "BT-1001", d(-1), bank_account=mog_bank)
         fin.reconcile_payment(paid, finance)
-        fin.record_payment(finance, inv1, D("100"), "mobile_money", "MM-77", d(0), initial_status="pending")
+        fin.record_payment(finance, inv1, D("100"), "mobile_money", "MM-77", d(0), bank_account=mog_salaam,
+                           initial_status="pending")
         inv2 = fin.create_invoice(finance, [sheets[3].id, sheets[4].id], D("60.00"), project=project,
                                   issue_date=d(-45), due_date=d(-15), currency="USD", notes="Overdue example")
         fin.issue(inv2, finance)
@@ -279,8 +307,17 @@ class Command(BaseCommand):
         portal_fo = FinanceOrder.objects.get(sales_order__quote=portal)
         inv3 = fin.create_invoice_from_order(portal_fo, finance, due_date=d(25), notes="Customer portal, as ordered")
         fin.issue(inv3, finance)
-        p3 = fin.record_payment(finance, inv3, D("2000"), "bank_transfer", "BT-2040", d(-2))
+        p3 = fin.record_payment(finance, inv3, D("2000"), "bank_transfer", "BT-2040", d(-2), bank_account=mog_salaam)
         fin.reconcile_payment(p3, finance)
+        # Payment status examples: inv1 Partial (400 confirmed, 100 pending), inv2 Unpaid (and overdue),
+        # inv3 (the order path) Paid: the rest of its balance arrives in My Bank.
+        inv3.refresh_from_db()
+        fin.record_payment(finance, inv3, inv3.balance, "mobile_money", "MM-2041", d(-1), bank_account=mog_bank)
+        # Hargeisa: the confirmed billing-integration order is invoiced and issued, not paid yet (Unpaid, not overdue)
+        hga_fo = FinanceOrder.objects.get(sales_order__quote=hq)
+        inv4 = fin.create_invoice_from_order(hga_fo, self.users["finance_hargeisa"], due_date=d(30),
+                                             notes="Billing integration, as ordered")
+        fin.issue(inv4, self.users["finance_hargeisa"])
 
         self.project = project
         self.after_phase_a(locals())
@@ -306,20 +343,30 @@ class Command(BaseCommand):
             opp.save(update_fields=["priority", "updated_at"])
 
     def seed_activities(self, ctx):
-        """Planned follow-ups on the kanban cards: some due today, one overdue, one done."""
+        """Planned follow-ups with a date and time on the kanban cards: some later today, one overdue, one done."""
         seller, manager = ctx["seller"], ctx["manager"]
         opps = {o.name: o for o in Opportunity.objects.all()}
-        plan = [("Warehouse scanners", "call", "Call Nur about scanner volumes", 0, seller),
-                ("Clinic booking app", "meeting", "Demo the booking flow at the clinic", 2, seller),
-                ("School portal", "email", "Send the revised proposal", 0, seller),
-                ("HR system pilot", "todo", "Prepare pilot scope", 5, manager),
-                ("Energy monitoring", "call", "Follow up on the pending quotation", 1, seller),
-                ("Port logistics", "meeting", "Site visit in Berbera", 3, ctx["sales_hga"])]
-        for name, kind, text, days, who in plan:
-            crm.schedule_activity(opps[name], who, kind, text, d(days))
-        late = crm.schedule_activity(opps["School portal"], seller, "call", "Confirm the decision date", d(0))
-        Activity.objects.filter(pk=late.pk).update(due_date=d(-2))           # overdue example
-        done = crm.schedule_activity(opps["Foods ERP"], seller, "email", "Send the signed order form", d(0))
+        now = timezone.localtime()
+        end_of_day = now.replace(hour=23, minute=59, second=0, microsecond=0)
+
+        def later_today(minutes):          # still today and still in the future, whenever the seed runs
+            due = min(now + datetime.timedelta(minutes=minutes), end_of_day)
+            return due if due > now else now + datetime.timedelta(minutes=minutes)
+
+        def at(days, hour, minute=0):
+            return now.replace(hour=hour, minute=minute, second=0, microsecond=0) + datetime.timedelta(days=days)
+
+        plan = [("Warehouse scanners", "call", "Call Nur about scanner volumes", later_today(90), seller),
+                ("Clinic booking app", "meeting", "Demo the booking flow at the clinic", at(2, 10, 30), seller),
+                ("School portal", "email", "Send the revised proposal", later_today(150), seller),
+                ("HR system pilot", "todo", "Prepare pilot scope", at(5, 9), manager),
+                ("Energy monitoring", "call", "Follow up on the pending quotation", at(1, 14, 15), seller),
+                ("Port logistics", "meeting", "Site visit in Berbera", at(3, 8, 30), ctx["sales_hga"])]
+        for name, kind, text, due, who in plan:
+            crm.schedule_activity(opps[name], who, kind, text, due)
+        late = crm.schedule_activity(opps["School portal"], seller, "call", "Confirm the decision date", at(1, 11))
+        Activity.objects.filter(pk=late.pk).update(due_at=at(-2, 11))         # overdue example
+        done = crm.schedule_activity(opps["Foods ERP"], seller, "email", "Send the signed order form", at(1, 9))
         crm.complete_activity(done, seller)
 
     def seed_hr(self, ctx):
