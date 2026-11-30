@@ -5,7 +5,7 @@ const LABELS = {
   status: "Status", status__in: "Status", stage: "Stage", stage__in: "Stage", type: "Type", priority: "Priority",
   work_department: "Department", category: "Category", source: "Source", currency: "Currency",
   branch: "Branch", present_on: "Present on", active_on: "Off on", due_date: "Due", due_before: "Due before",
-  date_from: "From", date_to: "To", activity_due: "Activity due",
+  date_from: "From", date_to: "To", payment_status: "Payment", activity_due: "Activity due",
 };
 const FLAGS = {
   mine: "Mine only", managed_by_me: "Projects I manage", activity_mine: "My activities", to_confirm: "Waiting for my decision",

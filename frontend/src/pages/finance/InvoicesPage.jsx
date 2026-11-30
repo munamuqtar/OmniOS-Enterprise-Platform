@@ -14,6 +14,7 @@ import SearchBox, { FilterSelect } from "../../components/forms/SearchBox";
 
 const STATUSES = ["draft", "issued", "partially_paid", "paid", "overdue", "cancelled"].map((v) => ({ value: v, label: titleCase(v) }));
 const OPEN = ["issued", "partially_paid", "overdue"];
+const PAYMENT_STATUSES = [{ value: "unpaid", label: "Unpaid" }, { value: "partial", label: "Partial" }, { value: "paid", label: "Paid" }];
 
 function InvoiceTiles({ filters }) {
   const params = Object.fromEntries(Object.entries(filters).filter(([, v]) => v !== "" && v != null));
@@ -46,7 +47,9 @@ export default function InvoicesPage() {
     { key: "client_name", header: "Client" },
     { key: "project_code", header: "Project" },
     { key: "total", header: "Total", render: (r) => formatMoney(r.total, r.currency) },
+    { key: "amount_paid", header: "Paid", render: (r) => formatMoney(r.amount_paid, r.currency) },
     { key: "balance", header: "Balance", render: (r) => formatMoney(r.balance, r.currency) },
+    { key: "payment_status", header: "Payment", render: (r) => <StatusBadge status={r.payment_status} /> },
     { key: "due_date", header: "Due", render: (r) => formatDate(r.due_date) },
     { key: "status", header: "Status", render: (r) => <StatusBadge status={r.status} /> },
   ];
@@ -60,6 +63,8 @@ export default function InvoicesPage() {
         <SearchBox value={list.searchInput} onChange={list.setSearchInput} placeholder="Search number, client, project…" />
         <FilterSelect label="Status" allLabel="All statuses" value={list.filters.status ?? ""}
                       onChange={(v) => list.setFilter("status", v)} options={STATUSES} />
+        <FilterSelect label="Payment" allLabel="Unpaid, partial and paid" value={list.filters.payment_status ?? ""}
+                      onChange={(v) => list.setFilter("payment_status", v)} options={PAYMENT_STATUSES} />
         {branches.length > 1 && (
           <FilterSelect label="Branch" allLabel="All branches" value={list.filters.branch ?? ""}
                         onChange={(v) => list.setFilter("branch", v)}
@@ -72,7 +77,7 @@ export default function InvoicesPage() {
                  onRowClick={(r) => navigate(`/finance/invoices/${r.id}`)}
                  emptyTitle="No invoices found" emptyHint="Invoices are built from approved timesheets."
                  pagination={{ page: list.page, pageSize: list.pageSize, count: list.count, onPage: list.setPage }} />
-      <ListTotals totals={list.totals} labels={{ total: "Invoiced", balance: "Balance due" }} />
+      <ListTotals totals={list.totals} labels={{ total: "Invoiced", amount_paid: "Paid", balance: "Balance due" }} />
     </>
   );
 }

@@ -173,3 +173,39 @@ class PaymentBankTests(BankBase):
         self.assertEqual((p["bank_account"], p["bank_account_name"]), (self.my_bank.id, "My Bank"))
         rows = data(self.fin.get(f"/api/v1/invoices/{self.inv.id}/payments/"))
         self.assertEqual(rows[0]["bank_account_name"], "My Bank")
+
+
+class InvoicePaymentStatusTests(BankBase):
+    def status(self, client=None):
+        d = data((client or self.fin).get(f"/api/v1/invoices/{self.inv.id}/"))
+        return d["payment_status"], Decimal(d["amount_paid"]), Decimal(d["balance"]), d["status"]
+
+    def test_unpaid_then_partial_then_paid(self):
+        self.assertEqual(self.status(), ("unpaid", Decimal("0"), Decimal("500"), "issued"))
+        pending = data(self.pay(amount="300", initial_status="pending"), 201)
+        self.assertEqual(self.status()[0], "unpaid")                                      # pending does not count
+        data(self.fin.post(f"/api/v1/payments/{pending['id']}/confirm/"))
+        self.assertEqual(self.status(), ("partial", Decimal("300"), Decimal("200"), "partially_paid"))
+        last = data(self.pay(amount="200"), 201)
+        self.assertEqual(self.status(), ("paid", Decimal("500"), Decimal("0"), "paid"))
+        data(self.fin.post(f"/api/v1/payments/{last['id']}/reject/", {"reason": "Bounced"}, format="json"))
+        self.assertEqual(self.status(), ("partial", Decimal("300"), Decimal("200"), "partially_paid"))   # back again
+
+    def test_filter_by_payment_status_and_totals(self):
+        Invoice.objects.create(invoice_number="INV-2", client=self.inv.client, branch=self.a, project=self.inv.project,
+                                         due_date=self.inv.due_date, total=Decimal("100"), amount_paid=Decimal("40"),
+                                         balance=Decimal("60"), status="partially_paid", currency="USD")
+        Invoice.objects.create(invoice_number="INV-3", client=self.inv.client, branch=self.a, project=self.inv.project,
+                               due_date=self.inv.due_date, total=Decimal("80"), amount_paid=Decimal("80"),
+                               balance=Decimal("0"), status="paid", currency="USD")
+        Invoice.objects.create(invoice_number="INV-9", client=self.inv.client, branch=self.b, project=self.inv.project,
+                               due_date=self.inv.due_date, total=Decimal("80"), balance=Decimal("80"), status="issued", currency="USD")
+
+        def names(**params):
+            return [r["invoice_number"] for r in data(self.fin.get("/api/v1/invoices/", params))["results"]]
+        self.assertEqual(names(payment_status="unpaid"), ["INV-1"])                    # INV-9: other branch
+        self.assertEqual(names(payment_status="partial"), ["INV-2"])
+        self.assertEqual(names(payment_status="paid"), ["INV-3"])
+        self.assertEqual(self.fin.get("/api/v1/invoices/", {"payment_status": "late"}).status_code, 400)
+        totals = data(self.fin.get("/api/v1/invoices/", {"payment_status": "partial"}))["totals"]
+        self.assertEqual((totals["amount_paid"][0]["amount"], totals["balance"][0]["amount"]), (Decimal("40.00"), Decimal("60.00")))

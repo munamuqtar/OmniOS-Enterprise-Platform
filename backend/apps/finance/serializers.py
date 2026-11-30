@@ -2,6 +2,7 @@ import datetime
 from decimal import Decimal
 from rest_framework import serializers
 from .models import BankAccount, FinanceOrder, Invoice, InvoiceItem, InvoiceStatusHistory, Payment
+from .services import payment_status
 
 class InvoiceItemSerializer(serializers.ModelSerializer):
     class Meta:
@@ -20,6 +21,7 @@ class InvoiceSerializer(serializers.ModelSerializer):
     hourly_rate = serializers.DecimalField(max_digits=10, decimal_places=2, write_only=True,
                                            required=False, min_value=Decimal("0.01"))
     order_number = serializers.CharField(source="order.number", read_only=True, default=None)
+    payment_status = serializers.SerializerMethodField()
 
     class Meta:
         model = Invoice
@@ -27,10 +29,13 @@ class InvoiceSerializer(serializers.ModelSerializer):
                   "project_code", "issue_date", "due_date", "currency", "items", "subtotal", "discount",
                   "tax_rate", "tax", "total", "amount_paid", "balance", "status", "cancel_reason",
                   "notes", "invoice_source", "order", "order_number", "timesheet_ids", "hourly_rate",
-                  "created_at", "updated_at"]
+                  "payment_status", "created_at", "updated_at"]
         read_only_fields = ["id", "invoice_number", "client", "branch", "subtotal", "tax", "total",
                             "amount_paid", "balance", "status", "cancel_reason", "invoice_source", "order",
                             "created_at", "updated_at"]
+
+    def get_payment_status(self, obj):
+        return payment_status(obj)
 
     def validate_discount(self, v):
         if v < 0:

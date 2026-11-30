@@ -38,7 +38,7 @@ export default function InvoiceDetailPage() {
 
   return (
     <>
-      <PageHeader title={<>{inv.invoice_number} <StatusBadge status={inv.status} /></>}
+      <PageHeader title={<>{inv.invoice_number} <StatusBadge status={inv.status} /> <StatusBadge status={inv.payment_status} /></>}
         subtitle={<>{inv.client_name} · <Link to={`/projects/${inv.project}`}>{inv.project_code}</Link></>}
         actions={
           <>

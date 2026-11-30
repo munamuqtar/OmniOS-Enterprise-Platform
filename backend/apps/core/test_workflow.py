@@ -115,6 +115,7 @@ class WorkflowTests(TestCase):
 
         # 8. Payments recorded and reconciled
         bank = bank_for(iid)
+        self.assertEqual(plain(f.get(f"/api/v1/invoices/{iid}/"))["payment_status"], "unpaid")
         pay1 = wrapped(f.post("/api/v1/payments/", {"invoice": iid, "amount": "400", "method": "bank_transfer", "bank_account": bank,
                         "reference": "BT-1", "payment_date": TODAY_ISO}, format="json"), 201)
         self.assertEqual(plain(f.get(f"/api/v1/invoices/{iid}/"))["status"], "partially_paid")
@@ -209,9 +210,10 @@ class WorkflowTests(TestCase):
         pay = wrapped(f.post("/api/v1/payments/", {"invoice": inv["id"], "amount": "1550", "method": "bank_transfer",
                       "bank_account": bank_for(inv["id"]),
                       "reference": "BT-77", "payment_date": TODAY_ISO}, format="json"), 201)
+        self.assertEqual(plain(f.get(f"/api/v1/invoices/{inv['id']}/"))["payment_status"], "paid")
         wrapped(f.post(f"/api/v1/payments/{pay['id']}/reconcile/"))
         final = plain(f.get(f"/api/v1/invoices/{inv['id']}/"))
-        self.assertEqual((final["status"], Decimal(final["balance"])), ("paid", Decimal("0.00")))
+        self.assertEqual((final["status"], final["payment_status"], Decimal(final["balance"])), ("paid", "paid", Decimal("0.00")))
 
         # dashboards, notifications, audit
         k = wrapped(f.get("/api/v1/dashboard/finance/"))["kpis"]

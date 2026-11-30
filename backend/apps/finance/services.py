@@ -184,6 +184,22 @@ def recalc_invoice(inv, user=None, reason=""):
     _set_status(inv, derive_status(inv), user, reason)
     inv.save()
 
+# Payment status of an invoice, from the money only (its workflow status is separate):
+# Unpaid = nothing confirmed yet, Partial = some confirmed and a balance left, Paid = nothing left to pay.
+PAYMENT_STATUSES = ("unpaid", "partial", "paid")
+PAYMENT_STATUS_Q = {
+    "unpaid": Q(amount_paid__lte=0),
+    "partial": Q(amount_paid__gt=0, balance__gt=0),
+    "paid": Q(amount_paid__gt=0, balance__lte=0),
+}
+
+
+def payment_status(inv):
+    if inv.amount_paid <= 0:
+        return "unpaid"
+    return "paid" if inv.balance <= 0 else "partial"
+
+
 def mark_overdue():
     """Called on invoice requests and by the `mark_overdue` command (run it daily from cron)."""
     due = Invoice.objects.filter(status__in=("issued", "partially_paid"),

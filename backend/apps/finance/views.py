@@ -49,6 +49,19 @@ class InvoicePermission(BasePermission):
             return True
         return request.method in SAFE_METHODS and bool(u.access & {"sales_manager", "project_manager", "finance_team"})
 
+class InvoiceFilter(django_filters.FilterSet):
+    payment_status = django_filters.ChoiceFilter(choices=[(s, s.title()) for s in services.PAYMENT_STATUSES],
+                                                 method="filter_payment_status", label="Unpaid, partial or paid")
+
+    class Meta:
+        model = Invoice
+        fields = {"status": ["exact", "in"], "branch": ["exact"], "client": ["exact"], "project": ["exact"],
+                  "currency": ["exact"], "invoice_source": ["exact"], "order": ["exact"]}
+
+    def filter_payment_status(self, qs, name, value):
+        return qs.filter(services.PAYMENT_STATUS_Q[value]) if value else qs
+
+
 class InvoiceViewSet(ListTotalsMixin, BranchScopedMixin, viewsets.ModelViewSet):
     queryset = Invoice.objects.select_related("client", "project", "branch") \
                               .prefetch_related("items").order_by("-created_at")
@@ -56,9 +69,8 @@ class InvoiceViewSet(ListTotalsMixin, BranchScopedMixin, viewsets.ModelViewSet):
     permission_classes = [InvoicePermission]
     http_method_names = ["get", "post", "put", "head", "options"]
     search_fields = ["invoice_number", "client__name", "project__name", "project__project_code"]
-    filterset_fields = {"status": ["exact", "in"], "branch": ["exact"], "client": ["exact"], "project": ["exact"],
-                        "currency": ["exact"], "invoice_source": ["exact"], "order": ["exact"]}
-    totals_fields = (("total", "currency"), ("balance", "currency"))
+    filterset_class = InvoiceFilter
+    totals_fields = (("total", "currency"), ("amount_paid", "currency"), ("balance", "currency"))
 
     def initial(self, request, *args, **kwargs):
         super().initial(request, *args, **kwargs)
