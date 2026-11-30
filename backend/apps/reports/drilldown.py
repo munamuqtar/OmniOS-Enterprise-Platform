@@ -118,21 +118,29 @@ def sales(request, team):
     return with_branch(links, request)
 
 
-def projects(request):
+def projects(request, employees=()):
     mine = {} if request.user.is_super_admin else {"managed_by_me": "true"}   # a PM's dashboard covers their projects
-    d = today()
     projects_ = partial(link, "/projects", "/projects/", **mine)
     tasks = partial(link, "/tasks", "/tasks/", **mine)
+    top = partial(tasks, parent__isnull="true")
     sheets = partial(link, "/timesheets", "/timesheets/", **mine)
-    return with_branch({
+    links = {
+        "projects_to_plan": link("/projects", "/projects/", "projects to plan", status="to_plan"),
         "active_projects": projects_("active projects", status="active"),
         "completed_projects": projects_("completed projects", status="completed"),
-        "total_tasks": tasks("tasks"),
-        "overdue_tasks": tasks("overdue tasks", status__in=OPEN_TASK, due_before=d),
+        "total_tasks": top("tasks"),
+        "tasks_to_do": top("tasks to do", status="todo"),
+        "tasks_in_progress": top("tasks in progress", status="in_progress"),
+        "tasks_in_review": top("tasks in review", status="review"),
+        "tasks_done": top("tasks done", status="completed"),
+        "overdue_tasks": tasks("overdue tasks", overdue="true"),
         "pending_timesheets": sheets("timesheets waiting for approval", status="submitted"),
         "approved_timesheets": sheets("approved timesheets", status="approved"),
         "approved_hours": sheets("approved timesheets", total="hours", status="approved"),
-    }, request)
+    }
+    for emp_id in employees:
+        links[f"employee_{emp_id.hex}"] = tasks("open tasks", assigned_employee=str(emp_id), status__in=OPEN_TASK)
+    return with_branch(links, request)
 
 
 def finance(request, banks=()):
@@ -160,10 +168,9 @@ def finance(request, banks=()):
 
 
 def me(request):
-    d = today()
-    tasks = partial(link, "/my/tasks", "/tasks/", mine="true", status__in=OPEN_TASK)
+    tasks = partial(link, "/my/tasks", "/tasks/", mine="true")
     return {
-        "open_tasks": tasks("open tasks"),
-        "overdue_tasks": tasks("overdue tasks", due_before=d),
+        "open_tasks": tasks("open tasks", status__in=OPEN_TASK),
+        "overdue_tasks": tasks("overdue tasks", overdue="true"),
         "pending_expenses": link("/me/expenses", "/expenses/", "submitted expenses", mine="true", status="submitted"),
     }

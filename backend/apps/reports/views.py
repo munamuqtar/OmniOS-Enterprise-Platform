@@ -17,6 +17,7 @@ from apps.finance.models import BankAccount, FinanceOrder, Invoice, Payment
 from django.utils import timezone
 from apps.hr import services as hr_services
 from apps.hr.models import Attendance, Employee, Expense, TimeOffRequest
+from apps.projects import services as project_services
 from apps.projects.models import Project, Task
 from apps.recruitment.models import RecruitmentApplication
 from apps.sales import services as sales_services
@@ -140,14 +141,13 @@ class MyDashboard(APIView):
         attendance_hours, timesheet_hours = hr_services.hours_this_week(emp)
         tasks = Task.objects.filter(assigned_employee=emp).exclude(status="completed")
         balance = hr_services.balance(emp)
-        today = timezone.localdate()
         open_row = Attendance.objects.filter(employee=emp, check_out__isnull=True).first()
         return ok({
             "kpis": {
                 "attendance_hours_this_week": attendance_hours,
                 "timesheet_hours_this_week": timesheet_hours,
                 "open_tasks": tasks.count(),
-                "overdue_tasks": tasks.filter(due_date__lt=today).count(),
+                "overdue_tasks": tasks.filter(project_services.overdue_q()).count(),      # deadline passed
                 "annual_leave_remaining": balance["annual"]["remaining"],
                 "sick_leave_remaining": balance["sick"]["remaining"],
                 "pending_expenses": emp.expenses.filter(status="submitted").count(),
@@ -215,21 +215,30 @@ class ProjectsDashboard(DashboardView):
     permission_classes = [IsAuthenticated, HasRole.of("project_manager")]
 
     def build(self, request, ids):
-        today = timezone.localdate()
-        projects = scope(Project.objects.all(), "branch_id", ids)
+        overdue = project_services.overdue_q()
+        branch_projects = scope(Project.objects.all(), "branch_id", ids)
+        projects = branch_projects
         if not request.user.is_super_admin:
             projects = projects.filter(manager=request.user)       # PM: only projects they manage
         tasks = Task.objects.filter(project__in=projects)
+        top = tasks.filter(parent__isnull=True)                    # board tasks (subtasks are counted in their task)
+        open_work = tasks.exclude(status="completed")
         sheets = Timesheet.objects.filter(project__in=projects)
         active = projects.filter(status="active").annotate(
             n=Count("tasks", distinct=True),
             done=Count("tasks", filter=Q(tasks__status="completed"), distinct=True)).order_by("-created_at")[:10]
-        return {
+        data = {
             "kpis": {
+                # to plan: every hand-over of the PM's branches, also those nobody has taken over yet
+                "projects_to_plan": branch_projects.filter(status="to_plan").count(),
                 "active_projects": projects.filter(status="active").count(),
                 "completed_projects": projects.filter(status="completed").count(),
-                "total_tasks": tasks.count(),
-                "overdue_tasks": tasks.exclude(status="completed").filter(due_date__lt=today).count(),
+                "total_tasks": top.count(),
+                "tasks_to_do": top.filter(status="todo").count(),
+                "tasks_in_progress": top.filter(status="in_progress").count(),
+                "tasks_in_review": top.filter(status="review").count(),
+                "tasks_done": top.filter(status="completed").count(),
+                "overdue_tasks": tasks.filter(overdue).count(),
                 "pending_timesheets": sheets.filter(status="submitted").count(),
                 "approved_timesheets": sheets.filter(status="approved").count(),
                 "approved_hours": sheets.filter(status="approved").aggregate(t=Sum("hours"))["t"] or ZERO,
@@ -243,10 +252,21 @@ class ProjectsDashboard(DashboardView):
                  "open_tasks": r["open"], "overdue_tasks": r["overdue"], "estimated_hours": r["hours"] or ZERO}
                 for r in tasks.exclude(status="completed").filter(assigned_employee__isnull=False)
                 .values("assigned_employee__first_name", "assigned_employee__last_name")
-                .annotate(open=Count("id"), overdue=Count("id", filter=Q(due_date__lt=today)),
+                .annotate(open=Count("id"), overdue=Count("id", filter=overdue),
                           hours=Sum("estimated_hours")).order_by("-overdue", "-open")],
-            "drilldown": drilldown.projects(request),
         }
+        # One card per employee: their open tasks and subtasks on these projects.
+        people = open_work.filter(assigned_employee__isnull=False).values(
+            "assigned_employee", "assigned_employee__first_name", "assigned_employee__last_name") \
+            .annotate(n=Count("id")).order_by("assigned_employee__first_name", "assigned_employee__last_name")
+        labels = {}
+        for r in people:
+            key = f"employee_{r['assigned_employee'].hex}"
+            data["kpis"][key] = r["n"]
+            labels[key] = f"Open tasks · {r['assigned_employee__first_name']} {r['assigned_employee__last_name']}".strip()
+        data["labels"] = labels
+        data["drilldown"] = drilldown.projects(request, [r["assigned_employee"] for r in people])
+        return data
 
 class FinanceDashboard(DashboardView):
     permission_classes = [IsAuthenticated, HasRole.of("finance", "finance_team")]

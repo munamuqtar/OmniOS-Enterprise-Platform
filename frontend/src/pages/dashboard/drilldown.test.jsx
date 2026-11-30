@@ -57,8 +57,13 @@ const EXPECTED = {
   "pm:projects": {
     active_projects: ["/projects", { managed_by_me: "true", status: "active" }],
     completed_projects: ["/projects", { managed_by_me: "true", status: "completed" }],
-    total_tasks: ["/tasks", { managed_by_me: "true" }],
-    overdue_tasks: ["/tasks", { managed_by_me: "true", status__in: "todo,in_progress,review", due_before: "<date>" }],
+    projects_to_plan: ["/projects", { status: "to_plan" }],
+    total_tasks: ["/tasks", { managed_by_me: "true", parent__isnull: "true" }],
+    tasks_to_do: ["/tasks", { managed_by_me: "true", parent__isnull: "true", status: "todo" }],
+    tasks_in_progress: ["/tasks", { managed_by_me: "true", parent__isnull: "true", status: "in_progress" }],
+    tasks_in_review: ["/tasks", { managed_by_me: "true", parent__isnull: "true", status: "review" }],
+    tasks_done: ["/tasks", { managed_by_me: "true", parent__isnull: "true", status: "completed" }],
+    overdue_tasks: ["/tasks", { managed_by_me: "true", overdue: "true" }],
     pending_timesheets: ["/timesheets", { managed_by_me: "true", status: "submitted" }],
     approved_timesheets: ["/timesheets", { managed_by_me: "true", status: "approved" }],
     approved_hours: ["/timesheets", { managed_by_me: "true", status: "approved" }],
@@ -80,7 +85,7 @@ const EXPECTED = {
   },
   "employee:me": {
     open_tasks: ["/my/tasks", { mine: "true", status__in: "todo,in_progress,review" }],
-    overdue_tasks: ["/my/tasks", { mine: "true", status__in: "todo,in_progress,review", due_before: "<date>" }],
+    overdue_tasks: ["/my/tasks", { mine: "true", overdue: "true" }],
     pending_expenses: ["/me/expenses", { mine: "true", status: "submitted" }],
   },
 };
@@ -134,7 +139,13 @@ describe("Dashboard cards link to the matching filtered list", () => {
       await waitFor(() => expect(card(Object.keys(fixture.kpis)[0])).toBeInTheDocument());
       const banks = Object.keys(fixture.kpis).filter((k) => k.startsWith("bank_"));
       expect(banks.length > 0, "bank cards").toBe(key === "finance:finance");      // Finance role only, never employees
-      const withBanks = { ...expected, ...Object.fromEntries(banks.map((k) => [k, ["/finance/accounts", { id: fixture.drilldown[k].params.id }]])) };
+      const people = Object.keys(fixture.kpis).filter((k) => k.startsWith("employee_"));
+      expect(people.length > 0, "employee cards").toBe(key === "pm:projects");
+      people.forEach((k) => expect(card(k)).toHaveTextContent(fixture.labels[k]));    // "Open tasks · Hodan Ali"
+      const withBanks = { ...expected,
+        ...Object.fromEntries(banks.map((k) => [k, ["/finance/accounts", { id: fixture.drilldown[k].params.id }]])),
+        ...Object.fromEntries(people.map((k) => [k, ["/tasks", { managed_by_me: "true", status__in: "todo,in_progress,review",
+                                                                 assigned_employee: fixture.drilldown[k].params.assigned_employee }]])) };
       banks.forEach((k) => expect(card(k)).toHaveTextContent(fixture.labels[k]));     // "My Bank", "Salaam Bank"
       Object.keys(fixture.kpis).forEach((kpi) => {
         const el = card(kpi);

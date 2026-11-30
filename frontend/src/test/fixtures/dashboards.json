@@ -149,7 +149,7 @@
     "total": null,
     "view": {},
     "params": {
-     "branch": "f48e79ee-f3cb-47eb-aeef-38cb6f7ed28a"
+     "branch": "b55fbabe-afd5-400b-9910-3f0dfe68607c"
     }
    },
    "total_branches": {
@@ -159,7 +159,7 @@
     "total": null,
     "view": {},
     "params": {
-     "branch": "f48e79ee-f3cb-47eb-aeef-38cb6f7ed28a"
+     "branch": "b55fbabe-afd5-400b-9910-3f0dfe68607c"
     }
    },
    "total_clients": {
@@ -169,7 +169,7 @@
     "total": null,
     "view": {},
     "params": {
-     "branch": "f48e79ee-f3cb-47eb-aeef-38cb6f7ed28a"
+     "branch": "b55fbabe-afd5-400b-9910-3f0dfe68607c"
     }
    },
    "total_leads": {
@@ -179,7 +179,7 @@
     "total": null,
     "view": {},
     "params": {
-     "branch": "f48e79ee-f3cb-47eb-aeef-38cb6f7ed28a"
+     "branch": "b55fbabe-afd5-400b-9910-3f0dfe68607c"
     }
    },
    "total_opportunities": {
@@ -191,7 +191,7 @@
      "view": "list"
     },
     "params": {
-     "branch": "f48e79ee-f3cb-47eb-aeef-38cb6f7ed28a"
+     "branch": "b55fbabe-afd5-400b-9910-3f0dfe68607c"
     }
    },
    "active_projects": {
@@ -202,7 +202,7 @@
     "view": {},
     "params": {
      "status": "active",
-     "branch": "f48e79ee-f3cb-47eb-aeef-38cb6f7ed28a"
+     "branch": "b55fbabe-afd5-400b-9910-3f0dfe68607c"
     }
    },
    "pending_quotations": {
@@ -213,7 +213,7 @@
     "view": {},
     "params": {
      "status": "pending_approval",
-     "branch": "f48e79ee-f3cb-47eb-aeef-38cb6f7ed28a"
+     "branch": "b55fbabe-afd5-400b-9910-3f0dfe68607c"
     }
    },
    "total_invoices": {
@@ -224,7 +224,7 @@
     "view": {},
     "params": {
      "status__in": "draft,issued,partially_paid,paid,overdue",
-     "branch": "f48e79ee-f3cb-47eb-aeef-38cb6f7ed28a"
+     "branch": "b55fbabe-afd5-400b-9910-3f0dfe68607c"
     }
    },
    "outstanding_balance": {
@@ -235,7 +235,7 @@
     "view": {},
     "params": {
      "status__in": "issued,partially_paid,overdue",
-     "branch": "f48e79ee-f3cb-47eb-aeef-38cb6f7ed28a"
+     "branch": "b55fbabe-afd5-400b-9910-3f0dfe68607c"
     }
    },
    "payments_received": {
@@ -246,7 +246,7 @@
     "view": {},
     "params": {
      "status__in": "confirmed,reconciled",
-     "branch": "f48e79ee-f3cb-47eb-aeef-38cb6f7ed28a"
+     "branch": "b55fbabe-afd5-400b-9910-3f0dfe68607c"
     }
    }
   },
@@ -669,15 +669,32 @@
  },
  "pm:projects": {
   "kpis": {
+   "projects_to_plan": 2,
    "active_projects": 1,
    "completed_projects": 0,
    "total_tasks": 4,
+   "tasks_to_do": 1,
+   "tasks_in_progress": 1,
+   "tasks_in_review": 1,
+   "tasks_done": 1,
    "overdue_tasks": 1,
    "pending_timesheets": 1,
    "approved_timesheets": 5,
-   "approved_hours": 40.0
+   "approved_hours": 40.0,
+   "employee_a2167c0f13cc40d38be4ed64b334299a": 1,
+   "employee_1971d2b4afd64afab889e5cba03b055d": 2
   },
   "drilldown": {
+   "projects_to_plan": {
+    "path": "/projects",
+    "endpoint": "/projects/",
+    "noun": "projects to plan",
+    "total": null,
+    "view": {},
+    "params": {
+     "status": "to_plan"
+    }
+   },
    "active_projects": {
     "path": "/projects",
     "endpoint": "/projects/",
@@ -707,7 +724,56 @@
     "total": null,
     "view": {},
     "params": {
-     "managed_by_me": "true"
+     "managed_by_me": "true",
+     "parent__isnull": "true"
+    }
+   },
+   "tasks_to_do": {
+    "path": "/tasks",
+    "endpoint": "/tasks/",
+    "noun": "tasks to do",
+    "total": null,
+    "view": {},
+    "params": {
+     "managed_by_me": "true",
+     "parent__isnull": "true",
+     "status": "todo"
+    }
+   },
+   "tasks_in_progress": {
+    "path": "/tasks",
+    "endpoint": "/tasks/",
+    "noun": "tasks in progress",
+    "total": null,
+    "view": {},
+    "params": {
+     "managed_by_me": "true",
+     "parent__isnull": "true",
+     "status": "in_progress"
+    }
+   },
+   "tasks_in_review": {
+    "path": "/tasks",
+    "endpoint": "/tasks/",
+    "noun": "tasks in review",
+    "total": null,
+    "view": {},
+    "params": {
+     "managed_by_me": "true",
+     "parent__isnull": "true",
+     "status": "review"
+    }
+   },
+   "tasks_done": {
+    "path": "/tasks",
+    "endpoint": "/tasks/",
+    "noun": "tasks done",
+    "total": null,
+    "view": {},
+    "params": {
+     "managed_by_me": "true",
+     "parent__isnull": "true",
+     "status": "completed"
     }
    },
    "overdue_tasks": {
@@ -718,8 +784,7 @@
     "view": {},
     "params": {
      "managed_by_me": "true",
-     "status__in": "todo,in_progress,review",
-     "due_before": "2026-11-30"
+     "overdue": "true"
     }
    },
    "pending_timesheets": {
@@ -754,9 +819,36 @@
      "managed_by_me": "true",
      "status": "approved"
     }
+   },
+   "employee_a2167c0f13cc40d38be4ed64b334299a": {
+    "path": "/tasks",
+    "endpoint": "/tasks/",
+    "noun": "open tasks",
+    "total": null,
+    "view": {},
+    "params": {
+     "managed_by_me": "true",
+     "assigned_employee": "a2167c0f-13cc-40d3-8be4-ed64b334299a",
+     "status__in": "todo,in_progress,review"
+    }
+   },
+   "employee_1971d2b4afd64afab889e5cba03b055d": {
+    "path": "/tasks",
+    "endpoint": "/tasks/",
+    "noun": "open tasks",
+    "total": null,
+    "view": {},
+    "params": {
+     "managed_by_me": "true",
+     "assigned_employee": "1971d2b4-afd6-4afa-b889-e5cba03b055d",
+     "status__in": "todo,in_progress,review"
+    }
    }
   },
-  "labels": {}
+  "labels": {
+   "employee_a2167c0f13cc40d38be4ed64b334299a": "Open tasks \u00b7 Deeq Abdi",
+   "employee_1971d2b4afd64afab889e5cba03b055d": "Open tasks \u00b7 Eman Employee"
+  }
  },
  "finance:finance": {
   "kpis": {
@@ -808,13 +900,13 @@
      "amount": 5845.0
     }
    ],
-   "bank_392d3cadcfe947738dece941db0a30e7": [
+   "bank_30454eab4bd54877accf7339c64ffd15": [
     {
      "currency": "USD",
      "amount": 16345.0
     }
    ],
-   "bank_af4d92dd7ba04cf5b0a3f65514227b37": [
+   "bank_46c34983860a41deab5b66574d0db994": [
     {
      "currency": "USD",
      "amount": 6800.0
@@ -958,30 +1050,30 @@
      "status__in": "confirmed,reconciled"
     }
    },
-   "bank_392d3cadcfe947738dece941db0a30e7": {
+   "bank_30454eab4bd54877accf7339c64ffd15": {
     "path": "/finance/accounts",
     "endpoint": "/bank-accounts/",
     "noun": "bank account",
     "total": "balance",
     "view": {},
     "params": {
-     "id": "392d3cad-cfe9-4773-8dec-e941db0a30e7"
+     "id": "30454eab-4bd5-4877-accf-7339c64ffd15"
     }
    },
-   "bank_af4d92dd7ba04cf5b0a3f65514227b37": {
+   "bank_46c34983860a41deab5b66574d0db994": {
     "path": "/finance/accounts",
     "endpoint": "/bank-accounts/",
     "noun": "bank account",
     "total": "balance",
     "view": {},
     "params": {
-     "id": "af4d92dd-7ba0-4cf5-b0a3-f65514227b37"
+     "id": "46c34983-860a-41de-ab5b-66574d0db994"
     }
    }
   },
   "labels": {
-   "bank_392d3cadcfe947738dece941db0a30e7": "My Bank",
-   "bank_af4d92dd7ba04cf5b0a3f65514227b37": "Salaam Bank"
+   "bank_30454eab4bd54877accf7339c64ffd15": "My Bank",
+   "bank_46c34983860a41deab5b66574d0db994": "Salaam Bank"
   }
  },
  "finance_clerk:finance": {
@@ -1205,8 +1297,7 @@
     "view": {},
     "params": {
      "mine": "true",
-     "status__in": "todo,in_progress,review",
-     "due_before": "2026-11-30"
+     "overdue": "true"
     }
    },
    "pending_expenses": {
@@ -1224,7 +1315,7 @@
   "labels": {}
  },
  "_branch": {
-  "id": "f48e79ee-f3cb-47eb-aeef-38cb6f7ed28a",
+  "id": "b55fbabe-afd5-400b-9910-3f0dfe68607c",
   "name": "Mogadishu"
  }
 }

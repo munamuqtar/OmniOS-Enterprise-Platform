@@ -117,3 +117,17 @@ class DrilldownConsistencyTests(TestCase):
                           billed.filter(amount_paid__gt=0, balance__lte=0).count()))
         self.assertTrue(all(k[x] > 0 for x in ("unpaid_invoices", "partial_invoices", "paid_invoices")))   # the seed has each
 
+    def test_project_manager_cards(self):
+        from apps.projects.models import Project
+        pm = User.objects.get(username="pm")
+        d = body(api_client(pm).get(f"{API}/dashboard/projects/"))
+        k = d["kpis"]
+        self.assertEqual(k["projects_to_plan"], Project.objects.filter(status="to_plan", branch__in=pm.branch_ids()).count())
+        self.assertGreater(k["projects_to_plan"], 0)
+        self.assertEqual(sum(k[x] for x in ("tasks_to_do", "tasks_in_progress", "tasks_in_review", "tasks_done")), k["total_tasks"])
+        people = {key: d["labels"][key] for key in k if key.startswith("employee_")}
+        self.assertTrue(people and all(v.startswith("Open tasks · ") for v in people.values()))
+        for key in people:
+            self.assertEqual(d["drilldown"][key]["path"], "/tasks")
+            self.assertIn("assigned_employee", d["drilldown"][key]["params"])
+
