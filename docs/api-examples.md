@@ -164,3 +164,21 @@ curl -sk -X PUT "$API/payslips/$SLIP/" -H "$(H $HR)" -H 'Content-Type: applicati
 curl -sk -X POST "$API/payslips/$SLIP/confirm/" -H "$(H $HR)"
 curl -sk -X POST "$API/payslips/$SLIP/pay/"     -H "$(H $FIN)"         # simulated; reference SIM-PAY-…
 ```
+
+## Projects: plan, board, tasks and subtasks
+
+```bash
+curl -sk "$API/projects/handovers/?needs_planning=1" -H "$(H $PM)"
+curl -sk -X POST "$API/projects/$PROJECT/plan/" -H "$(H $PM)" -H 'Content-Type: application/json' -d '{
+  "start_date": "2026-12-01", "end_date": "2027-03-31", "notes": "Kick-off on Monday"}'
+curl -sk "$API/projects/$PROJECT/board/" -H "$(H $PM)"                           # stages with their cards
+curl -sk "$API/project-stages/" -H "$(H $PM)" -H 'Content-Type: application/json' -d '{"project": "'$PROJECT'", "name": "Testing"}'
+curl -sk "$API/tasks/" -H "$(H $PM)" -H 'Content-Type: application/json' -d '{
+  "project": "'$PROJECT'", "title": "Build API", "start_date": "2026-12-01", "deadline": "2026-12-20T14:30:00+03:00",
+  "estimated_hours": "20", "assigned_employee": "'$EMPLOYEE'"}'
+curl -sk "$API/tasks/" -H "$(H $PM)" -H 'Content-Type: application/json' -d '{
+  "parent": "'$TASK'", "title": "Endpoints", "deadline": "2026-12-15T10:00:00+03:00", "estimated_hours": "6"}'
+curl -sk -X POST "$API/tasks/$TASK/move/" -H "$(H $PM)" -H 'Content-Type: application/json' -d '{"stage": "'$STAGE'"}'
+curl -sk -X POST "$API/tasks/$SUBTASK/done/" -H "$(H $EMP)" -H 'Content-Type: application/json' -d '{"done": true}'
+curl -sk "$API/projects/$PROJECT/time-budget/" -H "$(H $PM)"
+```

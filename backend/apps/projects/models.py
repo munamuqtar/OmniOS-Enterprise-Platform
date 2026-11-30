@@ -101,6 +101,10 @@ class Task(TimeStampedModel):
             self.due_date = timezone.localtime(self.deadline).date()
         elif self.due_date is not None:
             self.deadline = timezone.make_aware(datetime.datetime.combine(self.due_date, self.DEFAULT_DEADLINE_TIME))
+        if self.stage_id is None and self.parent_id is None and self.project_id:   # every top-level task is on the board
+            self.stage = ProjectStage.objects.filter(project_id=self.project_id, status=self.status).order_by("sequence").first()
+            if kwargs.get("update_fields") is not None and self.stage_id:
+                kwargs["update_fields"] = list(set(kwargs["update_fields"]) | {"stage"})
         if kwargs.get("update_fields") is not None and "deadline" in kwargs["update_fields"]:
             kwargs["update_fields"] = list(set(kwargs["update_fields"]) | {"due_date"})
         super().save(*args, **kwargs)

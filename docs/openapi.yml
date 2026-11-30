@@ -3862,6 +3862,206 @@ paths:
               schema:
                 $ref: '#/components/schemas/Permission'
           description: ''
+  /api/v1/project-stages/:
+    get:
+      operationId: project_stages_list
+      description: 'Stages of a project''s board: add, rename, fold, reorder, delete
+        (only an empty custom stage).'
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - in: query
+        name: project
+        schema:
+          type: string
+          format: uuid
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - project-stages
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedProjectStageList'
+          description: ''
+    post:
+      operationId: project_stages_create
+      description: 'Stages of a project''s board: add, rename, fold, reorder, delete
+        (only an empty custom stage).'
+      tags:
+      - project-stages
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectStage'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ProjectStage'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ProjectStage'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectStage'
+          description: ''
+  /api/v1/project-stages/{id}/:
+    get:
+      operationId: project_stages_retrieve
+      description: 'Stages of a project''s board: add, rename, fold, reorder, delete
+        (only an empty custom stage).'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this project stage.
+        required: true
+      tags:
+      - project-stages
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectStage'
+          description: ''
+    put:
+      operationId: project_stages_update
+      description: 'Stages of a project''s board: add, rename, fold, reorder, delete
+        (only an empty custom stage).'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this project stage.
+        required: true
+      tags:
+      - project-stages
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectStage'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ProjectStage'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ProjectStage'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectStage'
+          description: ''
+    patch:
+      operationId: project_stages_partial_update
+      description: 'Stages of a project''s board: add, rename, fold, reorder, delete
+        (only an empty custom stage).'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this project stage.
+        required: true
+      tags:
+      - project-stages
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedProjectStage'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedProjectStage'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedProjectStage'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectStage'
+          description: ''
+    delete:
+      operationId: project_stages_destroy
+      description: 'Stages of a project''s board: add, rename, fold, reorder, delete
+        (only an empty custom stage).'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this project stage.
+        required: true
+      tags:
+      - project-stages
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/project-stages/reorder/:
+    post:
+      operationId: project_stages_reorder_create
+      description: '{project, order: [stage ids, left to right]}'
+      tags:
+      - project-stages
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectStage'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ProjectStage'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ProjectStage'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectStage'
+          description: ''
   /api/v1/projects/:
     get:
       operationId: projects_list
@@ -3911,7 +4111,9 @@ paths:
           - draft
           - on_hold
           - planned
+          - to_plan
         description: |-
+          * `to_plan` - To plan
           * `draft` - Draft
           * `planned` - Planned
           * `active` - Active
@@ -4024,6 +4226,30 @@ paths:
               schema:
                 $ref: '#/components/schemas/Project'
           description: ''
+  /api/v1/projects/{id}/board/:
+    get:
+      operationId: projects_board_retrieve
+      description: 'The kanban: one column per stage with its count and its cards
+        (an employee sees their own cards).'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this project.
+        required: true
+      tags:
+      - projects
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+          description: ''
   /api/v1/projects/{id}/members/:
     get:
       operationId: projects_members_retrieve
@@ -4088,6 +4314,42 @@ paths:
       operationId: projects_members_remove_create
       description: Filters every queryset by the user's assigned branches. Super Admin
         sees all.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this project.
+        required: true
+      tags:
+      - projects
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Project'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Project'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Project'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+          description: ''
+  /api/v1/projects/{id}/plan/:
+    post:
+      operationId: projects_plan_create
+      description: 'Plan project: planned start and end (required), optional manager
+        and notes. PM of the branch only.'
       parameters:
       - in: path
         name: id
@@ -4206,6 +4468,29 @@ paths:
             schema:
               $ref: '#/components/schemas/Project'
         required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+          description: ''
+  /api/v1/projects/{id}/time-budget/:
+    get:
+      operationId: projects_time_budget_retrieve
+      description: Estimated hours of the tasks against hours logged in approved timesheets.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this project.
+        required: true
+      tags:
+      - projects
       security:
       - jwtAuth: []
       responses:
@@ -5197,12 +5482,26 @@ paths:
         schema:
           type: boolean
         description: Only tasks assigned to me
+      - in: query
+        name: overdue
+        schema:
+          type: boolean
+        description: Open and past the deadline
       - name: page
         required: false
         in: query
         description: A page number within the paginated result set.
         schema:
           type: integer
+      - in: query
+        name: parent
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: parent__isnull
+        schema:
+          type: boolean
       - in: query
         name: priority
         schema:
@@ -5317,6 +5616,120 @@ paths:
       operationId: tasks_update
       description: Filters every queryset by the user's assigned branches. Super Admin
         sees all.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this task.
+        required: true
+      tags:
+      - tasks
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Task'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Task'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Task'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+          description: ''
+    delete:
+      operationId: tasks_destroy
+      description: Filters every queryset by the user's assigned branches. Super Admin
+        sees all.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this task.
+        required: true
+      tags:
+      - tasks
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/tasks/{id}/done/:
+    post:
+      operationId: tasks_done_create
+      description: 'The subtask checkbox: {done: true|false}. The PM, or the subtask''s
+        own assignee.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this task.
+        required: true
+      tags:
+      - tasks
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Task'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Task'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Task'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+          description: ''
+  /api/v1/tasks/{id}/history/:
+    get:
+      operationId: tasks_history_retrieve
+      description: Filters every queryset by the user's assigned branches. Super Admin
+        sees all.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this task.
+        required: true
+      tags:
+      - tasks
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+          description: ''
+  /api/v1/tasks/{id}/move/:
+    post:
+      operationId: tasks_move_create
+      description: 'Board drag and drop (or the stage menu on the card): {stage, confirm_open_subtasks}.'
       parameters:
       - in: path
         name: id
@@ -8516,6 +8929,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Project'
+    PaginatedProjectStageList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProjectStage'
     PaginatedQuoteList:
       type: object
       required:
@@ -8864,6 +9300,35 @@ components:
           format: uuid
           readOnly: true
           nullable: true
+    PatchedProjectStage:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        project:
+          type: string
+          format: uuid
+        name:
+          type: string
+          maxLength: 60
+        sequence:
+          type: integer
+          readOnly: true
+        folded:
+          type: boolean
+        status:
+          type: string
+          readOnly: true
+        task_count:
+          type: integer
+          readOnly: true
+          default: 0
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
     Payment:
       type: object
       properties:
@@ -9148,9 +9613,16 @@ components:
         start_date:
           type: string
           format: date
+          nullable: true
         end_date:
           type: string
           format: date
+          nullable: true
+        planning_notes:
+          type: string
+        needs_planning:
+          type: string
+          readOnly: true
         budget:
           type: string
           format: decimal
@@ -9193,19 +9665,56 @@ components:
       - client_name
       - completed_count
       - created_at
-      - end_date
       - id
       - manager_name
       - name
+      - needs_planning
       - progress
       - project_code
       - sales_order
-      - start_date
       - status
       - task_count
       - updated_at
+    ProjectStage:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        project:
+          type: string
+          format: uuid
+        name:
+          type: string
+          maxLength: 60
+        sequence:
+          type: integer
+          readOnly: true
+        folded:
+          type: boolean
+        status:
+          type: string
+          readOnly: true
+        task_count:
+          type: integer
+          readOnly: true
+          default: 0
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - name
+      - project
+      - sequence
+      - status
+      - task_count
     ProjectStatusEnum:
       enum:
+      - to_plan
       - draft
       - planned
       - active
@@ -9214,6 +9723,7 @@ components:
       - cancelled
       type: string
       description: |-
+        * `to_plan` - To plan
         * `draft` - Draft
         * `planned` - Planned
         * `active` - Active
@@ -9646,6 +10156,11 @@ components:
         * `inactive` - Inactive
     Task:
       type: object
+      description: |-
+        deadline (date and time) is required; due_date is its local date (still accepted alone, as 17:00).
+        The deadline may not be before the project's planned start, nor after its planned end unless the PM sends
+        confirm_after_end. The assignee is an active Project-department employee of the project's branch; they join
+        the project team automatically.
       properties:
         id:
           type: string
@@ -9656,6 +10171,10 @@ components:
           format: uuid
         project_name:
           type: string
+          readOnly: true
+        project_branch:
+          type: string
+          format: uuid
           readOnly: true
         title:
           type: string
@@ -9676,18 +10195,53 @@ components:
         due_date:
           type: string
           format: date
+          nullable: true
+        deadline:
+          type: string
+          format: date-time
         estimated_hours:
           type: string
           format: decimal
           pattern: ^-?\d{0,4}(?:\.\d{0,2})?$
           nullable: true
+        logged_hours:
+          type: string
+          readOnly: true
         priority:
           $ref: '#/components/schemas/PriorityEnum'
         status:
           allOf:
           - $ref: '#/components/schemas/TaskStatusEnum'
           readOnly: true
+        stage:
+          type: string
+          format: uuid
+          nullable: true
+        stage_name:
+          type: string
+          readOnly: true
+        assignee_user:
+          type: string
+          format: uuid
+          readOnly: true
         is_overdue:
+          type: string
+          readOnly: true
+        confirm_after_end:
+          type: boolean
+          writeOnly: true
+          default: false
+        parent:
+          type: string
+          format: uuid
+          nullable: true
+        parent_title:
+          type: string
+          readOnly: true
+        subtasks_total:
+          type: string
+          readOnly: true
+        subtasks_done:
           type: string
           readOnly: true
         created_at:
@@ -9700,13 +10254,18 @@ components:
           readOnly: true
       required:
       - assignee_name
+      - assignee_user
       - created_at
-      - due_date
       - id
       - is_overdue
-      - project
+      - logged_hours
+      - parent_title
+      - project_branch
       - project_name
+      - stage_name
       - status
+      - subtasks_done
+      - subtasks_total
       - title
       - updated_at
     TaskStatusEnum:

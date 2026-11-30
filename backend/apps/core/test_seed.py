@@ -39,6 +39,16 @@ class SeedDemoTests(TestCase):
         self.assertTrue(Activity.objects.filter(status="planned", due_at__date=timezone.localdate(),
                                                 due_at__gt=timezone.now()).exists())                        # later today
         self.assertFalse(Activity.objects.filter(due_at=None).exists())
+        from apps.projects.models import Project, ProjectStage, Task
+        self.assertTrue(Project.objects.filter(status="to_plan", start_date=None).exists())           # a project to plan
+        erp = Project.objects.get(stages__name="Testing")
+        self.assertEqual(list(erp.stages.values_list("name", flat=True)), ["To do", "In progress", "Review", "Done", "Testing"])
+        self.assertTrue(Task.objects.filter(parent__isnull=False, status="completed").exists())
+        self.assertTrue(Task.objects.filter(parent__isnull=False).exclude(status="completed").exists())
+        self.assertFalse(Task.objects.filter(deadline=None).exists())
+        self.assertEqual(Task.objects.get(stage__name="Testing").status, "review")
+        self.assertFalse(Task.objects.filter(parent__isnull=True, project__stages__isnull=False, stage=None).exists())
+        self.assertEqual(ProjectStage.objects.filter(project__status="to_plan").count(), 0)
         self.assertEqual(set(Opportunity.objects.values_list("priority", flat=True)), {0, 1, 2, 3, 4, 5})
         self.assertTrue(Quote.objects.filter(client__email="ops@kaah.test").exists())
         from apps.accounts.models import User

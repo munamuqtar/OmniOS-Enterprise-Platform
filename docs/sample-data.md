@@ -44,7 +44,8 @@ Each of these users also has an employee record (department, salary and working 
 - **Confirmed quotations and their hand-overs**:
   - *Foods ERP*: the PM took the project over, staffed it and made it active, with tasks and timesheets (5 approved, 1 waiting for review, 1 draft).
   - *Customer portal* (Energy): invoiced from its finance order, issued, and fully paid (a reconciled payment into Salaam Bank and the rest into My Bank): **Paid**.
-  - *Fleet tracking rollout*: waiting in **Finance > Orders** as To invoice, and in the PM's **Hand-overs** list without a manager.
+  - *Fleet tracking rollout*: waiting in **Finance > Orders** as To invoice, and in the PM's **Hand-overs** list without a manager, **To plan**.
+  - The *Customer portal* project is taken over by `pm` but still **To plan** (no dates). The *ERP* project is planned (30 days ago to 60 days ahead) with its board: To do, In progress, Review, Done and a **Testing** stage the PM added (one card in it, still in Review); its tasks have deadlines with a time, and two have subtasks ("Data migration" 1/3 done, "Requirements workshop" 2/2).
   - *Telecom billing* (Hargeisa), confirmed by the Super Admin.
 - **Leads** in New, Contacted and Unqualified (qualify and convert one to try the lead path).
 

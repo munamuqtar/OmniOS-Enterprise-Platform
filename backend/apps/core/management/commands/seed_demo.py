@@ -246,6 +246,21 @@ class Command(BaseCommand):
             proj.change_task_status(tasks[2], status, pm)
         for status in ("in_progress", "review"):
             proj.change_task_status(tasks[3], status, pm)
+        # Deadlines with a time, subtasks and a custom stage on the ERP board
+        for task, (days, hour) in zip(tasks, ((-5, 16), (20, 12), (10, 17), (40, 10))):
+            task.refresh_from_db()                         # statuses and stages were changed by the services above
+            task.deadline = timezone.make_aware(datetime.datetime.combine(d(days), datetime.time(hour, 0)))
+            task.save(update_fields=["deadline", "updated_at"])
+        for parent, subs in ((tasks[1], (("Map customer fields", 6, "8", True), ("Write import scripts", 12, "16", False),
+                                        ("Dry run on a copy", 18, "6", False))),
+                             (tasks[0], (("Interview the warehouse team", -9, "4", True), ("Write the summary", -6, "3", True)))):
+            for title, days, hours, done in subs:
+                Task.objects.create(project=project, parent=parent, title=title, assigned_employee=parent.assigned_employee,
+                                    start_date=parent.start_date, estimated_hours=D(hours), priority=parent.priority,
+                                    deadline=timezone.make_aware(datetime.datetime.combine(d(days), datetime.time(15, 0))),
+                                    status="completed" if done else "todo", created_by=pm)
+        testing = proj.add_stage(project, pm, "Testing")                      # a stage the PM added
+        proj.move_task(tasks[3], testing, pm)                                 # keeps its status (review)
         self.project, self.tasks = project, tasks
         # Hargeisa: its PM takes over the confirmed quotation and assigns work to the branch's project employee
         hq.refresh_from_db()

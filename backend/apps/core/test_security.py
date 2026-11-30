@@ -44,6 +44,7 @@ READ = {
     V + "activities/": {"super_admin", "sales", "sales_manager"},
     V + "projects/": {"super_admin", "project_manager", "sales", "sales_manager", "finance", "employee", "project_employee", "finance_employee"},
     V + "tasks/": {"super_admin", "project_manager", "sales", "sales_manager", "employee", "project_employee", "finance_employee"},
+    V + "project-stages/": {"super_admin", "project_manager", "sales", "sales_manager", "finance", "employee", "project_employee", "finance_employee"},
     V + "timesheets/": {"super_admin", "hr", "finance", "project_manager", "employee", "sales", "project_employee", "finance_employee"},
     V + "invoices/": {"super_admin", "finance", "sales_manager", "project_manager", "finance_employee"},
     V + "payments/": {"super_admin", "finance", "finance_employee"},
@@ -82,6 +83,7 @@ WRITE = {
     V + "activities/": {"super_admin", "sales", "sales_manager"},
     V + "projects/": {"super_admin", "project_manager"},
     V + "tasks/": {"super_admin", "project_manager"},
+    V + "project-stages/": {"super_admin", "project_manager"},           # the branch is checked by the service
     V + "timesheets/": {"super_admin", "employee", "project_manager", "sales", "project_employee", "finance_employee"},
     V + "invoices/": {"super_admin", "finance"},
     V + "payments/": {"super_admin", "finance", "finance_employee"},   # employees: recorded as Pending
