@@ -9,7 +9,7 @@ import { LookupField, SelectField, TextAreaField, TextField } from "../../compon
 
 const PRIORITIES = ["low", "medium", "high", "urgent"].map((v) => ({ value: v, label: titleCase(v) }));
 
-export default function TaskFormModal({ task, projectId, onClose }) {
+export default function TaskFormModal({ task, projectId, stageId, onClose }) {
   const qc = useQueryClient();
   const form = useFormState({
     project: task?.project ?? projectId ?? "", title: task?.title ?? "", description: task?.description ?? "",
@@ -32,7 +32,8 @@ export default function TaskFormModal({ task, projectId, onClose }) {
     if (Object.keys(errors).length) { form.setErrors(errors); return; }
     const r = await save.run({ project: v.project, title: v.title, description: v.description,
       assigned_employee: v.assigned_employee || null, start_date: v.start_date || null,
-      due_date: v.due_date, priority: v.priority, estimated_hours: v.estimated_hours || null });
+      due_date: v.due_date, priority: v.priority, estimated_hours: v.estimated_hours || null,
+      ...(stageId && !task ? { stage: stageId } : {}) });
     if (r.ok) onClose(); else form.setErrors(r.error.fields);
   }
   return (

@@ -6,7 +6,6 @@ import { useAuth } from "../../app/providers/auth-context";
 import { useApiAction } from "../../hooks/useApiAction";
 import { useDetail } from "../../hooks/useDetail";
 import { useFormState } from "../../hooks/useFormState";
-import { usePaginatedList } from "../../hooks/usePaginatedList";
 import { firstError, parseApiError } from "../../utils/errors";
 import { formatDate, formatMoney, titleCase } from "../../utils/format";
 import { PROJECT_NEXT } from "../../utils/workflow";
@@ -18,13 +17,12 @@ import ErrorBanner from "../../components/common/ErrorBanner";
 import EmptyState from "../../components/common/EmptyState";
 import { Spinner } from "../../components/common/Spinner";
 import ConfirmDialog from "../../components/modals/ConfirmDialog";
-import DataTable from "../../components/tables/DataTable";
 import { LookupField, TextField } from "../../components/forms/fields";
 import ProjectFormModal from "./ProjectFormModal";
 import ExpensesPage from "../hr/ExpensesPage";
 import TaskFormModal from "./TaskFormModal";
-import TaskStatusButtons from "./TaskStatusButtons";
 import PlanProjectDialog from "./PlanProjectDialog";
+import ProjectBoard from "./ProjectBoard";
 
 export default function ProjectDetailPage() {
   const { id } = useParams();
@@ -33,7 +31,6 @@ export default function ProjectDetailPage() {
   const project = useDetail("/projects/", id);
   const members = useDetail("/projects/", id, "members/");
   const report = useDetail("/projects/", id, "report/");
-  const tasks = usePaginatedList("/tasks/", { project: id });
   const [dialog, setDialog] = useState(null);            // "edit" | "task" | a task object
   const [confirmStatus, setConfirmStatus] = useState(null);
   const memberForm = useFormState({ employee: "", role: "" });
@@ -54,15 +51,6 @@ export default function ProjectDetailPage() {
     const r = await addMember.run({ employee: memberForm.values.employee, role: memberForm.values.role });
     if (r.ok) memberForm.reset(); else memberForm.setErrors(r.error.fields);
   }
-
-  const taskColumns = [
-    { key: "title", header: "Task" },
-    { key: "assignee_name", header: "Assignee" },
-    { key: "due_date", header: "Due", render: (r) => <>{formatDate(r.due_date)} {r.is_overdue && <span className="badge red">Overdue</span>}</> },
-    { key: "priority", header: "Priority", render: (r) => <StatusBadge status={r.priority} /> },
-    { key: "status", header: "Status", render: (r) => <StatusBadge status={r.status} /> },
-    { key: "actions", header: "", render: (r) => <TaskStatusButtons task={r} /> },
-  ];
 
   return (
     <>
@@ -143,21 +131,10 @@ export default function ProjectDetailPage() {
         </section>
       </div>
 
-      <section className="card panel-gap">
-        <div className="page-header">
-          <h3>Tasks</h3>
-          {canManage && !closed && !p.needs_planning && <button className="btn btn-primary" onClick={() => setDialog("task")}>New task</button>}
-        </div>
-        <DataTable columns={taskColumns} rows={tasks.rows} loading={tasks.isLoading}
-                   error={tasks.error && parseApiError(tasks.error).message} onRetry={tasks.refetch}
-                   onRowClick={canManage ? (t) => setDialog(t) : undefined}
-                   emptyTitle="No tasks yet"
-                   pagination={{ page: tasks.page, pageSize: tasks.pageSize, count: tasks.count, onPage: tasks.setPage }} />
-      </section>
+      {!p.needs_planning && <ProjectBoard project={p} onOpenTask={(t) => canManage && setDialog(t)} />}
 
       {dialog === "plan" && <PlanProjectDialog project={p} onClose={() => setDialog(null)} />}
       {dialog === "edit" && <ProjectFormModal project={p} onClose={() => setDialog(null)} onSaved={() => setDialog(null)} />}
-      {dialog === "task" && <TaskFormModal projectId={id} onClose={() => setDialog(null)} />}
       {dialog && typeof dialog === "object" && <TaskFormModal task={dialog} onClose={() => setDialog(null)} />}
       <ConfirmDialog open={Boolean(confirmStatus)} danger={confirmStatus === "cancelled"} busy={move.busy}
                      title="Change project status" confirmLabel={confirmStatus ? titleCase(confirmStatus) : ""}

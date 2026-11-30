@@ -1,7 +1,7 @@
 import datetime
 from django.db import transaction
 from rest_framework.exceptions import ValidationError, PermissionDenied
-from .models import Project, ProjectMember, Task
+from .models import Project, ProjectMember, ProjectStage, Task, TaskStageHistory
 
 PROJECT_TRANSITIONS = {
     "to_plan": {"cancelled"},                 # to "planned" only through plan_project (it sets the dates)
@@ -64,8 +64,130 @@ def plan_project(project, user, start_date, end_date, manager=None, notes=""):
     return project
 
 
+# ---------- stages (the project board) ----------
+
+DEFAULT_STAGES = (("To do", "todo"), ("In progress", "in_progress"), ("Review", "review"), ("Done", "completed"))
+
+
 def ensure_default_stages(project):
-    """Filled in by the stages step; planning a project creates its board."""
+    """A planned project gets the four default stages, once."""
+    if project.stages.exists():
+        return
+    for sequence, (name, status) in enumerate(DEFAULT_STAGES):
+        ProjectStage.objects.create(project=project, name=name, sequence=sequence, status=status)
+    for status, stage in ((st.status, st) for st in project.stages.all()):
+        project.tasks.filter(status=status, stage__isnull=True).update(stage=stage)
+
+
+def stage_for_status(project, status):
+    return project.stages.filter(status=status).order_by("sequence").first()
+
+
+def _record_move(task, old_stage, old_status, user):
+    TaskStageHistory.objects.create(task=task, from_stage=old_stage.name if old_stage else "",
+                                    to_stage=task.stage.name if task.stage else "", from_status=old_status or "",
+                                    to_status=task.status, changed_by=user)
+
+
+def _clean_stage_name(project, name, exclude=None):
+    name = (name or "").strip()
+    if not name:
+        raise ValidationError({"name": ["Enter the stage name."]})
+    clash = project.stages.filter(name__iexact=name)
+    if exclude is not None:
+        clash = clash.exclude(pk=exclude.pk)
+    if clash.exists():
+        raise ValidationError({"name": [f'This project already has a stage named "{name}".']})
+    return name
+
+
+@transaction.atomic
+def add_stage(project, user, name, folded=False):
+    check_pm_of_branch(user, project)
+    if not is_planned(project):
+        raise ValidationError({"project": [NEEDS_DATES]})
+    last = project.stages.order_by("-sequence").first()
+    return ProjectStage.objects.create(project=project, name=_clean_stage_name(project, name),
+                                       sequence=(last.sequence + 1) if last else 0, folded=folded)
+
+
+@transaction.atomic
+def update_stage(stage, user, name=None, folded=None):
+    check_pm_of_branch(user, stage.project)
+    if name is not None:
+        stage.name = _clean_stage_name(stage.project, name, exclude=stage)
+    if folded is not None:
+        stage.folded = folded
+    stage.save()
+    return stage
+
+
+@transaction.atomic
+def delete_stage(stage, user):
+    check_pm_of_branch(user, stage.project)
+    if stage.status:
+        raise ValidationError({"stage": [f'"{stage.name}" stands for the task status "{stage.status}" '
+                                         "and cannot be deleted. You can rename it."]})
+    n = stage.tasks.count()
+    if n:
+        raise ValidationError({"stage": [f'"{stage.name}" still has {n} task(s). Move them to another stage first.']})
+    stage.delete()
+
+
+@transaction.atomic
+def reorder_stages(project, user, order):
+    check_pm_of_branch(user, project)
+    ids = [str(i) for i in order]
+    current = {str(st.id): st for st in project.stages.select_for_update()}
+    if sorted(ids) != sorted(current):
+        raise ValidationError({"order": ["Send every stage of the project exactly once."]})
+    for sequence, sid in enumerate(ids):
+        st = current[sid]
+        if st.sequence != sequence:
+            st.sequence = sequence
+            st.save(update_fields=["sequence", "updated_at"])
+    return list(project.stages.all())
+
+
+@transaction.atomic
+def move_task(task, stage, user, confirm_open_subtasks=False):
+    """Drag and drop on the board. A default stage sets its status; a custom stage keeps the status.
+    The PM of the branch moves any card; the assignee moves their own card between default stages along the usual
+    status steps, never into or out of Done, and never into a custom stage."""
+    task = Task.objects.select_for_update(of=("self",)).select_related("project", "stage", "assigned_employee").get(pk=task.pk)
+    if stage.project_id != task.project_id:
+        raise ValidationError({"stage": ["This stage belongs to another project."]})
+    if task.stage_id == stage.id:
+        return task
+    project = task.project
+    if project.status not in ("planned", "active"):
+        raise ValidationError({"stage": [f"Tasks cannot be moved while the project is '{project.status}'."]})
+    new_status = stage.status or task.status
+    if not is_manager_of(user, project):
+        own = task.assigned_employee_id and task.assigned_employee.user_id == user.id
+        if not own:
+            raise PermissionDenied("You can only move your own tasks.")
+        if not stage.status:
+            raise PermissionDenied("Only a project manager can move a task to this stage.")
+        if "completed" in (new_status, task.status):
+            raise PermissionDenied("Only a project manager can complete or reopen a task.")
+        if new_status != task.status and new_status not in TASK_TRANSITIONS[task.status]:
+            raise ValidationError({"stage": [f"A task cannot go from '{task.status}' to '{new_status}' in one step."]})
+    if new_status == "completed" and task.status != "completed":
+        check_subtasks_before_done(task, confirm_open_subtasks, user)
+    old_stage, old_status = task.stage, task.status
+    task.stage, task.status = stage, new_status
+    task.save(update_fields=["stage", "status", "updated_at"])         # audited as a status change
+    _record_move(task, old_stage, old_status, user)
+    return task
+
+
+def is_manager_of(user, project):
+    return user.is_super_admin or ("project_manager" in user.role_codes and project.branch_id in user.branch_ids())
+
+
+def check_subtasks_before_done(task, confirm, user):
+    """Completed in the subtasks step; without subtasks there is nothing to check."""
     return None
 
 def next_project_code():
@@ -142,8 +264,16 @@ def change_task_status(task, new_status, user):
             raise PermissionDenied("You can only update your own tasks.")
         if "completed" in (new_status, task.status):
             raise PermissionDenied("Only a project manager can complete or reopen a task.")
+    if new_status == "completed":
+        check_subtasks_before_done(task, False, user)
+    old_stage, old_status = task.stage, task.status
     task.status = new_status
-    task.save(update_fields=["status", "updated_at"])
+    mapped = stage_for_status(project, new_status)
+    if mapped is not None and not (task.stage and not task.stage.status and new_status != "completed"):
+        task.stage = mapped                     # the card follows the status (a custom stage keeps it, except Done)
+    task.save(update_fields=["status", "stage", "updated_at"])
+    if task.stage_id and (task.stage_id != (old_stage.id if old_stage else None) or old_status != new_status):
+        _record_move(task, old_stage, old_status, user)
     return task
 
 def create_handover_project(name, client, branch, budget, description, user):

@@ -40,6 +40,23 @@ class ProjectMember(TimeStampedModel):
     class Meta:
         unique_together = ("project", "employee")
 
+class ProjectStage(TimeStampedModel):
+    """A column of the project's board. The four default stages each stand for a task status ("To do" = todo, ...);
+    moving a task into one changes its status. Stages a PM adds (status empty) leave the status as it is."""
+    project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name="stages")
+    name = models.CharField(max_length=60)
+    sequence = models.PositiveIntegerField(default=0)
+    folded = models.BooleanField(default=False)
+    status = models.CharField(max_length=12, blank=True, default="", db_default="")
+
+    class Meta:
+        ordering = ["sequence", "created_at"]
+        constraints = [models.UniqueConstraint(fields=["project", "name"], name="uniq_stage_name_per_project")]
+
+    def __str__(self):
+        return self.name
+
+
 class Task(TimeStampedModel):
     class Status(models.TextChoices):
         TODO = "todo", "To Do"
@@ -63,6 +80,7 @@ class Task(TimeStampedModel):
     estimated_hours = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)
     priority = models.CharField(max_length=10, choices=Priority.choices, default=Priority.MEDIUM)
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.TODO)
+    stage = models.ForeignKey(ProjectStage, null=True, blank=True, on_delete=models.PROTECT, related_name="tasks")
     created_by = models.ForeignKey("accounts.User", null=True, on_delete=models.SET_NULL, related_name="+")
 
     class Meta:
@@ -70,3 +88,16 @@ class Task(TimeStampedModel):
 
     def __str__(self):
         return self.title
+
+
+class TaskStageHistory(TimeStampedModel):
+    """Every move of a task between stages (and the status it implied)."""
+    task = models.ForeignKey(Task, on_delete=models.CASCADE, related_name="stage_history")
+    from_stage = models.CharField(max_length=60, blank=True)
+    to_stage = models.CharField(max_length=60)
+    from_status = models.CharField(max_length=12, blank=True)
+    to_status = models.CharField(max_length=12)
+    changed_by = models.ForeignKey("accounts.User", null=True, on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        ordering = ["created_at"]

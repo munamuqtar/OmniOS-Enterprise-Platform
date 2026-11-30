@@ -2,7 +2,7 @@ from rest_framework import serializers
 from apps.core.serializers import BranchValidationMixin
 from apps.accounts.models import User
 from apps.hr.models import Employee
-from .models import Project, ProjectMember, Task
+from .models import Project, ProjectMember, ProjectStage, Task, TaskStageHistory
 from . import services
 
 class ProjectSerializer(BranchValidationMixin, serializers.ModelSerializer):
@@ -100,15 +100,35 @@ class PlanSerializer(serializers.Serializer):
 class StatusSerializer(serializers.Serializer):
     status = serializers.ChoiceField(choices=Project.Status.choices)
 
+class ProjectStageSerializer(serializers.ModelSerializer):
+    task_count = serializers.IntegerField(read_only=True, default=0)
+
+    class Meta:
+        model = ProjectStage
+        fields = ["id", "project", "name", "sequence", "folded", "status", "task_count", "created_at"]
+        read_only_fields = ["id", "sequence", "status", "task_count", "created_at"]
+
+
+class StageHistorySerializer(serializers.ModelSerializer):
+    changed_by_name = serializers.CharField(source="changed_by.username", read_only=True, default=None)
+
+    class Meta:
+        model = TaskStageHistory
+        fields = ["from_stage", "to_stage", "from_status", "to_status", "changed_by_name", "created_at"]
+
+
 class TaskSerializer(serializers.ModelSerializer):
     project_name = serializers.CharField(source="project.name", read_only=True)
+    stage_name = serializers.CharField(source="stage.name", read_only=True, default=None)
+    assignee_user = serializers.UUIDField(source="assigned_employee.user_id", read_only=True, default=None)
     assignee_name = serializers.SerializerMethodField()
     is_overdue = serializers.SerializerMethodField()
 
     class Meta:
         model = Task
         fields = ["id", "project", "project_name", "title", "description", "assigned_employee",
-                  "assignee_name", "start_date", "due_date", "estimated_hours", "priority", "status", "is_overdue",
+                  "assignee_name", "start_date", "due_date", "estimated_hours", "priority", "status", "stage", "stage_name", "assignee_user",
+                  "is_overdue",
                   "created_at", "updated_at"]
         read_only_fields = ["id", "status", "created_at", "updated_at"]
         extra_kwargs = {"due_date": {"error_messages": {"required": "Enter the due date."}}}
@@ -147,6 +167,11 @@ class TaskSerializer(serializers.ModelSerializer):
             errors["due_date"] = ["Due date cannot be before the start date."]
         if errors:
             raise serializers.ValidationError(errors)
+        stage = attrs.get("stage")
+        if stage is not None and stage.project_id != project.id:
+            raise serializers.ValidationError({"stage": ["This stage belongs to another project."]})
+        if self.instance is not None and "stage" in attrs and attrs["stage"] != self.instance.stage:
+            raise serializers.ValidationError({"stage": ["Move the card on the board to change its stage."]})
         emp = get("assigned_employee")
         if emp and "assigned_employee" in attrs:
             services.check_project_employee(emp, project)
