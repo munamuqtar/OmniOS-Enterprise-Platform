@@ -84,13 +84,14 @@ def logged_hours(task):
     if annotated is not None:
         return annotated
     from apps.timesheets.models import Timesheet
-    return Timesheet.objects.filter(task=task, status="approved").aggregate(t=Sum("hours"))["t"] or Decimal("0")
+    return Timesheet.objects.filter(Q(task=task) | Q(task__parent=task), status="approved") \
+                            .aggregate(t=Sum("hours"))["t"] or Decimal("0")
 
 
 def time_budget(project):
     """Estimated hours of the project's tasks against hours logged in approved timesheets."""
     from apps.timesheets.models import Timesheet
-    estimated = project.tasks.aggregate(t=Sum("estimated_hours"))["t"] or Decimal("0")
+    estimated = project.tasks.filter(parent__isnull=True).aggregate(t=Sum("estimated_hours"))["t"] or Decimal("0")
     logged = Timesheet.objects.filter(project=project, status="approved").aggregate(t=Sum("hours"))["t"] or Decimal("0")
     return {"estimated_hours": estimated, "logged_hours": logged, "remaining_hours": estimated - logged}
 
@@ -194,6 +195,8 @@ def move_task(task, stage, user, confirm_open_subtasks=False):
     task = Task.objects.select_for_update(of=("self",)).select_related("project", "stage", "assigned_employee").get(pk=task.pk)
     if stage.project_id != task.project_id:
         raise ValidationError({"stage": ["This stage belongs to another project."]})
+    if task.parent_id:
+        raise ValidationError({"stage": ["Subtasks have no stage: tick them in their task."]})
     if task.stage_id == stage.id:
         return task
     project = task.project
@@ -224,8 +227,63 @@ def is_manager_of(user, project):
 
 
 def check_subtasks_before_done(task, confirm, user):
-    """Completed in the subtasks step; without subtasks there is nothing to check."""
-    return None
+    """A task cannot be Done while subtasks are open, unless the PM confirms: then they are closed with it."""
+    open_subtasks = task.subtasks.exclude(status="completed")
+    n = open_subtasks.count()
+    if not n:
+        return
+    if not confirm:
+        raise ValidationError({"subtasks": [f"{n} subtask(s) are still open. Tick them first, or confirm to close "
+                                            "the task and its open subtasks."]})
+    if not is_manager_of(user, task.project):
+        raise PermissionDenied("Only a project manager can close a task with open subtasks.")
+    for sub in open_subtasks:
+        sub.status = "completed"
+        sub.save(update_fields=["status", "updated_at"])         # audited
+
+
+# ---------- subtasks ----------
+
+def check_subtask(parent, attrs, instance=None):
+    """One level only; a subtask's deadline is not after its parent's."""
+    errors = {}
+    if parent.parent_id:
+        errors["parent"] = ["A subtask cannot have subtasks of its own."]
+    deadline = attrs.get("deadline", getattr(instance, "deadline", None))
+    if deadline and parent.deadline and deadline > parent.deadline:
+        when = timezone.localtime(parent.deadline).strftime("%b %d, %Y %H:%M").replace(" 0", " ")
+        errors["deadline"] = [f"A subtask's deadline cannot be after its task's deadline ({when})."]
+    if errors:
+        raise ValidationError(errors)
+
+
+@transaction.atomic
+def set_subtask_done(task, done, user):
+    """The done checkbox: the PM of the branch, or the subtask's own assignee."""
+    task = Task.objects.select_for_update(of=("self",)).select_related("project", "assigned_employee").get(pk=task.pk)
+    if not task.parent_id:
+        raise ValidationError({"done": ["Only subtasks have a done checkbox. Move the task to Done on the board."]})
+    if task.project.status not in ("planned", "active"):
+        raise ValidationError({"done": [f"Tasks cannot be changed while the project is '{task.project.status}'."]})
+    own = task.assigned_employee_id and task.assigned_employee.user_id == user.id
+    if not (is_manager_of(user, task.project) or own):
+        raise PermissionDenied("You can only tick your own subtasks.")
+    new = "completed" if done else "todo"
+    if task.status != new:
+        task.status = new
+        task.save(update_fields=["status", "updated_at"])         # audited as a status change
+    return task
+
+
+@transaction.atomic
+def delete_subtask(task, user):
+    if not task.parent_id:
+        raise ValidationError({"task": ["Tasks are not deleted; only subtasks can be."]})
+    if not is_manager_of(user, task.project):
+        raise PermissionDenied("Only a project manager can delete a subtask.")
+    if task.timesheets.exists():
+        raise ValidationError({"task": ["This subtask has timesheets and cannot be deleted."]})
+    task.delete()
 
 def next_project_code():
     year = datetime.date.today().year

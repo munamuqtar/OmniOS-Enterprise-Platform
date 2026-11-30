@@ -23,6 +23,7 @@ import ExpensesPage from "../hr/ExpensesPage";
 import TaskFormModal from "./TaskFormModal";
 import PlanProjectDialog from "./PlanProjectDialog";
 import ProjectBoard from "./ProjectBoard";
+import TaskDetailDialog from "./TaskDetailDialog";
 
 export default function ProjectDetailPage() {
   const { id } = useParams();
@@ -138,11 +139,13 @@ export default function ProjectDetailPage() {
         </section>
       </div>
 
-      {!p.needs_planning && <ProjectBoard project={p} onOpenTask={(t) => canManage && setDialog(t)} />}
+      {!p.needs_planning && <ProjectBoard project={p} onOpenTask={(t) => setDialog({ open: t.id })} />}
 
       {dialog === "plan" && <PlanProjectDialog project={p} onClose={() => setDialog(null)} />}
       {dialog === "edit" && <ProjectFormModal project={p} onClose={() => setDialog(null)} onSaved={() => setDialog(null)} />}
-      {dialog && typeof dialog === "object" && <TaskFormModal task={dialog} project={p} onClose={() => setDialog(null)} />}
+      {dialog?.open && <TaskDetailDialog taskId={dialog.open} branch={p.branch} canManage={canManage}
+                                         onEdit={(t) => setDialog({ edit: t })} onClose={() => setDialog(null)} />}
+      {dialog?.edit && <TaskFormModal task={dialog.edit} project={p} onClose={() => setDialog(null)} />}
       <ConfirmDialog open={Boolean(confirmStatus)} danger={confirmStatus === "cancelled"} busy={move.busy}
                      title="Change project status" confirmLabel={confirmStatus ? titleCase(confirmStatus) : ""}
                      message={`Change the status of ${p.name} to ${confirmStatus ? titleCase(confirmStatus) : ""}?`}

@@ -101,7 +101,10 @@ class ProjectViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     def board(self, request, pk=None):
         """The kanban: one column per stage with its count and its cards (an employee sees their own cards)."""
         project = self.get_object()
-        tasks = Task.objects.filter(project=project).select_related("assigned_employee", "stage").order_by("due_date", "created_at")
+        tasks = Task.objects.filter(project=project, parent__isnull=True).select_related("assigned_employee", "stage") \
+                            .annotate(n_subtasks=Count("subtasks", distinct=True),
+                                      n_subtasks_done=Count("subtasks", filter=Q(subtasks__status="completed"), distinct=True)) \
+                            .order_by("deadline", "created_at")
         u = request.user
         if not (is_manager(u) or u.role_codes & BROAD_READ):
             tasks = tasks.filter(assigned_employee__user=u)
@@ -176,7 +179,7 @@ class TaskPermission(BasePermission):
             return True
         if request.method in SAFE_METHODS:
             return bool(u.role_codes & {"sales_manager", "employee"})
-        return view.action in ("set_status", "move") and "employee" in u.role_codes
+        return view.action in ("set_status", "move", "done") and "employee" in u.role_codes
 
 class TaskFilter(django_filters.FilterSet):
     branch = django_filters.UUIDFilter(field_name="project__branch_id")
@@ -187,7 +190,8 @@ class TaskFilter(django_filters.FilterSet):
 
     class Meta:
         model = Task
-        fields = {"status": ["exact", "in"], "priority": ["exact"], "project": ["exact"], "assigned_employee": ["exact"]}
+        fields = {"status": ["exact", "in"], "priority": ["exact"], "project": ["exact"], "assigned_employee": ["exact"],
+                  "parent": ["exact", "isnull"]}
 
     def filter_overdue(self, qs, name, value):
         return qs.filter(services.overdue_q()) if value else qs.exclude(services.overdue_q())
@@ -195,10 +199,10 @@ class TaskFilter(django_filters.FilterSet):
 
 class TaskViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     branch_field = "project__branch_id"
-    queryset = Task.objects.select_related("project", "assigned_employee").order_by("due_date")
+    queryset = Task.objects.select_related("project", "assigned_employee", "parent", "stage").order_by("due_date")
     serializer_class = TaskSerializer
     permission_classes = [TaskPermission]
-    http_method_names = ["get", "post", "put", "head", "options"]
+    http_method_names = ["get", "post", "put", "delete", "head", "options"]
     search_fields = ["title", "description", "project__name"]
     filterset_class = TaskFilter
 
@@ -214,7 +218,7 @@ class TaskViewSet(BranchScopedMixin, viewsets.ModelViewSet):
         status = (stage.status if stage is not None and stage.status else "todo")
         task = serializer.save(created_by=self.request.user, status=status)
         services.ensure_member(task.project, task.assigned_employee)
-        if task.stage_id is None:
+        if task.stage_id is None and task.parent_id is None:
             task.stage = services.stage_for_status(task.project, task.status)
             task.save(update_fields=["stage", "updated_at"])
         events.task_assigned(task, self.request.user)
@@ -230,6 +234,16 @@ class TaskViewSet(BranchScopedMixin, viewsets.ModelViewSet):
         task = services.move_task(task, stage, request.user,
                                   confirm_open_subtasks=request.data.get("confirm_open_subtasks") is True)
         return ok(TaskSerializer(task, context={"request": request}).data, f"Moved to {stage.name}")
+
+    @action(detail=True, methods=["post"])
+    def done(self, request, pk=None):
+        """The subtask checkbox: {done: true|false}. The PM, or the subtask's own assignee."""
+        task = services.set_subtask_done(self.get_object(), request.data.get("done") is True, request.user)
+        return ok(TaskSerializer(task, context={"request": request}).data, "Subtask updated")
+
+    def destroy(self, request, *args, **kwargs):
+        services.delete_subtask(self.get_object(), request.user)
+        return ok(message="Subtask deleted")
 
     @action(detail=True, methods=["get"])
     def history(self, request, pk=None):

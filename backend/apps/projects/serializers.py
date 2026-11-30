@@ -129,6 +129,7 @@ class TaskSerializer(serializers.ModelSerializer):
     confirm_after_end. The assignee is an active Project-department employee of the project's branch; they join
     the project team automatically."""
     project_name = serializers.CharField(source="project.name", read_only=True)
+    project_branch = serializers.UUIDField(source="project.branch_id", read_only=True)
     stage_name = serializers.CharField(source="stage.name", read_only=True, default=None)
     assignee_user = serializers.UUIDField(source="assigned_employee.user_id", read_only=True, default=None)
     assignee_name = serializers.SerializerMethodField()
@@ -137,14 +138,20 @@ class TaskSerializer(serializers.ModelSerializer):
     due_date = serializers.DateField(required=False, allow_null=True)
     deadline = serializers.DateTimeField(required=False, allow_null=False)
     confirm_after_end = serializers.BooleanField(write_only=True, required=False, default=False)
+    parent = serializers.PrimaryKeyRelatedField(queryset=Task.objects.all(), required=False, allow_null=True)
+    parent_title = serializers.CharField(source="parent.title", read_only=True, default=None)
+    subtasks_total = serializers.SerializerMethodField()
+    subtasks_done = serializers.SerializerMethodField()
 
     class Meta:
         model = Task
-        fields = ["id", "project", "project_name", "title", "description", "assigned_employee",
+        fields = ["id", "project", "project_name", "project_branch", "title", "description", "assigned_employee",
                   "assignee_name", "start_date", "due_date", "deadline", "estimated_hours", "logged_hours", "priority",
                   "status", "stage", "stage_name", "assignee_user", "is_overdue", "confirm_after_end",
+                  "parent", "parent_title", "subtasks_total", "subtasks_done",
                   "created_at", "updated_at"]
         read_only_fields = ["id", "status", "created_at", "updated_at"]
+        extra_kwargs = {"project": {"required": False}}          # a subtask takes its task's project
 
     def get_assignee_name(self, obj):
         e = obj.assigned_employee
@@ -156,11 +163,38 @@ class TaskSerializer(serializers.ModelSerializer):
     def get_logged_hours(self, obj):
         return services.logged_hours(obj)
 
+    def _subtask_counts(self, obj):
+        if hasattr(obj, "n_subtasks"):
+            return obj.n_subtasks, obj.n_subtasks_done
+        if obj.parent_id:
+            return 0, 0
+        return obj.subtasks.count(), obj.subtasks.filter(status="completed").count()
+
+    def get_subtasks_total(self, obj):
+        return self._subtask_counts(obj)[0]
+
+    def get_subtasks_done(self, obj):
+        return self._subtask_counts(obj)[1]
+
     def validate(self, attrs):
         def get(k):
             return attrs.get(k, getattr(self.instance, k, None))
         user = self.context["request"].user
+        parent = attrs.get("parent") if self.instance is None else self.instance.parent
+        if self.instance is not None and "parent" in attrs and attrs["parent"] != self.instance.parent:
+            raise serializers.ValidationError({"parent": ["A task cannot change its parent."]})
+        if parent is not None:                       # a subtask lives in its task's project, with no stage
+            attrs.setdefault("project", parent.project)
+            if attrs["project"].id != parent.project_id:
+                raise serializers.ValidationError({"parent": ["The task belongs to another project."]})
+            if self.instance is None:
+                attrs.setdefault("start_date", parent.start_date)
+                attrs.setdefault("assigned_employee", parent.assigned_employee)
+            if attrs.get("stage") is not None:
+                raise serializers.ValidationError({"stage": ["Subtasks have no stage."]})
         project = get("project")
+        if project is None:
+            raise serializers.ValidationError({"project": ["Pick the project."]})
         if self.instance and project.id != self.instance.project_id:
             raise serializers.ValidationError({"project": ["A task cannot be moved to another project."]})
         if not user.is_super_admin and project.branch_id not in user.branch_ids():
@@ -197,6 +231,8 @@ class TaskSerializer(serializers.ModelSerializer):
         if errors:
             raise serializers.ValidationError(errors)
         attrs.pop("confirm_after_end", None)
+        if parent is not None:
+            services.check_subtask(parent, attrs, self.instance)
         stage = attrs.get("stage")
         if stage is not None and stage.project_id != project.id:
             raise serializers.ValidationError({"stage": ["This stage belongs to another project."]})

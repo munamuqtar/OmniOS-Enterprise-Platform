@@ -32,7 +32,7 @@ def _set_status(inv, new, user=None, reason=""):
 
 def build_items(inv, timesheet_ids, hourly_rate):
     ids = set(timesheet_ids)
-    sheets = list(Timesheet.objects.select_for_update().filter(id__in=ids).select_related("task"))
+    sheets = list(Timesheet.objects.select_for_update(of=("self",)).filter(id__in=ids).select_related("task__parent"))
     if len(sheets) != len(ids):
         raise ValidationError({"timesheet_ids": ["One or more timesheets do not exist."]})
     for s in sheets:
@@ -43,12 +43,12 @@ def build_items(inv, timesheet_ids, hourly_rate):
         if s.invoice_item_id:
             raise ValidationError({"timesheet_ids": ["A timesheet is already billed on another invoice."]})
     groups = defaultdict(list)
-    for s in sheets:
-        groups[s.task_id].append(s)
+    for s in sheets:                       # one line per task: a subtask's hours go on its parent task's line
+        groups[s.task.parent_id or s.task_id].append(s)
     for group in groups.values():
         hours = sum((s.hours for s in group), ZERO)
         item = InvoiceItem.objects.create(
-            invoice=inv, description=f"{group[0].task.title} ({len(group)} approved timesheet entries)",
+            invoice=inv, description=f"{(group[0].task.parent or group[0].task).title} ({len(group)} approved timesheet entries)",
             quantity=hours, unit_price=hourly_rate, line_total=money(hours * hourly_rate))
         Timesheet.objects.filter(id__in=[s.id for s in group]).update(invoice_item=item)
 

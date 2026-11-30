@@ -10,6 +10,7 @@ import ListSummary from "../../components/tables/ListSummary";
 import DataTable from "../../components/tables/DataTable";
 import SearchBox, { FilterSelect } from "../../components/forms/SearchBox";
 import TaskFormModal from "./TaskFormModal";
+import TaskDetailDialog from "./TaskDetailDialog";
 import TaskStatusButtons from "./TaskStatusButtons";
 
 const opts = (list) => list.map((v) => ({ value: v, label: titleCase(v) }));
@@ -19,9 +20,12 @@ export default function TasksPage() {
   const canManage = hasRole("project_manager");
   const list = usePaginatedList("/tasks/", {}, { urlState: true });
   const [editing, setEditing] = useState(null);       // null | "new" | task
+  const [opened, setOpened] = useState(null);         // a row: its task (a subtask opens its parent)
 
   const columns = [
-    { key: "title", header: "Task" },
+    { key: "title", header: "Task", render: (r) => (r.parent_title
+      ? <span><small className="muted">↳ {r.parent_title} ·</small> {r.title}</span>
+      : <>{r.title}{r.subtasks_total > 0 && <small className="muted"> ☑ {r.subtasks_done}/{r.subtasks_total}</small>}</>) },
     { key: "project_name", header: "Project", render: (r) => <Link to={`/projects/${r.project}`} onClick={(e) => e.stopPropagation()}>{r.project_name}</Link> },
     { key: "assignee_name", header: "Assignee" },
     { key: "stage_name", header: "Stage", render: (r) => r.stage_name ?? "—" },
@@ -47,10 +51,12 @@ export default function TasksPage() {
       <ListSummary list={list} noun="tasks" />
       <DataTable columns={columns} rows={list.rows} loading={list.isLoading}
                  error={list.error && parseApiError(list.error).message} onRetry={list.refetch}
-                 onRowClick={canManage ? (t) => setEditing(t) : undefined}
+                 onRowClick={(t) => setOpened(t)}
                  emptyTitle="No tasks found" emptyHint="Tasks appear here once a project manager assigns them."
                  pagination={{ page: list.page, pageSize: list.pageSize, count: list.count, onPage: list.setPage }} />
       {editing && <TaskFormModal task={editing === "new" ? null : editing} onClose={() => setEditing(null)} />}
+      {opened && <TaskDetailDialog taskId={opened.parent ?? opened.id} branch={opened.project_branch} canManage={canManage}
+                                   onEdit={(t) => { setOpened(null); setEditing(t); }} onClose={() => setOpened(null)} />}
     </>
   );
 }
