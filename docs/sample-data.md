@@ -17,7 +17,7 @@ Horizon Group Ltd with three branches: **Mogadishu** (MOG), **Hargeisa** (HGA) a
 | `sales_manager` | Sales Manager | Mogadishu | The team's pipeline and quotations, confirming them; time off as branch manager |
 | `sales`, `sales2` | Employee (Sales) | Mogadishu | Own opportunities, activities and quotations |
 | `finance` | Finance | Mogadishu | Orders to invoice, invoices, payments, reimbursements, paying payslips |
-| `finance_clerk` | Employee (Finance) | Mogadishu | Invoices, payments and orders; creates invoices from orders and records payments (Pending); no bank balances |
+| `finance_clerk` | Employee (Finance) | Mogadishu | Invoices, payments and orders; creates invoices from orders and registers payments ("Register payment" / "Pay in full", confirmed at once); no bank balances |
 | `pm` | Project Manager | Mogadishu | Hand-overs, projects, task assignment, timesheet review, project expenses |
 | `employee` | Employee (Project) | Mogadishu | My tasks (with dates and estimated hours), timesheets and the self-service menu |
 | `hr_hargeisa`, `sm_hargeisa`, `finance_hargeisa`, `pm_hargeisa` | HR, Sales Manager, Finance, PM | Hargeisa | Branch isolation; `sm_hargeisa` confirmed the Hargeisa quotation and `pm_hargeisa` runs its project |
