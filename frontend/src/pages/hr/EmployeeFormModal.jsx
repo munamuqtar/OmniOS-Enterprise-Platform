@@ -3,7 +3,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "../../services/api/client";
 import { useApiAction } from "../../hooks/useApiAction";
 import { useBranchOptions } from "../../hooks/useBranchOptions";
-import { useDepartments } from "../../hooks/useDepartments";
 import { useFormState } from "../../hooks/useFormState";
 import { firstError } from "../../utils/errors";
 import { todayIso } from "../../utils/format";
@@ -30,13 +29,12 @@ function Credentials({ employee, username, password, onDone }) {
 export default function EmployeeFormModal({ employee, onClose, onSaved }) {
   const qc = useQueryClient();
   const branches = useBranchOptions();
-  const departments = useDepartments();
   const [created, setCreated] = useState(null);
   const form = useFormState({
     employee_number: employee?.employee_number ?? "",
     full_name: employee ? `${employee.first_name} ${employee.last_name}`.trim() : "",
     email: employee?.email ?? "", phone: employee?.phone ?? "", address: employee?.address ?? "",
-    department: employee?.department ?? "", work_department: employee?.work_department ?? "", position: employee?.position ?? "",
+    work_department: employee?.work_department ?? "", position: employee?.position ?? "",
     branch: employee?.branch ?? (branches.length === 1 ? branches[0].id : ""),
     hire_date: employee?.hire_date ?? todayIso(), status: employee?.status ?? "active", user: employee?.user ?? "",
     salary: employee?.salary ?? "", salary_currency: employee?.salary_currency ?? "USD",
@@ -60,7 +58,7 @@ export default function EmployeeFormModal({ employee, onClose, onSaved }) {
     if (!employee && v.password.length < 8) errors.password = "Use at least 8 characters.";
     if (Object.keys(errors).length) { form.setErrors(errors); return; }
     const { username, password, ...rest } = v;
-    const body = { ...rest, employee_number: v.employee_number || undefined, department: v.department || null,
+    const body = { ...rest, employee_number: v.employee_number || undefined,
                    salary: v.salary === "" ? undefined : v.salary, user: v.user || null,
                    ...(employee ? {} : { username: username.trim(), password }) };
     if (!employee) delete body.user;
@@ -83,7 +81,6 @@ export default function EmployeeFormModal({ employee, onClose, onSaved }) {
                        hint="Sales: CRM and Sales. Project: tasks. Finance: finance screens (read only)." />
           <TextField form={form} name="position" label="Position" />
         </div>
-        <SelectField form={form} name="department" label="Org. unit" options={departments.map((d) => ({ value: d.id, label: d.name }))} />
         <div className="form-row">
           <SelectField form={form} name="branch" label="Branch" required options={branches.map((b) => ({ value: b.id, label: b.name }))} />
           <TextField form={form} name="hire_date" label="Hire date" type="date" required />

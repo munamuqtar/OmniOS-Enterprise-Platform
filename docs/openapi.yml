@@ -15,6 +15,21 @@ paths:
           type: string
           format: uuid
       - in: query
+        name: branch
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: due_before
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: due_date
+        schema:
+          type: string
+          format: date
+      - in: query
         name: mine
         schema:
           type: boolean
@@ -509,6 +524,12 @@ paths:
     get:
       operationId: branches_list
       parameters:
+      - in: query
+        name: branch
+        schema:
+          type: string
+          format: uuid
+        description: This branch only
       - in: query
         name: organization
         schema:
@@ -1140,6 +1161,12 @@ paths:
         name: position
         schema:
           type: string
+      - in: query
+        name: present_on
+        schema:
+          type: string
+          format: date
+        description: Checked in on this date
       - name: search
         required: false
         in: query
@@ -1160,6 +1187,15 @@ paths:
           * `on_leave` - On Leave
           * `suspended` - Suspended
           * `terminated` - Terminated
+      - in: query
+        name: status__in
+        schema:
+          type: array
+          items:
+            type: string
+        description: Multiple values may be separated by commas.
+        explode: false
+        style: form
       - in: query
         name: work_department
         schema:
@@ -1368,6 +1404,11 @@ paths:
         else sees their own.
       parameters:
       - in: query
+        name: branch
+        schema:
+          type: string
+          format: uuid
+      - in: query
         name: category
         schema:
           type: string
@@ -1390,6 +1431,11 @@ paths:
         schema:
           type: string
           format: uuid
+      - in: query
+        name: mine
+        schema:
+          type: boolean
+        description: Only my own expenses
       - name: page
         required: false
         in: query
@@ -1401,6 +1447,10 @@ paths:
         schema:
           type: string
           format: uuid
+      - in: query
+        name: project__isnull
+        schema:
+          type: boolean
       - name: search
         required: false
         in: query
@@ -1867,6 +1917,15 @@ paths:
           * `paid` - Paid
           * `overdue` - Overdue
           * `cancelled` - Cancelled
+      - in: query
+        name: status__in
+        schema:
+          type: array
+          items:
+            type: string
+        description: Multiple values may be separated by commas.
+        explode: false
+        style: form
       tags:
       - invoices
       security:
@@ -2677,6 +2736,15 @@ paths:
           * `proposition` - Proposition
           * `approved` - Approved
           * `lost` - Lost
+      - in: query
+        name: stage__in
+        schema:
+          type: array
+          items:
+            type: string
+        description: Multiple values may be separated by commas.
+        explode: false
+        style: form
       tags:
       - opportunities
       security:
@@ -3013,6 +3081,11 @@ paths:
         sees all.
       parameters:
       - in: query
+        name: branch
+        schema:
+          type: string
+          format: uuid
+      - in: query
         name: client
         schema:
           type: string
@@ -3064,6 +3137,15 @@ paths:
           * `confirmed` - Confirmed
           * `reconciled` - Reconciled
           * `rejected` - Rejected
+      - in: query
+        name: status__in
+        schema:
+          type: array
+          items:
+            type: string
+        description: Multiple values may be separated by commas.
+        explode: false
+        style: form
       tags:
       - payments
       security:
@@ -3558,6 +3640,11 @@ paths:
           type: string
           format: uuid
       - in: query
+        name: managed_by_me
+        schema:
+          type: boolean
+        description: Only projects I manage
+      - in: query
         name: manager
         schema:
           type: string
@@ -3592,6 +3679,15 @@ paths:
           * `on_hold` - On Hold
           * `completed` - Completed
           * `cancelled` - Cancelled
+      - in: query
+        name: status__in
+        schema:
+          type: array
+          items:
+            type: string
+        description: Multiple values may be separated by commas.
+        explode: false
+        style: form
       tags:
       - projects
       security:
@@ -3961,6 +4057,11 @@ paths:
           * `approved` - Confirmed
           * `rejected` - Rejected
           * `expired` - Expired
+      - in: query
+        name: to_confirm
+        schema:
+          type: boolean
+        description: Waiting for my decision
       tags:
       - quotes
       security:
@@ -4837,6 +4938,26 @@ paths:
         schema:
           type: string
           format: uuid
+      - in: query
+        name: branch
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: due_before
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: managed_by_me
+        schema:
+          type: boolean
+        description: Only tasks on projects I manage
+      - in: query
+        name: mine
+        schema:
+          type: boolean
+        description: Only tasks assigned to me
       - name: page
         required: false
         in: query
@@ -4882,6 +5003,15 @@ paths:
           * `in_progress` - In Progress
           * `review` - Review
           * `completed` - Completed
+      - in: query
+        name: status__in
+        schema:
+          type: array
+          items:
+            type: string
+        description: Multiple values may be separated by commas.
+        explode: false
+        style: form
       tags:
       - tasks
       security:
@@ -5162,6 +5292,17 @@ paths:
         else sees their own.
       parameters:
       - in: query
+        name: active_on
+        schema:
+          type: string
+          format: date
+        description: Covers this date
+      - in: query
+        name: branch
+        schema:
+          type: string
+          format: uuid
+      - in: query
         name: employee
         schema:
           type: string
@@ -5398,6 +5539,11 @@ paths:
         sees all.
       parameters:
       - in: query
+        name: branch
+        schema:
+          type: string
+          format: uuid
+      - in: query
         name: date_from
         schema:
           type: string
@@ -5412,6 +5558,11 @@ paths:
         schema:
           type: string
           format: uuid
+      - in: query
+        name: managed_by_me
+        schema:
+          type: boolean
+        description: Only projects I manage
       - name: page
         required: false
         in: query
@@ -5996,6 +6147,9 @@ components:
         opportunity:
           type: string
           format: uuid
+        opportunity_name:
+          type: string
+          readOnly: true
         type:
           $ref: '#/components/schemas/ActivityTypeEnum'
         type_label:
@@ -6051,6 +6205,7 @@ components:
       - done_at
       - id
       - opportunity
+      - opportunity_name
       - overdue
       - status
       - summary
