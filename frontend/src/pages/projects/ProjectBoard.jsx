@@ -5,7 +5,7 @@ import { api, unwrap } from "../../services/api/client";
 import { useAuth } from "../../app/providers/auth-context";
 import { useApiAction } from "../../hooks/useApiAction";
 import { firstError, parseApiError } from "../../utils/errors";
-import { formatDate } from "../../utils/format";
+import { formatDate, formatDateTime } from "../../utils/format";
 import StatusBadge from "../../components/common/StatusBadge";
 import ErrorBanner from "../../components/common/ErrorBanner";
 import { Spinner } from "../../components/common/Spinner";
@@ -27,7 +27,7 @@ function TaskCard({ card, stages, canManage, mine, busy, onMove, onOpen, onDragS
           {card.assignee_name ? initialsOf(card.assignee_name) : "–"}
         </span>
         <small className={card.is_overdue ? "error-text" : "muted"} data-testid="deadline">
-          {card.deadline ? formatDate(card.deadline) : formatDate(card.due_date)}{card.is_overdue ? " · overdue" : ""}
+          {card.deadline ? formatDateTime(card.deadline) : formatDate(card.due_date)}{card.is_overdue ? " · overdue" : ""}
         </small>
         <StatusBadge status={card.priority} />
         {card.subtasks_total > 0 && (

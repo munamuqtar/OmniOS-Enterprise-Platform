@@ -36,10 +36,18 @@ def project_member_added(project, employee, actor):
     notify([employee.user], "project_assigned", f"You were added to project {project.project_code}",
            f"You are now a member of {project.name}.", actor, project, project.branch_id)
 
+def _when(task):
+    from django.utils import timezone
+    if task.deadline is None:
+        return str(task.due_date)
+    return timezone.localtime(task.deadline).strftime("%b %d, %Y %H:%M").replace(" 0", " ")
+
+
 def task_assigned(task, actor):
     if task.assigned_employee:
         notify([task.assigned_employee.user], "task_assigned", f"New task: {task.title}",
-               f"Due {task.due_date} on project {task.project.project_code}.", actor, task, task.project.branch_id)
+               f"Deadline {_when(task)} on project {task.project.project_code}"
+               f"{f' ({task.stage.name})' if task.stage_id else ''}.", actor, task, task.project.branch_id)
 
 def timesheet_submitted(ts, actor):
     notify([ts.project.manager], "timesheet_submitted", "Timesheet waiting for review",

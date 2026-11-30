@@ -1,4 +1,5 @@
 import datetime
+from django.utils import timezone
 from django.test import TestCase
 from apps.branches.models import Branch
 from apps.core.testing import api_client, make_user
@@ -40,13 +41,13 @@ class TaskAssignmentTests(TestCase):
     def test_dates_and_hours_are_validated(self):
         res = self.task(start_date=None, estimated_hours=None)
         self.assertEqual(set(res.data["errors"]), {"start_date", "estimated_hours"})
-        self.assertIn("due_date", self.task(due_date=iso(-1)).data["errors"])
+        self.assertIn("deadline", self.task(due_date=iso(-1)).data["errors"])          # before the planned start
         for bad in ("0", "-3"):
             with self.subTest(hours=bad):
                 self.assertIn("estimated_hours", self.task(estimated_hours=bad).data["errors"])
-        self.assertIn("due_date", self.task(due_date=None).data["errors"])
+        self.assertIn("deadline", self.task(due_date=None).data["errors"])
         both = self.task(due_date=iso(-1), estimated_hours="0").data["errors"]
-        self.assertEqual(set(both), {"due_date", "estimated_hours"})                      # reported together
+        self.assertEqual(set(both), {"deadline", "estimated_hours"})                      # reported together
 
     def test_only_project_department_employees_of_the_branch(self):
         res = self.pm.post(f"/api/v1/projects/{self.project.id}/members/", {"employee": str(self.seller_u.employee_profile.id)},
@@ -62,7 +63,9 @@ class TaskAssignmentTests(TestCase):
     def test_project_employee_sees_only_own_tasks_with_overdue_flag(self):
         self.task(title="Mine")
         self.task(title="Theirs", assigned_employee=str(self.dev2_u.employee_profile.id))
-        Task.objects.filter(title="Mine").update(start_date=TODAY - datetime.timedelta(days=9), due_date=TODAY - datetime.timedelta(days=2))
+        mine = Task.objects.get(title="Mine")
+        mine.start_date, mine.deadline = TODAY - datetime.timedelta(days=9), timezone.now() - datetime.timedelta(days=2)
+        mine.save()
         mine = api_client(self.dev_u).get("/api/v1/tasks/").data["results"]
         self.assertEqual([(t["title"], t["is_overdue"], t["start_date"] is not None) for t in mine], [("Mine", True, True)])
         self.assertEqual(len(self.pm.get("/api/v1/tasks/").data["results"]), 2)                  # PM: the whole branch

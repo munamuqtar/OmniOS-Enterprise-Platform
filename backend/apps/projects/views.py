@@ -145,6 +145,11 @@ class ProjectViewSet(BranchScopedMixin, viewsets.ModelViewSet):
         services.remove_member(self.get_object(), s.validated_data["employee"])
         return ok(message="Member removed")
 
+    @action(detail=True, methods=["get"], url_path="time-budget")
+    def time_budget(self, request, pk=None):
+        """Estimated hours of the tasks against hours logged in approved timesheets."""
+        return ok(services.time_budget(self.get_object()))
+
     @action(detail=True, methods=["get"])
     def report(self, request, pk=None):
         project = self.get_object()
@@ -178,10 +183,14 @@ class TaskFilter(django_filters.FilterSet):
     due_before = django_filters.DateFilter(field_name="due_date", lookup_expr="lt")
     managed_by_me = CurrentUserFilter(field_name="project__manager", label="Only tasks on projects I manage")
     mine = CurrentUserFilter(field_name="assigned_employee__user", label="Only tasks assigned to me")
+    overdue = django_filters.BooleanFilter(method="filter_overdue", label="Open and past the deadline")
 
     class Meta:
         model = Task
         fields = {"status": ["exact", "in"], "priority": ["exact"], "project": ["exact"], "assigned_employee": ["exact"]}
+
+    def filter_overdue(self, qs, name, value):
+        return qs.filter(services.overdue_q()) if value else qs.exclude(services.overdue_q())
 
 
 class TaskViewSet(BranchScopedMixin, viewsets.ModelViewSet):
@@ -204,6 +213,7 @@ class TaskViewSet(BranchScopedMixin, viewsets.ModelViewSet):
         stage = serializer.validated_data.get("stage")
         status = (stage.status if stage is not None and stage.status else "todo")
         task = serializer.save(created_by=self.request.user, status=status)
+        services.ensure_member(task.project, task.assigned_employee)
         if task.stage_id is None:
             task.stage = services.stage_for_status(task.project, task.status)
             task.save(update_fields=["stage", "updated_at"])
@@ -228,6 +238,7 @@ class TaskViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     def perform_update(self, serializer):
         old = serializer.instance.assigned_employee_id
         task = serializer.save()
+        services.ensure_member(task.project, task.assigned_employee)
         if task.assigned_employee_id and task.assigned_employee_id != old:
             events.task_assigned(task, self.request.user)
 

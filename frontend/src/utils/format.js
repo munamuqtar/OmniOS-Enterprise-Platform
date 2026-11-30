@@ -40,6 +40,14 @@ export function nowLocalInput() {
 
 export const toIso = (localValue) => (localValue ? new Date(localValue).toISOString() : null);
 
+/** "2026-12-20T14:30:00Z" -> "2026-12-20T17:30" in the browser's time zone, for a datetime-local input. */
+export function toLocalInput(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  return d.toISOString().slice(0, 16);
+}
+
 export function greeting(date = new Date()) {
   const h = date.getHours();
   return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";

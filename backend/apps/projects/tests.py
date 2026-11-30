@@ -134,13 +134,14 @@ class ProjectTests(ProjectBase):
         self.assertEqual((report["tasks_total"], report["progress"]), (2, 50))
 
 class TaskTests(ProjectBase):
-    def test_task_requires_project_member(self):
+    def test_assigning_a_task_adds_the_employee_to_the_team(self):
+        from .models import ProjectMember
         pid = self.make_project()
         body = {"project": pid, "title": "T", "start_date": START, "due_date": DUE, "estimated_hours": "4",
                 "assigned_employee": str(self.emp1.id)}
-        self.assertEqual(self.pmc.post("/api/v1/tasks/", body, format="json").status_code, 400)
-        self.add_member(pid, self.emp1)
+        self.assertFalse(ProjectMember.objects.filter(project_id=pid, employee=self.emp1).exists())
         self.assertEqual(self.pmc.post("/api/v1/tasks/", body, format="json").status_code, 201)
+        self.assertTrue(ProjectMember.objects.filter(project_id=pid, employee=self.emp1).exists())
 
     def test_employee_status_rules(self):
         pid = self.make_project()

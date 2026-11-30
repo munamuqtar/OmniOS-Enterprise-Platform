@@ -1,9 +1,15 @@
+import datetime
+from django.utils import timezone
 from rest_framework import serializers
 from apps.core.serializers import BranchValidationMixin
 from apps.accounts.models import User
 from apps.hr.models import Employee
 from .models import Project, ProjectMember, ProjectStage, Task, TaskStageHistory
 from . import services
+
+def _day(d):
+    return d.strftime("%b %d, %Y").replace(" 0", " ")
+
 
 class ProjectSerializer(BranchValidationMixin, serializers.ModelSerializer):
     client_name = serializers.CharField(source="client.name", read_only=True)
@@ -118,32 +124,41 @@ class StageHistorySerializer(serializers.ModelSerializer):
 
 
 class TaskSerializer(serializers.ModelSerializer):
+    """deadline (date and time) is required; due_date is its local date (still accepted alone, as 17:00).
+    The deadline may not be before the project's planned start, nor after its planned end unless the PM sends
+    confirm_after_end. The assignee is an active Project-department employee of the project's branch; they join
+    the project team automatically."""
     project_name = serializers.CharField(source="project.name", read_only=True)
     stage_name = serializers.CharField(source="stage.name", read_only=True, default=None)
     assignee_user = serializers.UUIDField(source="assigned_employee.user_id", read_only=True, default=None)
     assignee_name = serializers.SerializerMethodField()
     is_overdue = serializers.SerializerMethodField()
+    logged_hours = serializers.SerializerMethodField()
+    due_date = serializers.DateField(required=False, allow_null=True)
+    deadline = serializers.DateTimeField(required=False, allow_null=False)
+    confirm_after_end = serializers.BooleanField(write_only=True, required=False, default=False)
 
     class Meta:
         model = Task
         fields = ["id", "project", "project_name", "title", "description", "assigned_employee",
-                  "assignee_name", "start_date", "due_date", "estimated_hours", "priority", "status", "stage", "stage_name", "assignee_user",
-                  "is_overdue",
+                  "assignee_name", "start_date", "due_date", "deadline", "estimated_hours", "logged_hours", "priority",
+                  "status", "stage", "stage_name", "assignee_user", "is_overdue", "confirm_after_end",
                   "created_at", "updated_at"]
         read_only_fields = ["id", "status", "created_at", "updated_at"]
-        extra_kwargs = {"due_date": {"error_messages": {"required": "Enter the due date."}}}
-
 
     def get_assignee_name(self, obj):
         e = obj.assigned_employee
         return f"{e.first_name} {e.last_name}" if e else None
 
     def get_is_overdue(self, obj):
-        import datetime
-        return obj.status != "completed" and obj.due_date < datetime.date.today()
+        return services.is_overdue(obj)
+
+    def get_logged_hours(self, obj):
+        return services.logged_hours(obj)
 
     def validate(self, attrs):
-        get = lambda k: attrs.get(k, getattr(self.instance, k, None))
+        def get(k):
+            return attrs.get(k, getattr(self.instance, k, None))
         user = self.context["request"].user
         project = get("project")
         if self.instance and project.id != self.instance.project_id:
@@ -154,19 +169,34 @@ class TaskSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({"project": [f"Project is {project.status}."]})
         if not services.is_planned(project):
             raise serializers.ValidationError({"project": [f"Plan the project first. {services.NEEDS_DATES}"]})
-        errors = {}                                          # dates and hours are reported together
+        if "deadline" not in attrs and attrs.get("due_date"):            # older clients send only the date
+            attrs["deadline"] = timezone.make_aware(datetime.datetime.combine(attrs["due_date"], Task.DEFAULT_DEADLINE_TIME))
+        attrs.pop("due_date", None)                                       # always derived from the deadline
+        errors = {}                                                       # dates and hours are reported together
         if self.instance is None:
-            for f, msg in (("start_date", "Enter the start date."), ("estimated_hours", "Enter the estimated hours.")):
+            for f, msg in (("start_date", "Enter the planned start."), ("estimated_hours", "Enter the estimated hours."),
+                           ("deadline", "Enter the deadline (date and time).")):
                 if attrs.get(f) in (None, ""):
                     errors[f] = [msg]
         hours = attrs.get("estimated_hours")
         if hours is not None and hours <= 0:
             errors["estimated_hours"] = ["Estimated hours must be greater than 0."]
-        start, due = get("start_date"), get("due_date")
-        if start and due and due < start:
-            errors["due_date"] = ["Due date cannot be before the start date."]
+        start, deadline = get("start_date"), get("deadline")
+        if start and project.start_date and start < project.start_date:
+            errors["start_date"] = [f"The planned start cannot be before the project's planned start ({_day(project.start_date)})."]
+        if deadline is not None and "deadline" in attrs:
+            day = timezone.localtime(deadline).date()
+            if start and day < start:
+                errors["deadline"] = ["The deadline cannot be before the task's planned start."]
+            elif day < project.start_date:
+                errors["deadline"] = [f"The deadline cannot be before the project's planned start ({_day(project.start_date)})."]
+            elif day > project.end_date and not attrs.get("confirm_after_end"):
+                errors["deadline"] = [f"The deadline is after the project's planned end ({_day(project.end_date)}). "
+                                      "Confirm to keep it."]
+                errors["confirm_after_end"] = ["Tick to keep a deadline after the project's planned end."]
         if errors:
             raise serializers.ValidationError(errors)
+        attrs.pop("confirm_after_end", None)
         stage = attrs.get("stage")
         if stage is not None and stage.project_id != project.id:
             raise serializers.ValidationError({"stage": ["This stage belongs to another project."]})
@@ -175,6 +205,4 @@ class TaskSerializer(serializers.ModelSerializer):
         emp = get("assigned_employee")
         if emp and "assigned_employee" in attrs:
             services.check_project_employee(emp, project)
-        if emp and not project.members.filter(employee=emp).exists():
-            raise serializers.ValidationError({"assigned_employee": ["Employee is not a member of this project."]})
         return attrs

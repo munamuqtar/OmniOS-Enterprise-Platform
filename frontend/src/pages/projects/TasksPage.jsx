@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../../app/providers/auth-context";
 import { usePaginatedList } from "../../hooks/usePaginatedList";
 import { parseApiError } from "../../utils/errors";
-import { formatDate, titleCase } from "../../utils/format";
+import { formatDate, formatDateTime, titleCase } from "../../utils/format";
 import PageHeader from "../../components/common/PageHeader";
 import StatusBadge from "../../components/common/StatusBadge";
 import ListSummary from "../../components/tables/ListSummary";
@@ -24,9 +24,10 @@ export default function TasksPage() {
     { key: "title", header: "Task" },
     { key: "project_name", header: "Project", render: (r) => <Link to={`/projects/${r.project}`} onClick={(e) => e.stopPropagation()}>{r.project_name}</Link> },
     { key: "assignee_name", header: "Assignee" },
-    { key: "start_date", header: "Start", render: (r) => formatDate(r.start_date) },
-    { key: "due_date", header: "Due", render: (r) => <>{formatDate(r.due_date)} {r.is_overdue && <span className="badge red">Overdue</span>}</> },
-    { key: "estimated_hours", header: "Est. hours", render: (r) => (r.estimated_hours ? Number(r.estimated_hours) : "—") },
+    { key: "stage_name", header: "Stage", render: (r) => r.stage_name ?? "—" },
+    { key: "start_date", header: "Planned start", render: (r) => formatDate(r.start_date) },
+    { key: "deadline", header: "Deadline", render: (r) => <>{formatDateTime(r.deadline ?? r.due_date)} {r.is_overdue && <span className="badge red">Overdue</span>}</> },
+    { key: "estimated_hours", header: "Hours", render: (r) => (r.estimated_hours ? `${Number(r.logged_hours ?? 0)} / ${Number(r.estimated_hours)}` : "—") },
     { key: "priority", header: "Priority", render: (r) => <StatusBadge status={r.priority} /> },
     { key: "status", header: "Status", render: (r) => <StatusBadge status={r.status} /> },
     { key: "actions", header: "", render: (r) => <TaskStatusButtons task={r} /> },

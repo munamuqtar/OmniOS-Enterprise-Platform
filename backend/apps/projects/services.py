@@ -1,5 +1,8 @@
 import datetime
+from decimal import Decimal
 from django.db import transaction
+from django.db.models import Q, Sum
+from django.utils import timezone
 from rest_framework.exceptions import ValidationError, PermissionDenied
 from .models import Project, ProjectMember, ProjectStage, Task, TaskStageHistory
 
@@ -62,6 +65,40 @@ def plan_project(project, user, start_date, end_date, manager=None, notes=""):
     project.save()                                   # audited (projects.Project)
     ensure_default_stages(project)
     return project
+
+
+# ---------- tasks: deadline, overdue, time budget ----------
+
+def overdue_q(now=None):
+    """Open tasks whose deadline (date and time) has passed. The dashboards and the ?overdue filter use this."""
+    return Q(deadline__lt=now or timezone.now()) & ~Q(status="completed")
+
+
+def is_overdue(task):
+    return task.status != "completed" and task.deadline is not None and task.deadline < timezone.now()
+
+
+def logged_hours(task):
+    """Hours in approved timesheets on the task (and, for a task with subtasks, on its subtasks)."""
+    annotated = getattr(task, "logged", None)
+    if annotated is not None:
+        return annotated
+    from apps.timesheets.models import Timesheet
+    return Timesheet.objects.filter(task=task, status="approved").aggregate(t=Sum("hours"))["t"] or Decimal("0")
+
+
+def time_budget(project):
+    """Estimated hours of the project's tasks against hours logged in approved timesheets."""
+    from apps.timesheets.models import Timesheet
+    estimated = project.tasks.aggregate(t=Sum("estimated_hours"))["t"] or Decimal("0")
+    logged = Timesheet.objects.filter(project=project, status="approved").aggregate(t=Sum("hours"))["t"] or Decimal("0")
+    return {"estimated_hours": estimated, "logged_hours": logged, "remaining_hours": estimated - logged}
+
+
+def ensure_member(project, employee):
+    """An assignee joins the project team (so they see the project and can log time on it)."""
+    if employee is not None and not ProjectMember.objects.filter(project=project, employee=employee).exists():
+        ProjectMember.objects.create(project=project, employee=employee, role="Assignee")
 
 
 # ---------- stages (the project board) ----------

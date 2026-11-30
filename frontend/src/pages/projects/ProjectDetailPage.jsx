@@ -31,6 +31,7 @@ export default function ProjectDetailPage() {
   const project = useDetail("/projects/", id);
   const members = useDetail("/projects/", id, "members/");
   const report = useDetail("/projects/", id, "report/");
+  const budget = useDetail("/projects/", id, "time-budget/");
   const [dialog, setDialog] = useState(null);            // "edit" | "task" | a task object
   const [confirmStatus, setConfirmStatus] = useState(null);
   const memberForm = useFormState({ employee: "", role: "" });
@@ -94,6 +95,12 @@ export default function ProjectDetailPage() {
           <h3 className="space-top">Progress</h3>
           <ProgressBar value={p.progress} />
           <small className="muted">{p.completed_count} of {p.task_count} tasks completed</small>
+          {budget.data && (
+            <p className="space-top" data-testid="time-budget">
+              <strong>Time budget:</strong> {Number(budget.data.logged_hours)} h logged (approved) of {Number(budget.data.estimated_hours)} h estimated
+              {Number(budget.data.remaining_hours) < 0 ? <span className="badge red"> over budget</span> : ` · ${Number(budget.data.remaining_hours)} h left`}
+            </p>
+          )}
         </section>
         <section className="card">
           <h3>Report</h3>
@@ -135,7 +142,7 @@ export default function ProjectDetailPage() {
 
       {dialog === "plan" && <PlanProjectDialog project={p} onClose={() => setDialog(null)} />}
       {dialog === "edit" && <ProjectFormModal project={p} onClose={() => setDialog(null)} onSaved={() => setDialog(null)} />}
-      {dialog && typeof dialog === "object" && <TaskFormModal task={dialog} onClose={() => setDialog(null)} />}
+      {dialog && typeof dialog === "object" && <TaskFormModal task={dialog} project={p} onClose={() => setDialog(null)} />}
       <ConfirmDialog open={Boolean(confirmStatus)} danger={confirmStatus === "cancelled"} busy={move.busy}
                      title="Change project status" confirmLabel={confirmStatus ? titleCase(confirmStatus) : ""}
                      message={`Change the status of ${p.name} to ${confirmStatus ? titleCase(confirmStatus) : ""}?`}

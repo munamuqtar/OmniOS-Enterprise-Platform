@@ -1,4 +1,6 @@
+import datetime
 from django.db import models
+from django.utils import timezone
 from apps.organizations.models import TimeStampedModel
 from apps.branches.models import Branch
 
@@ -76,7 +78,8 @@ class Task(TimeStampedModel):
     assigned_employee = models.ForeignKey("hr.Employee", null=True, blank=True,
                                           on_delete=models.SET_NULL, related_name="tasks")
     start_date = models.DateField(null=True, blank=True)
-    due_date = models.DateField()
+    due_date = models.DateField()                     # the deadline's local date (kept for filters and reports)
+    deadline = models.DateTimeField(null=True, blank=True)
     estimated_hours = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)
     priority = models.CharField(max_length=10, choices=Priority.choices, default=Priority.MEDIUM)
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.TODO)
@@ -86,8 +89,20 @@ class Task(TimeStampedModel):
     class Meta:
         indexes = [models.Index(fields=["project", "status"]), models.Index(fields=["due_date"])]
 
+    DEFAULT_DEADLINE_TIME = datetime.time(17, 0)
+
     def __str__(self):
         return self.title
+
+    def save(self, *args, **kwargs):
+        """The deadline (date and time) decides due_date; code that only gives a due date gets 17:00 local."""
+        if self.deadline is not None:
+            self.due_date = timezone.localtime(self.deadline).date()
+        elif self.due_date is not None:
+            self.deadline = timezone.make_aware(datetime.datetime.combine(self.due_date, self.DEFAULT_DEADLINE_TIME))
+        if kwargs.get("update_fields") is not None and "deadline" in kwargs["update_fields"]:
+            kwargs["update_fields"] = list(set(kwargs["update_fields"]) | {"due_date"})
+        super().save(*args, **kwargs)
 
 
 class TaskStageHistory(TimeStampedModel):
